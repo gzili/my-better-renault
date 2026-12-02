@@ -1,0 +1,127 @@
+# AGENTS.md
+
+Entry point for AI agents working in this repository. Read it fully before any task.
+Scoped rules live next to the code — read the one for the area you touch:
+
+- Backend: [src/MyBetterRenault.Api/AGENTS.md](src/MyBetterRenault.Api/AGENTS.md)
+- Frontend: [src/web/AGENTS.md](src/web/AGENTS.md)
+
+## What this is
+
+**My Better Renault** — a small self-hosted web app that controls the climate preconditioning
+(HVAC) of one Renault 5 E-Tech and shows its battery level, replacing the official app whose
+remote commands time out with "no vehicle response" even when the car obeys.
+
+- ASP.NET Core backend that shells out to the community [`renault-api`](https://github.com/hacf-fr/renault-api) Python CLI.
+- React SPA served by the same process.
+- Runs on a Raspberry Pi 3B+ (32-bit DietPi, 1 GB RAM), reached through Tailscale.
+- Single user, single car, no app-level auth — access is controlled by network exposure.
+
+## Status
+
+Documentation only. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by
+milestone. The commands below exist from milestone M2 on.
+
+## Map
+
+| Path | Contents |
+|---|---|
+| [docs/product.md](docs/product.md) | Problem, v1 scope, UX states, copy, non-goals |
+| [docs/architecture.md](docs/architecture.md) | Components, flows, HTTP API, error contract, fetch rules |
+| [docs/renault-cli-contract.md](docs/renault-cli-contract.md) | Everything about Renault and the CLI: commands, payloads, quirks, fixtures |
+| [docs/deployment.md](docs/deployment.md) | Pi provisioning, Tailscale, systemd, deploy and rollback |
+| [docs/roadmap.md](docs/roadmap.md) | Milestones, open probes, later ideas, rejected ideas |
+| [docs/adr/README.md](docs/adr/README.md) | Index of architecture decision records |
+| `src/MyBetterRenault.Api/` | Backend; also serves the built SPA |
+| `src/web/` | Frontend (Vite + React) |
+| `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
+| `tests/FakeRenaultCli/` | Console app that impersonates the CLI for process-runner tests |
+| `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests |
+| `scripts/` | `check.ps1`, `deploy.ps1` |
+
+## Stack (settled — do not swap without asking)
+
+- **Backend:** .NET 10, ASP.NET Core minimal APIs, built-in minimal-API validation (`AddValidation()` + Data Annotations), `ProblemDetails`, `Microsoft.AspNetCore.OpenApi` with build-time document generation, xUnit v3 with plain `Assert`.
+- **Frontend:** React 19, TypeScript (strict), Vite, React Router (declarative mode), TanStack Query, `openapi-fetch` + `openapi-typescript`, Tailwind CSS v4, shadcn/ui (Radix), `lucide-react`, Vitest + React Testing Library + MSW + `vitest-axe`, ESLint, Prettier.
+- **Tooling:** pnpm (pinned via `packageManager`), Node 26 LTS, `.slnx` solution, central package management.
+
+## Commands
+
+All commands run from the repository root in PowerShell.
+
+| Purpose | Command |
+|---|---|
+| Full check (definition of done) | `./scripts/check.ps1` |
+| Scoped check while iterating | `./scripts/check.ps1 -Scope backend` / `-Scope frontend` |
+| Run backend (dev) | `dotnet watch --project src/MyBetterRenault.Api` |
+| Run frontend (dev, proxies `/api`) | `pnpm --dir src/web dev` |
+| Regenerate frontend API types | `pnpm --dir src/web api:generate` |
+| Add a shadcn component | `pnpm --dir src/web dlx shadcn@latest add <name>` |
+| Deploy to the Pi | `./scripts/deploy.ps1` — **only when the user asks** |
+
+## Definition of done
+
+1. `./scripts/check.ps1` (scope `all`) passes. Scoped runs are for iterating only.
+2. New behaviour has tests; logic is written test-first (see Testing rules).
+3. Generated files are regenerated, never hand-edited: `src/MyBetterRenault.Api/openapi.json`, `src/web/src/api/schema.d.ts`.
+4. If behaviour or architecture changed, the living docs (`docs/*.md`, the `AGENTS.md` files) are updated in the same change.
+5. The final summary states what changed, how it was verified, what was **not** verified, and any changed test expectation with its reason.
+
+## Hard rules
+
+### The car
+
+- **Never run a `renault-api` command that acts on the car** (`hvac start`, `hvac cancel`, `charge …`, `http post …`, anything not read-only) unless the user asked for it in the current conversation. `.claude/settings.json` denies the common forms; the rule applies to every form (`uv run renault-api …`, full paths, scripts).
+- Read-only `renault-api` calls only when the user asks (e.g. fixture capture). They are never pre-approved. Only the endpoints the app uses: `hvac-status` and `battery-status` via `http get`. **Never** `renault-api status`, location endpoints, or anything that returns GPS coordinates.
+- Tests never invoke the real CLI. The test host always overrides `Renault:CliPath`.
+- App code never passes `--log` to the CLI (it writes raw request and response bodies to disk).
+
+### Private data — this repository is public
+
+Never write any of these into any file, commit message, or test name: VIN, Renault account ID,
+e-mail, GPS coordinates, tailnet name or `*.ts.net` hostname, the Pi's IP or SSH host, tokens,
+raw `--log` output. When the user pastes real output, sanitize it before it goes anywhere:
+
+| Real value | Replace with |
+|---|---|
+| VIN | `VF1AAAAA000000000` |
+| Account ID | `ACCOUNT_ID` |
+| GPS coordinates, location blocks | remove entirely |
+| Tokens, cookies, API keys | remove entirely |
+
+Private deploy settings live in the gitignored `scripts/deploy.local.json`.
+
+### Git
+
+- By default, leave all changes uncommitted in the working tree; the user reviews them in their IDE.
+- Create or switch branches, commit, or push **only when the user explicitly asks in the current
+  conversation**, and only the operations they asked for. A request to commit does not imply a push.
+- Never force-push or rewrite pushed history unless the user asks for exactly that.
+- Commit messages follow the private-data rules above.
+
+### Process
+
+- pnpm only. Never run `npm install`/`yarn`, never create `package-lock.json` or `yarn.lock`.
+- Ask before adding a dependency that is not part of the stack above.
+- `deploy.ps1`, `ssh`, `scp` to the Pi: only on explicit request.
+- If a task would contradict an accepted ADR or a settled rule in these docs, **stop and ask** instead of deviating.
+- Do not add data-fetch triggers beyond those listed in [docs/architecture.md](docs/architecture.md#frontend-data-fetching) without asking.
+
+## Testing rules
+
+- **Test-first for logic:** Kamereon → API mapping, CLI error classification, log redaction, request validation, and the frontend command state machine. Write the failing test from the spec in these docs, then implement. UI layout and wiring are exempt.
+- **Never change an existing test's expected values to make it pass** without calling it out explicitly, with the reason, in your summary.
+- Fixtures in `tests/fixtures/` are sanitized real outputs. Never invent fields or values that were not observed; if a fixture you need does not exist, ask the user to capture it.
+- No end-to-end (Playwright) tests in v1.
+
+## Architecture decision records
+
+- For routine work the living docs are enough; do not read every ADR.
+- Before changing something an ADR covers, read that ADR (via [the index](docs/adr/README.md)). Never act on a superseded ADR.
+- Changing a decision means a **new** ADR that supersedes the old one **completely** (restating what still holds), the old one's status line updated, and the living docs updated in the same change.
+
+## Cross-cutting conventions
+
+- UI text is English and hard-coded (no i18n library).
+- Our HTTP API speaks product language (`stop`), not Renault's (`cancel`); translation happens in the backend.
+- Renault's field names never leak into our public API (`openapi.json` diffs make leaks visible).

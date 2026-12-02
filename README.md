@@ -1,0 +1,62 @@
+# My Better Renault
+
+A small self-hosted web app to start, stop and check the climate preconditioning (HVAC) of a
+Renault 5 E-Tech, and to see its battery level — fast, and honest about what the car actually
+reported.
+
+> **Unofficial personal project.** Not affiliated with, endorsed by, or supported by Renault.
+> It uses the community [`renault-api`](https://github.com/hacf-fr/renault-api) library to talk to
+> Renault's private APIs, which may change or break at any time. Use at your own risk.
+
+## Why
+
+The official app sends a command, spins for about 90 seconds and reports "no vehicle response",
+even though the car obeyed within seconds. This app sends the command, then polls the car's
+reported status and tells you exactly where things stand: *sending*, *confirming*, *confirmed*,
+or *accepted by Renault but not yet reported by the car*. It can also stop preconditioning,
+which the official app does not offer.
+
+## How it works
+
+```
+phone ──HTTPS (Tailscale)──▶ Raspberry Pi
+                              └─ ASP.NET Core (127.0.0.1:5080)
+                                  ├─ serves the React SPA
+                                  └─ /api/* ──spawns──▶ renault-api CLI ──▶ Renault cloud ──▶ car
+```
+
+- **Backend:** .NET 10 minimal APIs; runs the `renault-api` CLI one call at a time.
+- **Frontend:** React 19 + TypeScript, Vite, TanStack Query, Tailwind v4 + shadcn/ui; dark-only, mobile-first.
+- **Hosting:** Raspberry Pi 3B+ (32-bit DietPi), exposed only through `tailscale serve`. There is no
+  login: whoever can reach the URL can control the car, so keep it on a private network.
+
+## Documentation
+
+- [Product](docs/product.md) — scope and UX
+- [Architecture](docs/architecture.md)
+- [Renault CLI contract](docs/renault-cli-contract.md)
+- [Deployment](docs/deployment.md)
+- [Roadmap](docs/roadmap.md)
+- [Decision records](docs/adr/README.md)
+
+This project is written by AI agents; [AGENTS.md](AGENTS.md) is their entry point.
+
+## Development quick start
+
+Available from milestone M2 on. Requires the .NET 10 SDK, Node 26 and pnpm.
+
+```powershell
+dotnet watch --project src/MyBetterRenault.Api
+```
+
+```powershell
+pnpm --dir src/web dev
+```
+
+```powershell
+./scripts/check.ps1
+```
+
+## License
+
+[MIT](LICENSE)

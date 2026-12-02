@@ -1,0 +1,193 @@
+# Architecture
+
+## Overview
+
+```
+┌──────────── phone (browser / installed PWA) ────────────┐
+│ React SPA: TanStack Query, openapi-fetch                 │
+└───────────────┬──────────────────────────────────────────┘
+                │ HTTPS  https://<machine>.<tailnet>.ts.net
+                ▼
+┌──────────── Raspberry Pi 3B+ (DietPi, 32-bit) ───────────────────────────────┐
+│ tailscale serve ──▶ 127.0.0.1:5080                                           │
+│   ASP.NET Core (self-contained, systemd, user my-better-renault)             │
+│   ├─ static SPA (wwwroot) + index.html fallback                              │
+│   └─ /api/hvac/*, /api/battery/*                                             │
+│        └─ IRenaultClient ─ CliRenaultClient ─ ProcessCliRunner (1 at a time) │
+│                                   │ spawns                                   │
+│                                   ▼                                          │
+│                    renault-api --json …  (Python 3.13, uv tool)              │
+│                    token store in /var/lib/my-better-renault                 │
+└───────────────────────────────────┬──────────────────────────────────────────┘
+                                    ▼
+                    Renault cloud (Gigya auth, Kamereon API) ──▶ car
+```
+
+Key properties:
+
+- **Stateless backend.** No database, no cache, no background jobs. Every request maps to one CLI call.
+- **One CLI process at a time**, 30 s hard timeout each (~2.8 s typical on the Pi, of which ~2.2 s is Python start-up).
+- **Network-level access control.** No app auth; Kestrel binds to localhost and only `tailscale serve` exposes it ([ADR 0003](adr/0003-network-level-access-control.md)).
+- **The CLI owns all Renault configuration** (account, VIN, locale, token) ([ADR 0002](adr/0002-cli-owns-renault-config-and-auth.md)).
+
+## Backend components
+
+| Component | Responsibility |
+|---|---|
+| `Features/Hvac`, `Features/Battery` | Endpoints, request validation, response records, Kamereon → response mapping |
+| `IRenaultClient` | The seam to Renault. Returns Kamereon DTOs as-is for queries; commands return nothing. Throws `RenaultException(code)` |
+| `CliRenaultClient` | Builds CLI arguments per operation, runs them, classifies errors, deserializes stdout into Kamereon DTOs |
+| `ProcessCliRunner` | Starts the process; semaphore, queue bound, timeout, process-tree kill, cancellation |
+| `CliErrorClassifier` | Exit code + stderr → error code |
+| `LogRedactor` | Masks VIN, account/car path segments and tokens before anything is logged |
+| `ProblemDetailsSetup` | Maps exceptions and binding failures to `ProblemDetails` with `code` |
+
+A future `HttpRenaultClient` (native .NET port, see roadmap) would implement the same
+`IRenaultClient` and reuse the same Kamereon DTOs, because both transports receive identical
+Kamereon JSON ([ADR 0001](adr/0001-integrate-via-renault-api-cli.md)).
+
+## HTTP API
+
+All routes under `/api`. JSON is camelCase; enum values are camelCase strings.
+`openapi.json` (generated at build) is the authoritative contract.
+
+### `GET /api/hvac/status` → 200
+
+```json
+{
+  "state": "on",
+  "lastUpdateTime": "2026-12-01T06:24:22Z",
+  "outsideTemperature": -5.0,
+  "socThreshold": 15.0
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `state` | `"on" \| "off" \| "unknown"` | `unknown` for any value Renault sends that isn't `on`/`off` |
+| `lastUpdateTime` | ISO 8601 UTC string \| null | Renault's timestamp, passed through. Only compare with other values of this same field |
+| `outsideTemperature` | number \| null | From Renault's misnamed `internalTemperature` |
+| `socThreshold` | number \| null | Battery % at or below which the car likely refuses HVAC |
+
+### `POST /api/hvac/start` → 202 (no body)
+
+```json
+{ "temperature": 21 }
+```
+
+`temperature`: integer, required, 18–25. Anything else (out of range, `21.5`, missing, malformed
+JSON) → 400 `validation`.
+
+### `POST /api/hvac/stop` → 202 (no body)
+
+### `GET /api/battery/status` → 200
+
+```json
+{ "batteryLevel": 85, "rangeKm": 241 }
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `batteryLevel` | number \| null | Percent |
+| `rangeKm` | number \| null | From Renault's `batteryAutonomy` |
+
+### Errors
+
+Every error is `ProblemDetails` with an extension member `code`:
+
+| `code` | HTTP | Frontend behaviour |
+|---|---|---|
+| `cli_unavailable` | 503 | **Block** the app (blocked screen); never retried |
+| `auth_required` | 503 | **Block** the app with the SSH recovery hint; never retried |
+| `busy` | 503 | Inline message; no retry |
+| `rate_limited` | 429 | Inline message; no retry |
+| `upstream_error` | 502 | Inline message; queries retry once |
+| `upstream_timeout` | 504 | Inline message; queries retry once |
+| `validation` | 400 | Inline (should not happen with our UI) |
+| `not_found` | 404 | — |
+| `internal` | 500 | Inline generic error |
+
+How stderr maps to `auth_required`/`rate_limited` is pending captured error fixtures (roadmap M1).
+
+## Request flows
+
+### Status
+
+1. SPA `GET /api/hvac/status`.
+2. Endpoint → `IRenaultClient.GetHvacStatusAsync(RequestAborted)`.
+3. Runner waits for the semaphore (≤ 30 s, else `busy`), spawns `renault-api --json http get "<hvac-status path>"`, kills it after 30 s (`upstream_timeout`) or if the client disconnects.
+4. Exit 0 → deserialize `KamereonResponse<HvacStatusAttributes>` → mapping → 200. Non-zero → classify → ProblemDetails.
+
+### Commands
+
+Same as status, but commands ignore client disconnect (they run to completion or timeout) and
+return `202 Accepted` with no body once the CLI exits 0. A `202` means *Renault accepted the
+command*, not that the car executed it.
+
+## Command confirmation
+
+The backend never waits for the car. The frontend confirms by polling status.
+
+```
+            tap Start/Stop in drawer
+                     │ baseline := current lastUpdateTime, target := on/off
+                     ▼
+               ┌──────────┐  error (non-blocking)   ┌───────────────────────────┐
+               │ sending  │────────────────────────▶│ previous state + error msg │
+               └────┬─────┘                         └───────────────────────────┘
+                    │ 202
+                    ▼
+               ┌────────────┐  every poll: wait 5 s after the previous poll settles,
+               │ confirming │  then GET /api/hvac/status
+               └────┬───────┘
+     lastUpdateTime > baseline         60 s since the 202 without a match
+     AND state == target                         │
+                    │                            ▼
+                    ▼                      ┌─────────────┐
+               ┌───────────┐               │ unconfirmed │  shows last reported state + warning
+               │ confirmed │               └─────────────┘
+               └───────────┘
+         both end states: invalidate battery status once
+```
+
+Rules:
+
+- **Baseline** is the `lastUpdateTime` of the status shown when the command was sent. Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough — state must match the target too. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.
+- **Polling cadence:** next poll 5 s after the previous one settles (~7.8 s per cycle with CLI latency, so ~7–8 polls per window).
+- **Window:** 60 s from the `202`.
+- **Poll errors:** blocking codes block the app; other errors count as a non-matching sample and polling continues until the window ends.
+- Polling stops when the app is closed; reopening simply loads the real status.
+
+## Frontend data fetching
+
+TanStack Query with global defaults `staleTime: Infinity`, `refetchOnWindowFocus: false`,
+`refetchOnReconnect: false`, to minimise Renault calls.
+
+**Fetch triggers — the complete list:**
+
+1. Page load: HVAC status and battery status (no ordering; the backend serialises them).
+2. The refresh FAB: both queries, with `cancelRefetch: false` so a tap during confirmation joins the in-flight poll instead of aborting it.
+3. Confirmation polling (HVAC status only).
+4. End of a command (`confirmed` or `unconfirmed`): battery status invalidated once.
+
+Accepted trade-offs: a page left open shows old data until refreshed ("checked X ago" makes this
+visible); a refresh during confirmation may delay one poll by a CLI call.
+
+## Cross-feature dependency
+
+The HVAC control reads the battery query (for the low-battery warning in the Start drawer) and
+invalidates it at the end of a command. Battery never reads HVAC. Battery errors never affect the
+HVAC control — the warning is simply not shown.
+
+## Logging
+
+journald via `UseSystemd()`. Every CLI call is logged at `Information` (operation, temperature
+argument, duration, exit code, error code). Failures include redacted, truncated stderr. stdout is
+never logged. Details in the [backend AGENTS.md](../src/MyBetterRenault.Api/AGENTS.md#logging).
+
+## Security model
+
+- The only security boundary is the network: Kestrel listens on `127.0.0.1` only; `tailscale serve` (later possibly a Cloudflare Tunnel with Cloudflare Access) is the only way in.
+- Anyone who can reach the URL can start/stop HVAC and see the car's status. That is accepted for a single-user tailnet.
+- Secrets: the CLI's token store lives in the service user's home (`/var/lib/my-better-renault`, mode 700). The app never sees the Renault password and holds no secrets itself.
+- Logs are redacted before writing because they are likely to be pasted into agent chats.
