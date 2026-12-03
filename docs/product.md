@@ -98,4 +98,4 @@ with an inline error message.
 
 - Starting HVAC from a sleeping car shows *confirmed* within ~40 s in the typical case.
 - The app never claims success or failure it doesn't know.
-- No fetches happen except on load, refresh, and command confirmation.
+- No fetches happen beyond the explicit triggers in [architecture.md](architecture.md#frontend-data-fetching).

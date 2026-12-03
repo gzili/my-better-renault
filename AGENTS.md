@@ -66,7 +66,7 @@ All commands run from the repository root in PowerShell.
 1. `./scripts/check.ps1` (scope `all`) passes. Scoped runs are for iterating only.
 2. New behaviour has tests; logic is written test-first (see Testing rules).
 3. Generated files are regenerated, never hand-edited: `src/MyBetterRenault.Api/openapi.json`, `src/web/src/api/schema.d.ts`.
-4. If behaviour or architecture changed, the living docs (`docs/*.md`, the `AGENTS.md` files) are updated in the same change.
+4. If behaviour or architecture changed, the living docs (`docs/*.md`, the `AGENTS.md` files) are updated in the same change, and doc specs that the change implemented are pruned (see Documentation rules).
 5. The final summary states what changed, how it was verified, what was **not** verified, and any changed test expectation with its reason.
 
 ## Hard rules
@@ -115,6 +115,19 @@ Private deploy settings live in the gitignored `scripts/deploy.local.json`.
 - **Never change an existing test's expected values to make it pass** without calling it out explicitly, with the reason, in your summary.
 - Fixtures in `tests/fixtures/` are sanitized real outputs. Never invent fields or values that were not observed; if a fixture you need does not exist, ask the user to capture it.
 - No end-to-end (Playwright) tests in v1.
+
+## Documentation rules
+
+Docs hold what the code cannot: intent, constraints, the reasons behind non-obvious choices,
+rejected options, and facts about systems outside this repository (Renault, the CLI, the Pi).
+Code, tests and tooling hold how things are built.
+
+- **Litmus test for every line:** would an agent reading the code and tests get this wrong without it? If not, delete the line.
+- **One home per fact.** Every other place links to it instead of restating it. Values that must exist in code (error codes, constants) are mirrored from their doc owner, not described again elsewhere.
+- **Specs are temporary.** Detailed specs for unbuilt work (state tables, copy, JSON shapes, constant values) are fine until their milestone lands. When it lands, the tests become the spec (behavioural test names), and the doc keeps the intent, the non-obvious constraints and a link to the tests.
+- **Don't describe what the code shows:** folder trees, file lists, config values, defaults, schemas. Describe the conventions that decide where new code goes.
+- **Prefer enforcement to prose.** If lint, an analyzer, a test or `check.ps1` can enforce a rule, enforce it there with an error message that explains the fix, and drop the prose.
+- **Keep the why.** A surprising choice an agent might "fix" back gets its reason in the doc that owns the fact, or as a comment at that spot in the code.
 
 ## Architecture decision records
 

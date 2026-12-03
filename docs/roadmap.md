@@ -1,7 +1,8 @@
 # Roadmap
 
 Each milestone is a vertical slice an agent can finish and verify in one session. Work them in
-order; a milestone is done when its "Done when" holds and `./scripts/check.ps1` passes (from M2).
+order; a milestone is done when its "Done when" holds, `./scripts/check.ps1` passes, and the
+doc specs it implemented are pruned ([Documentation rules](../AGENTS.md#documentation-rules)).
 
 ## M0 — Documentation ✅
 

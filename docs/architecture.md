@@ -93,21 +93,24 @@ JSON) → 400 `validation`.
 
 ### Errors
 
-Every error is `ProblemDetails` with an extension member `code`:
+Every error is RFC 9457 `ProblemDetails` with an extension member `code`. The frontend switches
+on `code`, never on status or message. This table is the single source for the error contract;
+the values are mirrored in `ApiErrorCodes.cs` and `api-error.ts`.
 
-| `code` | HTTP | Frontend behaviour |
-|---|---|---|
-| `cli_unavailable` | 503 | **Block** the app (blocked screen); never retried |
-| `auth_required` | 503 | **Block** the app with the SSH recovery hint; never retried |
-| `busy` | 503 | Inline message; no retry |
-| `rate_limited` | 429 | Inline message; no retry |
-| `upstream_error` | 502 | Inline message; queries retry once |
-| `upstream_timeout` | 504 | Inline message; queries retry once |
-| `validation` | 400 | Inline (should not happen with our UI) |
-| `not_found` | 404 | — |
-| `internal` | 500 | Inline generic error |
+| `code` | HTTP | Raised when | Frontend behaviour |
+|---|---|---|---|
+| `cli_unavailable` | 503 | CLI binary missing/not executable, or crashes before talking to Renault | **Block** the app (blocked screen); never retried |
+| `auth_required` | 503 | CLI reports not logged in / token expired | **Block** the app with the SSH recovery hint; never retried |
+| `busy` | 503 | Waited longer than the queue bound for the CLI semaphore | Inline message; no retry |
+| `rate_limited` | 429 | Renault rate-limited the request | Inline message; no retry |
+| `upstream_error` | 502 | Any other CLI/Renault failure, including unparseable output | Inline message; queries retry once |
+| `upstream_timeout` | 504 | CLI call exceeded the hard timeout and was killed | Inline message; queries retry once |
+| `validation` | 400 | Request failed binding or validation (with the errors dictionary) | Inline (should not happen with our UI) |
+| `not_found` | 404 | Unknown `/api` route | — |
+| `internal` | 500 | Unhandled exception (no details leaked) | Inline generic error |
 
 How stderr maps to `auth_required`/`rate_limited` is pending captured error fixtures (roadmap M1).
+Until then, any non-zero exit maps to `upstream_error`, and a missing executable to `cli_unavailable`.
 
 ## Request flows
 
@@ -160,13 +163,14 @@ Rules:
 
 ## Frontend data fetching
 
-TanStack Query with global defaults `staleTime: Infinity`, `refetchOnWindowFocus: false`,
-`refetchOnReconnect: false`, to minimise Renault calls.
+Every fetch costs a ~2.8 s CLI call and a Renault request, so TanStack Query's automatic
+refetching is switched off globally (`app/query-client.ts`) and data only moves on explicit
+triggers.
 
-**Fetch triggers — the complete list:**
+**Fetch triggers — the complete list** (adding one requires asking the user):
 
 1. Page load: HVAC status and battery status (no ordering; the backend serialises them).
-2. The refresh FAB: both queries, with `cancelRefetch: false` so a tap during confirmation joins the in-flight poll instead of aborting it.
+2. The refresh FAB: both queries, with `cancelRefetch: false` so a tap during confirmation joins the in-flight poll instead of aborting it (an aborted request makes the backend kill that CLI process).
 3. Confirmation polling (HVAC status only).
 4. End of a command (`confirmed` or `unconfirmed`): battery status invalidated once.
 
