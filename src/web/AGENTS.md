@@ -112,5 +112,9 @@ Specified in [docs/architecture.md](../../docs/architecture.md#command-confirmat
 ## Tooling
 
 - pnpm only; Node version from `.nvmrc`.
+- Version pins: TypeScript `~6.0` (`typescript-eslint` does not support TypeScript 7 yet) and ESLint 9 (`eslint-plugin-jsx-a11y` does not support ESLint 10 yet). Lift them when those packages catch up.
+- shadcn: `radix-nova` style; `cn()` comes from shadcn's `cn` package (re-exported by `lib/utils.ts`). System font stack, no web fonts.
+- Relative imports are a lint error (except in `components/ui/`); use `@/`.
+- `vitest-axe` 0.1 only types the legacy `Vi` namespace; `src/test/vitest-axe.d.ts` registers its matcher with Vitest. axe's colour-contrast rule cannot run in jsdom (the "HTMLCanvasElement getContext" notice); check contrast by design.
 - Prettier formats everything (a Claude Code hook runs it on edited files). ESLint is for correctness only: `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`; no stylistic rules.
 - Scripts: `dev`, `build`, `test`, `lint`, `typecheck`, `format`, `format:check`, `api:generate`, `api:check` (regenerates `schema.d.ts` from the committed `openapi.json` and fails on any difference).

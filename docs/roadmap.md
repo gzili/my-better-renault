@@ -25,7 +25,7 @@ The user runs the commands; an agent sanitizes outputs into `tests/fixtures/` an
 Not blocking M2–M3: they can start with success fixtures; the classifier is completed when error
 fixtures land.
 
-## M2 — Skeleton
+## M2 — Skeleton ✅
 
 - `MyBetterRenault.slnx`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `.gitignore` (`*.log`, `scripts/deploy.local.json`, `appsettings.*.local.json`, `.claude/settings.local.json`, build outputs).
 - `src/MyBetterRenault.Api` serving a placeholder SPA (static assets + fallback, `/api` 404 ProblemDetails), OpenAPI build-time generation, `UseSystemd()`, options validation for `Renault:CliPath`.
@@ -34,7 +34,7 @@ fixtures land.
 - `tests/MyBetterRenault.Api.Tests`, `tests/FakeRenaultCli`, `tests/fixtures/`.
 - `scripts/check.ps1` with `-Scope backend|frontend|all`.
 - `.claude/settings.json`: allow `dotnet`, `pnpm`, `./scripts/check.ps1`, read-only `git`; **deny** `renault-api hvac`, `renault-api charge`, `renault-api http post` (including `uv run renault-api …` forms); `ssh`/`scp`/`deploy.ps1` not pre-approved. Hook: Prettier on edited `src/web` files.
-- GitHub Actions: parallel backend, frontend and gitleaks jobs (gitleaks + generic VIN pattern allowing only `VF1AAAAA000000000` + long-decimal coordinate pattern).
+- GitHub Actions: parallel backend, frontend and gitleaks jobs (gitleaks defaults + a Renault VIN pattern (`VF1…`) allowing only `VF1AAAAA000000000` + a long-decimal coordinate pattern; see `.gitleaks.toml`).
 
 **Done when:** `check.ps1` passes locally and in CI; `dotnet publish -r linux-arm` produces a
 runnable output containing the SPA.

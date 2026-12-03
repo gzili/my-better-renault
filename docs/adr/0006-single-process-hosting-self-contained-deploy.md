@@ -26,7 +26,7 @@ installing and upgrading runtimes there is maintenance. The SPA and API are smal
 
 ## Consequences
 
-- ~70–90 MB per release on disk; three releases kept.
+- ~100 MB per release on disk; three releases kept.
 - The Pi needs no .NET, Node or pnpm — only Python + the CLI ([ADR 0001](0001-integrate-via-renault-api-cli.md)).
 - Windows `tar` drops the executable bit; the deploy script restores it.
 - 32-bit ARM is the .NET platform most at risk of future deprecation; a 64-bit OS or hardware change would mean switching the RID to `linux-arm64`.

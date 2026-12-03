@@ -1,0 +1,31 @@
+/** Stable ProblemDetails `code` values (see the error contract in docs/architecture.md). */
+export const API_ERROR_CODES = [
+  "cli_unavailable",
+  "auth_required",
+  "busy",
+  "rate_limited",
+  "upstream_error",
+  "upstream_timeout",
+  "validation",
+  "not_found",
+  "internal",
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+/** An error response from our API. `code` is `"unknown"` when the body carries no known code. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode | "unknown";
+
+  constructor(status: number, code: ApiErrorCode | "unknown", message?: string) {
+    super(message ?? `API error ${status} (${code})`);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function isApiErrorCode(value: unknown): value is ApiErrorCode {
+  return typeof value === "string" && (API_ERROR_CODES as readonly string[]).includes(value);
+}

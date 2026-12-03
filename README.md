@@ -43,7 +43,8 @@ This project is written by AI agents; [AGENTS.md](AGENTS.md) is their entry poin
 
 ## Development quick start
 
-Available from milestone M2 on. Requires the .NET 10 SDK, Node 26 and pnpm.
+Requires the .NET 10 SDK, Node 26 and pnpm. For a real `renault-api` in development, put
+`{ "Renault": { "CliPath": "…" } }` in the untracked `src/MyBetterRenault.Api/appsettings.Development.local.json`.
 
 ```powershell
 dotnet watch --project src/MyBetterRenault.Api

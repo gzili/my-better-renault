@@ -110,8 +110,8 @@ will come from captured error fixtures (roadmap M1). Until then, any non-zero ex
 
 ## SPA hosting
 
-- `MapStaticAssets()` + fallback to `index.html` for non-`/api` paths.
-- The publish build runs `pnpm install --frozen-lockfile` and `pnpm build` in `src/web` via an MSBuild target and copies `dist/` into `wwwroot`. No `.esproj`, no `SpaProxy`.
+- `MapStaticAssets()` + fallback to `index.html` for non-`/api` paths (`MapApiNotFoundFallback` maps `/api/{**path}` first).
+- The publish build runs `pnpm install --frozen-lockfile` and `pnpm build` in `src/web` via the `BuildSpa` MSBuild target and copies `dist/` into `wwwroot` (gitignored) before static web assets are discovered. It runs on `dotnet publish`, or on any build with `-p:BuildSpa=true`. No `.esproj`, no `SpaProxy`.
 - In development the SPA runs on the Vite dev server, which proxies `/api` to Kestrel.
 
 ## OpenAPI
@@ -122,7 +122,11 @@ will come from captured error fixtures (roadmap M1). Until then, any non-zero ex
 
 - `Directory.Build.props`: `Nullable` enable, `TreatWarningsAsErrors`, `AnalysisLevel` `latest-recommended`, `ImplicitUsings` enable.
 - `Directory.Packages.props`: central package management; versions only there.
-- `global.json` pins the .NET 10 SDK.
+- `global.json` pins the .NET 10 SDK and selects Microsoft.Testing.Platform for `dotnet test` (xUnit v3): run tests with `dotnet test --solution MyBetterRenault.slnx`.
+- `InvariantGlobalization` is on (no culture-specific formatting; no libicu needed on the Pi).
+- `appsettings.{Environment}.local.json` (gitignored) is loaded as an optional per-developer override.
+- Build-time OpenAPI generation starts the app: `Program.cs` skips `ValidateOnStart` when the entry assembly is `GetDocument.Insider`, and generation is off for RID-specific builds (`-r linux-arm` cannot run here). Generation happens in the normal build that `check.ps1` runs; the check fails if it changed `openapi.json`.
+- `ApiFactory` (tests) uses the `Testing` environment, so no Development or local settings files apply.
 
 ## Tests (`tests/MyBetterRenault.Api.Tests`)
 

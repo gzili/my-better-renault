@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>MyBetterRenault.Api</RootNamespace>
+    <!-- 1 GB RAM on the Pi: workstation GC keeps the heap small. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <!-- No culture-specific formatting is needed; avoids a libicu dependency on the Pi. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- Build-time OpenAPI document: ./openapi.json (committed, never hand-edited). -->
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+    <!-- A cross-compiled (e.g. linux-arm) build cannot be executed here to produce the document. -->
+    <OpenApiGenerateDocumentsOnBuild Condition="'$(RuntimeIdentifier)' != ''">false</OpenApiGenerateDocumentsOnBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MyBetterRenault.Api.Tests" />
+  </ItemGroup>
+
+  <!--
+    SPA build (ADR 0006). Runs on `dotnet publish` (or with -p:BuildSpa=true): installs and builds
+    src/web, copies dist/ into wwwroot, and re-registers wwwroot as content *before* static web
+    assets are discovered, so MapStaticAssets serves the fresh build.
+  -->
+  <PropertyGroup>
+    <SpaRoot>$(MSBuildProjectDirectory)/../web/</SpaRoot>
+    <BuildSpa Condition="'$(BuildSpa)' == '' and '$(_IsPublishing)' == 'true'">true</BuildSpa>
+  </PropertyGroup>
+
+  <Target Name="BuildSpa" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(BuildSpa)' == 'true'">
+    <Exec Command="pnpm install --frozen-lockfile" WorkingDirectory="$(SpaRoot)" />
+    <Exec Command="pnpm build" WorkingDirectory="$(SpaRoot)" />
+    <RemoveDir Directories="$(MSBuildProjectDirectory)/wwwroot" />
+    <ItemGroup>
+      <_SpaDistFile Include="$(SpaRoot)dist/**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SpaDistFile)" DestinationFiles="@(_SpaDistFile->'$(MSBuildProjectDirectory)/wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ItemGroup>
+      <Content Remove="wwwroot/**" />
+      <Content Include="wwwroot/**" />
+    </ItemGroup>
+  </Target>
+
+</Project>

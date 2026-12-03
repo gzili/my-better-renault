@@ -1,0 +1,5 @@
+# Normalise line endings in the repository; check out LF everywhere (CI runs on Linux).
+* text=auto eol=lf
+
+*.png binary
+*.ico binary

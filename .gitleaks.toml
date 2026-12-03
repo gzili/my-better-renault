@@ -1,0 +1,22 @@
+# Secret scanning for this public repository (CI job `gitleaks`).
+# Default gitleaks rules plus project-specific private data (see AGENTS.md, "Private data").
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "renault-vin"
+description = "Renault VIN (WMI VF1). Only the placeholder VF1AAAAA000000000 is allowed."
+regex = '''\bVF1[A-HJ-NPR-Z0-9]{14}\b'''
+keywords = ["vf1"]
+
+[[rules.allowlists]]
+regexes = ['''^VF1AAAAA000000000$''']
+
+[[rules]]
+id = "gps-coordinate"
+description = "Long decimal number that looks like a GPS coordinate (location data must never be committed)."
+regex = '''(?:^|[^\w.])-?\d{1,3}\.\d{5,}\b'''
+
+[[rules.allowlists]]
+paths = ['''(^|/)pnpm-lock\.yaml$''']

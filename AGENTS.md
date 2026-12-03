@@ -19,8 +19,8 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-Documentation only. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by
-milestone. The commands below exist from milestone M2 on.
+Skeleton in place (M2): the backend serves a placeholder SPA; no Renault features yet. Implementation
+follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Map
 
@@ -37,7 +37,9 @@ milestone. The commands below exist from milestone M2 on.
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
 | `tests/FakeRenaultCli/` | Console app that impersonates the CLI for process-runner tests |
 | `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests |
-| `scripts/` | `check.ps1`, `deploy.ps1` |
+| `scripts/` | `check.ps1`, `deploy.ps1` (M8) |
+| `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
+| `.claude/` | Shared Claude Code permissions (car commands denied) and the Prettier hook |
 
 ## Stack (settled — do not swap without asking)
 

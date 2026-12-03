@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(dotnet *)",
+      "Bash(pnpm *)",
+      "Bash(./scripts/check.ps1*)",
+      "Bash(pwsh ./scripts/check.ps1*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git ls-files*)",
+      "Bash(git branch --show-current)",
+      "PowerShell(dotnet *)",
+      "PowerShell(pnpm *)",
+      "PowerShell(./scripts/check.ps1*)",
+      "PowerShell(git status*)",
+      "PowerShell(git diff*)",
+      "PowerShell(git log*)",
+      "PowerShell(git show*)",
+      "PowerShell(git ls-files*)",
+      "PowerShell(git branch --show-current)"
+    ],
+    "deny": [
+      "Bash(*renault-api hvac*)",
+      "Bash(*renault-api charge*)",
+      "Bash(*renault-api http post*)",
+      "Bash(*renault-api status*)",
+      "Bash(*renault-api*--log*)",
+      "PowerShell(*renault-api hvac*)",
+      "PowerShell(*renault-api charge*)",
+      "PowerShell(*renault-api http post*)",
+      "PowerShell(*renault-api status*)",
+      "PowerShell(*renault-api*--log*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-web.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}
