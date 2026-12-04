@@ -61,16 +61,13 @@ Schema in `openapi.json`; behaviour pinned by `HvacStatusMappingTests` and
 - `outsideTemperature` comes from Renault's misnamed `internalTemperature`.
 - `socThreshold`: battery % at or below which the car likely refuses HVAC.
 
-### `POST /api/hvac/start` → 202 (no body)
+### `POST /api/hvac/start`, `POST /api/hvac/stop` → 202 (no body)
 
-```json
-{ "temperature": 21 }
-```
+Schema in `openapi.json`; behaviour pinned by `HvacCommandEndpointTests`. What neither says:
 
-`temperature`: integer, required, 18–25. Anything else (out of range, `21.5`, missing, malformed
-JSON) → 400 `validation`.
-
-### `POST /api/hvac/stop` → 202 (no body)
+- `202` means Renault **accepted** the command, not that the car executed it; the frontend confirms by polling ([below](#command-confirmation)).
+- The 18–25 range for `temperature` is our UI's choice; what Renault really accepts is an open M1 probe.
+- Commands are never cancelled by a client disconnect (a half-sent command is the worst outcome).
 
 ### `GET /api/battery/status` → 200
 
@@ -97,9 +94,11 @@ the values are mirrored in `ApiErrorCodes.cs` and `api-error.ts`.
 | `rate_limited` | 429 | Renault rate-limited the request | Inline message; no retry |
 | `upstream_error` | 502 | Any other CLI/Renault failure, including unparseable output | Inline message; queries retry once |
 | `upstream_timeout` | 504 | CLI call exceeded the hard timeout and was killed | Inline message; queries retry once |
-| `validation` | 400 | Request failed binding or validation (with the errors dictionary) | Inline (should not happen with our UI) |
+| `validation` | 400 | Request failed binding or validation (validation failures carry the errors dictionary) | Inline (should not happen with our UI) |
 | `not_found` | 404 | Unknown `/api` route | — |
 | `internal` | 500 | Unhandled exception (no details leaked) | Inline generic error |
+
+Statuses only a frontend bug can cause (405 wrong method, 415 non-JSON body) carry no `code`.
 
 How stderr maps to `auth_required`/`rate_limited` is pending captured error fixtures (roadmap M1).
 Until then, any non-zero exit maps to `upstream_error`, and a missing executable to `cli_unavailable`.

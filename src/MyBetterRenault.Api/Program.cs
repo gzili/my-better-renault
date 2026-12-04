@@ -36,6 +36,9 @@ builder.Services.AddSingleton(CliRunnerLimits.Default);
 builder.Services.AddSingleton<ICliProcessRunner, ProcessCliRunner>();
 builder.Services.AddSingleton<IRenaultClient, CliRenaultClient>();
 
+// Development defaults to throwing on binding failures (a 500-ish developer page); keep the
+// production behaviour everywhere so bad bodies are always our `validation` ProblemDetails.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddValidation();
 builder.Services.AddApiProblemDetails();
 builder.Services.AddExceptionHandler<RenaultExceptionHandler>();
@@ -54,7 +57,6 @@ if (app.Environment.IsDevelopment())
 app.MapHvacEndpoints();
 
 app.MapStaticAssets();
-app.MapApiNotFoundFallback();
-app.MapFallbackToFile("index.html");
+app.MapSpaFallback();
 
 app.Run();

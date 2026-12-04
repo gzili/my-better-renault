@@ -49,7 +49,7 @@ cancellation), `CliErrorClassifier`, `LogRedactor`, `IRenaultClient` + `CliRenau
 with all codes the Renault client can raise. Test-first for mapping, classifier, redactor; `FakeRenaultCli` tests for the
 runner; endpoint tests with fixture-driven fake runner.
 
-## M4 — Backend: HVAC commands
+## M4 — Backend: HVAC commands ✅
 
 `StartHvacAsync`/`StopHvacAsync`, `POST /api/hvac/start` (validation, binding failures →
 `validation`), `POST /api/hvac/stop`, commands not cancelled on disconnect.

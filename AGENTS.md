@@ -19,7 +19,7 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M3 done: the backend serves `GET /api/hvac/status` through the CLI; the frontend is still a
+M4 done: the backend serves HVAC status, start and stop through the CLI; the frontend is still a
 placeholder. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Map
@@ -129,6 +129,9 @@ Code, tests and tooling hold how things are built.
 - **Don't describe what the code shows:** folder trees, file lists, config values, defaults, schemas. Describe the conventions that decide where new code goes.
 - **Prefer enforcement to prose.** If lint, an analyzer, a test or `check.ps1` can enforce a rule, enforce it there with an error message that explains the fix, and drop the prose.
 - **Keep the why.** A surprising choice an agent might "fix" back gets its reason in the doc that owns the fact, or as a comment at that spot in the code.
+- **Code comments pass the same litmus test.** A comment says what the code at that spot cannot: a reason, a constraint, or a trap someone might "fix" (`public on purpose: the validation generator skips internal types`). Not:
+  - what names and code already show (`StopHvacAsync` passing `"cancel"` needs no "stop means cancel");
+  - a fact another place owns: state the reason once, where it is enforced (the `IRenaultClient` remarks, not every caller), or link to the doc that owns it.
 
 ## Architecture decision records
 

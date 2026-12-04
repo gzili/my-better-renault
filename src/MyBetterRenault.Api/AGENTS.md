@@ -17,8 +17,9 @@ What each component is responsible for: [architecture.md](../../docs/architectur
 ## Endpoints
 
 - Minimal APIs with `MapGroup`, `TypedResults`, and explicit `.Produces…`/`.ProducesProblem` metadata so `openapi.json` is accurate.
-- Request validation: `AddValidation()` + Data Annotations on request records (e.g. `[Range(18, 25)]` on an `int`). A JSON body that fails to bind (e.g. `21.5` for an `int`, malformed JSON, missing body) must also produce our `validation` ProblemDetails, not ASP.NET's default 400 shape.
-- Commands (`start`, `stop`) return `202 Accepted` with no body once the CLI call succeeds.
+- Request validation: `AddValidation()` + Data Annotations on request records (`[property: Range(…)]`, so both the validator and `openapi.json` see it). Request records must be **public**: the validation source generator silently skips internal types. Binding failures get the `validation` code too (`ProblemDetailsSetup`).
+- Commands (`start`, `stop`) return `202 Accepted` with no body once the CLI exits 0. Their stdout (`{}`) is ignored: an odd output must never turn an accepted command into an error the user retries.
+- The SPA fallback never matches `/api`; unknown API routes become `not_found` via `UseStatusCodePages`. Don't reintroduce an `/api/{**path}` fallback endpoint: it outranks routing's 405/415.
 - **Never return Kamereon types from an endpoint.** Map to the feature's response record.
 - Our API says `stop`; the CLI says `cancel`. Translate in `CliRenaultClient`.
 
@@ -39,7 +40,7 @@ decided in `CliRenaultClient` (exit 0 with unusable output is `upstream_error`, 
 - **Hard timeout per call** (`CliRunnerLimits.Default`): then `Process.Kill(entireProcessTree: true)` → `upstream_timeout`. The limits are not configuration.
 - **Cancellation:**
   - Status queries follow `HttpContext.RequestAborted`: if the client goes away, kill the process and release the semaphore. The resulting `OperationCanceledException` is left to ASP.NET's exception handler middleware (status 499, no error log).
-  - Commands (`start`, `stop`) **never** cancel on client disconnect — a half-sent command is the worst outcome. They run to completion or timeout: `CliRenaultClient` passes `CancellationToken.None` to the runner for them.
+  - Commands (`start`, `stop`) **never** cancel on client disconnect — a half-sent command is the worst outcome. They run to completion or timeout: the `IRenaultClient` command methods take no token, and `CliRenaultClient` passes `CancellationToken.None` to the runner.
 - Start processes with `ProcessStartInfo.ArgumentList` (no shell, no string concatenation), `UseShellExecute = false`, stdout/stderr redirected and read asynchronously.
 - Always pass `--json`. Never pass `--log`.
 - Exact arguments per operation are in [docs/renault-cli-contract.md](../../docs/renault-cli-contract.md#commands-used-by-the-app). Endpoint paths are one constant per endpoint (API versions differ per endpoint).

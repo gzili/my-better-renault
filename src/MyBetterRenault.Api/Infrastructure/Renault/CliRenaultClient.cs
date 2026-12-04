@@ -28,6 +28,20 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
             ReadAttributes<HvacStatusAttributes>,
             cancellationToken);
 
+    // Command stdout is ignored: it is "{}" and exit 0 is the contract.
+    public Task StartHvacAsync(int temperature) =>
+        RunAsync(
+            "hvac-start",
+            temperature,
+            ["--json", "hvac", "start", "--temperature", temperature.ToString()],
+            IgnoreStdout,
+            CancellationToken.None);
+
+    public Task StopHvacAsync() =>
+        RunAsync("hvac-stop", temperature: null, ["--json", "hvac", "cancel"], IgnoreStdout, CancellationToken.None);
+
+    private static bool IgnoreStdout(string operation, string stdout) => true;
+
     private async Task<T> RunAsync<T>(
         string operation,
         int? temperature,

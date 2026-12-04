@@ -43,7 +43,7 @@ Notes:
 
 - There is **no dedicated CLI command for HVAC status**; the generic `http get` is the documented route. One path constant per endpoint: **API versions differ per endpoint** (`v1` for HVAC, `v2` for battery).
 - `--temperature` is **required** by `hvac start`. The app always sends it (18–25, whole degrees).
-- Commands return `{}` — they carry no information. Exit code 0 means Renault **accepted** the command, not that the car executed it.
+- Commands return `{}` — they carry no information, so the app ignores command stdout. Exit code 0 means Renault **accepted** the command, not that the car executed it.
 - Commands are **idempotent** in practice: sending `cancel` twice returned `{}` both times.
 - **Never used:** `renault-api status` (aggregates battery, cockpit, **location/GPS** and HVAC into one flattened object, ~4 Renault calls per invocation). The CLI also offers a generic `http post`; the app uses the dedicated `hvac` subcommands instead.
 

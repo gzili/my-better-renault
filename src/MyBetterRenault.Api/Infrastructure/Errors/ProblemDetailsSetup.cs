@@ -14,21 +14,38 @@ internal static class ProblemDetailsSetup
                     return;
                 }
 
-                // Unhandled exceptions: generic message, no details leaked.
-                if (context.ProblemDetails.Status == StatusCodes.Status500InternalServerError)
+                switch (context.ProblemDetails.Status)
                 {
-                    context.ProblemDetails.Detail = null;
-                    extensions[CodeExtension] = ApiErrorCodes.Internal;
+                    // Unhandled exceptions: generic message, no details leaked.
+                    case StatusCodes.Status500InternalServerError:
+                        context.ProblemDetails.Detail = null;
+                        extensions[CodeExtension] = ApiErrorCodes.Internal;
+                        break;
+
+                    // Validation failures (AddValidation) and binding failures (bad JSON, wrong
+                    // types, missing body) share one code.
+                    case StatusCodes.Status400BadRequest:
+                        extensions[CodeExtension] = ApiErrorCodes.Validation;
+                        break;
+
+                    // No such route (written by UseStatusCodePages).
+                    case StatusCodes.Status404NotFound:
+                        extensions[CodeExtension] = ApiErrorCodes.NotFound;
+                        break;
+
+                    // Other statuses (405, 415) get no code on purpose: only a frontend bug
+                    // causes them, and development catches that.
                 }
             });
 
     /// <summary>
-    /// Unknown <c>/api</c> routes get a <c>not_found</c> ProblemDetails instead of the SPA's index.html.
+    /// Serves the SPA's index.html for client-side routes, but never under <c>/api</c>: unknown API
+    /// routes fall through to a 404 that UseStatusCodePages turns into a <c>not_found</c> ProblemDetails.
     /// </summary>
-    public static IEndpointConventionBuilder MapApiNotFoundFallback(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapFallback("/api/{**path}", () => TypedResults.Problem(
-                statusCode: StatusCodes.Status404NotFound,
-                title: "Not Found",
-                extensions: new Dictionary<string, object?> { [CodeExtension] = ApiErrorCodes.NotFound }))
-            .ExcludeFromDescription();
+    /// <remarks>
+    /// Not an <c>/api/{**path}</c> fallback endpoint: that would also win whenever routing rejects
+    /// a real endpoint (wrong content type → 415, wrong method → 405) and turn those into 404s.
+    /// </remarks>
+    public static IEndpointConventionBuilder MapSpaFallback(this IEndpointRouteBuilder endpoints) =>
+        endpoints.MapFallbackToFile("{*path:nonfile:regex(^(?!api(/|$)))}", "index.html");
 }
