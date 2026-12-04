@@ -103,6 +103,7 @@ Private deploy settings live in the gitignored `scripts/deploy.local.json`.
 
 ### Process
 
+- Throwaway implementation plans go in the gitignored `.plans/` (e.g. `.plans/m3.md`). They are snapshots, never authoritative: where a plan and the living docs disagree, the docs win. Durable decisions move into the docs, ADRs or tests before the milestone is done.
 - pnpm only. Never run `npm install`/`yarn`, never create `package-lock.json` or `yarn.lock`.
 - Ask before adding a dependency that is not part of the stack above.
 - `deploy.ps1`, `ssh`, `scp` to the Pi: only on explicit request.

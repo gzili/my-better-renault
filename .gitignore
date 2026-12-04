@@ -26,6 +26,9 @@ scripts/deploy.local.json
 appsettings.*.local.json
 .claude/settings.local.json
 
+# Throwaway implementation plans (see AGENTS.md)
+.plans/
+
 # Editors / OS
 .idea/
 .vscode/*
