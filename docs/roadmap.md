@@ -17,7 +17,8 @@ The user runs the commands; an agent sanitizes outputs into `tests/fixtures/` an
 - [ ] Request bodies of `hvac start` and `hvac cancel` (sanitized, from `--log`).
 - [ ] Battery timestamp: run `battery-status`, note the actual local time — is it local time labelled `Z`?
 - [ ] Error fixtures: invalid/expired login, wrong VIN, Renault unavailable; rate limiting if it can be provoked safely.
-- [ ] Success fixtures: `hvac-status` on/off, `battery-status`, `hvac start`/`cancel` (`{}`).
+- [ ] Broken install stderr: e.g. a venv with `renault-api` but without the `[cli]` extra (needs no car). Decides whether a crashing install maps to `cli_unavailable`.
+- [ ] Success fixtures: `battery-status`, `hvac start`/`cancel` (`{}`). (`hvac-status` on/off: done.)
 
 **Done when:** fixtures exist for every success case and at least the auth error; the contract's
 "Errors" and "Open probes" sections are updated; the classifier rules for `auth_required` (and
@@ -40,12 +41,12 @@ fixtures land.
 **Done when:** `check.ps1` passes locally and in CI; `dotnet publish -r linux-arm` produces a
 runnable output containing the SPA.
 
-## M3 — Backend: HVAC status
+## M3 — Backend: HVAC status ✅
 
 `ICliProcessRunner` + `ProcessCliRunner` (semaphore, queue bound, timeout, kill tree,
 cancellation), `CliErrorClassifier`, `LogRedactor`, `IRenaultClient` + `CliRenaultClient`
 (status only), Kamereon DTOs, `HvacStatusMapping`, `GET /api/hvac/status`, ProblemDetails setup
-with all codes. Test-first for mapping, classifier, redactor; `FakeRenaultCli` tests for the
+with all codes the Renault client can raise. Test-first for mapping, classifier, redactor; `FakeRenaultCli` tests for the
 runner; endpoint tests with fixture-driven fake runner.
 
 ## M4 — Backend: HVAC commands

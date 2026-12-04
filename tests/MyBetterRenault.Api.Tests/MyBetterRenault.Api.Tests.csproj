@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
@@ -17,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/MyBetterRenault.Api/MyBetterRenault.Api.csproj" />
+    <!-- Built first and copied (apphost + runtimeconfig) next to the tests; located by FakeCli. -->
+    <ProjectReference Include="../FakeRenaultCli/FakeRenaultCli.csproj" />
   </ItemGroup>
 
   <!-- Shared sanitized CLI outputs (tests/fixtures), copied next to the test assembly. -->

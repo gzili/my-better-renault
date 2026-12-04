@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MyBetterRenault.Api.Features.Hvac;
 using MyBetterRenault.Api.Infrastructure.Errors;
 using MyBetterRenault.Api.Infrastructure.Renault;
 
@@ -25,9 +26,19 @@ if (!isGeneratingOpenApiDocument)
 }
 
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+    // The web defaults accept numbers as strings, which makes openapi.json (and so the frontend
+    // types) say `number | string`. Numbers are numbers.
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
+builder.Services.AddSingleton(CliRunnerLimits.Default);
+builder.Services.AddSingleton<ICliProcessRunner, ProcessCliRunner>();
+builder.Services.AddSingleton<IRenaultClient, CliRenaultClient>();
+
 builder.Services.AddValidation();
 builder.Services.AddApiProblemDetails();
+builder.Services.AddExceptionHandler<RenaultExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -39,6 +50,8 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+app.MapHvacEndpoints();
 
 app.MapStaticAssets();
 app.MapApiNotFoundFallback();

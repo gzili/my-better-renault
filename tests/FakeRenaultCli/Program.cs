@@ -6,6 +6,14 @@
 //   FAKE_CLI_DELAY_MS     sleep before writing output (timeouts, queueing, cancellation)
 //   FAKE_CLI_EXIT_CODE    process exit code (default 0)
 //   FAKE_CLI_ARGS_FILE    if set, the received arguments are written there, one per line
+//   FAKE_CLI_PID_FILE     if set, the process ID is written there first (lets kill tests check
+//                         that a timed-out process really exited)
+
+var pidFile = Environment.GetEnvironmentVariable("FAKE_CLI_PID_FILE");
+if (!string.IsNullOrEmpty(pidFile))
+{
+    await File.WriteAllTextAsync(pidFile, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+}
 
 var argsFile = Environment.GetEnvironmentVariable("FAKE_CLI_ARGS_FILE");
 if (!string.IsNullOrEmpty(argsFile))

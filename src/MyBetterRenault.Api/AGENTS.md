@@ -8,8 +8,8 @@ and [docs/renault-cli-contract.md](../../docs/renault-cli-contract.md).
 
 - `Program.cs` is the composition root only: services, middleware, endpoint mapping.
 - `Features/<Feature>/` holds a feature's endpoints (`MapGroup("/api/<feature>")`), request and response records, and its Kamereon → response mapping (`*Mapping.cs`). A new feature is a new folder.
-- `Infrastructure/Renault/` holds everything that knows Renault exists: the `IRenaultClient` seam, the CLI process runner, error classification, log redaction, Kamereon DTOs (`Kamereon/`) and `RenaultOptions`. Nothing else talks to the CLI, and only the process runner starts processes.
-- `Infrastructure/Errors/` holds the error codes and the ProblemDetails setup.
+- `Infrastructure/Renault/` holds everything that knows Renault exists: the `IRenaultClient` seam, the CLI process runner (`ProcessCliRunner`, limits in `CliRunnerLimits.Default`), error classification, log redaction, Kamereon DTOs (`Kamereon/`) and `RenaultOptions`. Nothing else talks to the CLI, and only the process runner starts processes.
+- `Infrastructure/Errors/` holds the error codes (with their HTTP status) and the ProblemDetails setup, including the `RenaultException` handler.
 - No layer projects, no repositories, no MediatR-style handlers.
 
 What each component is responsible for: [architecture.md](../../docs/architecture.md#backend-components).
@@ -26,16 +26,20 @@ What each component is responsible for: [architecture.md](../../docs/architectur
 
 Every error is `ProblemDetails` with a `code` extension from `ApiErrorCodes`. Which code, which
 HTTP status and when each is raised: [architecture.md](../../docs/architecture.md#errors).
-`RenaultException` carries the code from the Renault client to `ProblemDetailsSetup`.
+`RenaultException` carries the code from the Renault client to `RenaultExceptionHandler`; its
+message is for logs only and never reaches the response. The runner throws it only when there is
+no exit code to classify (`busy`, `upstream_timeout`, `cli_unavailable`); everything else is
+decided in `CliRenaultClient` (exit 0 with unusable output is `upstream_error`, never a 200 with
+`unknown`).
 
 ## CLI process rules
 
 - **One process at a time, globally:** a single `SemaphoreSlim(1)` around every CLI call (the CLI's credential file is not safe for concurrent refreshes, and RAM is 1 GB).
-- **Queue bound:** if acquiring the semaphore takes longer than 30 s → `busy`.
-- **Hard timeout: 30 s per call.** On timeout, `Process.Kill(entireProcessTree: true)` → `upstream_timeout`.
+- **Queue bound** (`CliRunnerLimits.Default`): if acquiring the semaphore takes longer → `busy`.
+- **Hard timeout per call** (`CliRunnerLimits.Default`): then `Process.Kill(entireProcessTree: true)` → `upstream_timeout`. The limits are not configuration.
 - **Cancellation:**
-  - Status queries follow `HttpContext.RequestAborted`: if the client goes away, kill the process and release the semaphore.
-  - Commands (`start`, `stop`) **never** cancel on client disconnect — a half-sent command is the worst outcome. They run to completion or timeout.
+  - Status queries follow `HttpContext.RequestAborted`: if the client goes away, kill the process and release the semaphore. The resulting `OperationCanceledException` is left to ASP.NET's exception handler middleware (status 499, no error log).
+  - Commands (`start`, `stop`) **never** cancel on client disconnect — a half-sent command is the worst outcome. They run to completion or timeout: `CliRenaultClient` passes `CancellationToken.None` to the runner for them.
 - Start processes with `ProcessStartInfo.ArgumentList` (no shell, no string concatenation), `UseShellExecute = false`, stdout/stderr redirected and read asynchronously.
 - Always pass `--json`. Never pass `--log`.
 - Exact arguments per operation are in [docs/renault-cli-contract.md](../../docs/renault-cli-contract.md#commands-used-by-the-app). Endpoint paths are one constant per endpoint (API versions differ per endpoint).
@@ -44,19 +48,17 @@ HTTP status and when each is raised: [architecture.md](../../docs/architecture.m
 ## Kamereon DTOs and mapping
 
 - `Infrastructure/Renault/Kamereon/` records mirror Renault's wire format **exactly**: Renault's property names (`[JsonPropertyName]`), the `data.attributes` envelope as a generic `KamereonResponse<T>`, every property nullable, every number `double?` (Renault sends `15.0` where an integer is expected, and enum-like values as floats).
-- No interpretation in DTOs. All interpretation lives in the feature's `*Mapping.cs`:
-  - `hvacStatus`: `"on"` → `On`, `"off"` → `Off`, anything else (including null) → `Unknown`. Never throw.
+- No interpretation in DTOs. All interpretation lives in the feature's `*Mapping.cs`, which never throws (unexpected values → `Unknown`/`null`); the mapping tests (e.g. `HvacStatusMappingTests`) are the spec.
   - `internalTemperature` is **actually outside temperature** → exposed as `outsideTemperature`. Do not "fix" this mapping back; the evidence is in the contract doc.
-  - Missing fields → `null` in the response.
-- `IRenaultClient` returns Kamereon DTOs for queries and `Task` for commands, and throws `RenaultException` with an `ApiErrorCodes` value on failure.
+- `IRenaultClient` returns the unwrapped, non-null Kamereon attributes for queries and `Task` for commands, and throws `RenaultException` with an `ApiErrorCodes` value on failure. `data.id` (the VIN) is never deserialized.
 
 ## Logging
 
 - journald via `UseSystemd()`. No file logging, no HTTP request logging middleware, no OpenTelemetry.
-- **Every CLI call at `Information`:** operation (`hvac-status`, `hvac-start`, `hvac-stop`, `battery-status`), the temperature argument when present, duration, exit code, classified error code.
+- **Every CLI call at `Information`, exactly once** (`CliRenaultClient`, `[LoggerMessage]`): operation (`hvac-status`, `hvac-start`, `hvac-stop`, `battery-status`), the temperature argument when present, duration, exit code, classified error code.
 - Failures at `Warning`/`Error`, including stderr **after redaction**, truncated to 2 KB.
 - Never log stdout. On a parse failure, log only its length and the first 200 characters after redaction.
-- `LogRedactor` masks: VIN-like strings (`[A-HJ-NPR-Z0-9]{17}`), path segments after `/accounts/` and `/cars/`, and JWT-like tokens (`eyJ…`). It is unit-tested, test-first.
+- `LogRedactor` masks VINs, account/car path segments, tokens, e-mail addresses and sensitive key values; what it masks and deliberately keeps (UUIDs, the public Gigya `apikey`) is specified by `LogRedactorTests`, test-first. Add sanitized real stderr cases there when M1 captures them.
 
 ## Configuration
 
@@ -77,8 +79,10 @@ xUnit v3, plain `Assert` — no FluentAssertions, no Shouldly.
 | Kind | What | Fake |
 |---|---|---|
 | Unit, test-first | `HvacStatusMapping`, `BatteryStatusMapping`, `CliErrorClassifier`, `LogRedactor`, request validation | fixtures from `tests/fixtures/` |
-| Endpoint | routes, status codes, ProblemDetails shape and `code`, binding failures, 202s | `ApiFactory` with a fake `ICliProcessRunner` returning fixture stdout/stderr/exit codes |
-| Process runner | timeout + process-tree kill, semaphore, queue bound, cancellation, stderr capture | `tests/FakeRenaultCli`, driven by environment variables (documented in its `Program.cs`) |
+| Endpoint | routes, status codes, ProblemDetails shape and `code`, binding failures, 202s, CLI arguments, logging | `ApiFactory` with the real DI graph except a scripted `ICliProcessRunner` (`ApiFactory.Runner`); logs via `FakeLogger` (`ApiFactory.Logs`, asserted on structured properties) |
+| Process runner | timeout kill, semaphore, queue bound, cancellation, stderr capture | `tests/FakeRenaultCli`, driven by environment variables (documented in its `Program.cs`); serial collection, wide timing margins |
 
+- The client has no separate unit tests: it is covered through the endpoint tests.
+- The process-*tree* kill is not tested (a fake grandchild process is not worth it); tests check that a killed process exited and the slot is freed.
 - `ApiFactory` runs the app in the `Testing` environment (no Development or local settings) and always overrides `Renault:CliPath`; no test may reach the real CLI.
 - Test names describe behaviour (`Status_maps_unknown_hvac_value_to_unknown`), never contain real data.

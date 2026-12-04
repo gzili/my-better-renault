@@ -19,8 +19,8 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-Skeleton in place (M2): the backend serves a placeholder SPA; no Renault features yet. Implementation
-follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
+M3 done: the backend serves `GET /api/hvac/status` through the CLI; the frontend is still a
+placeholder. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Map
 
@@ -43,7 +43,7 @@ follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Stack (settled — do not swap without asking)
 
-- **Backend:** .NET 10, ASP.NET Core minimal APIs, built-in minimal-API validation (`AddValidation()` + Data Annotations), `ProblemDetails`, `Microsoft.AspNetCore.OpenApi` with build-time document generation, xUnit v3 with plain `Assert`.
+- **Backend:** .NET 10, ASP.NET Core minimal APIs, built-in minimal-API validation (`AddValidation()` + Data Annotations), `ProblemDetails`, `Microsoft.AspNetCore.OpenApi` with build-time document generation, xUnit v3 with plain `Assert`, `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`) for log assertions.
 - **Frontend:** React 19, TypeScript (strict), Vite, React Router (declarative mode), TanStack Query, `openapi-fetch` + `openapi-typescript`, Tailwind CSS v4, shadcn/ui (Radix), `lucide-react`, Vitest + React Testing Library + MSW + `vitest-axe`, ESLint, Prettier.
 - **Tooling:** pnpm (pinned via `packageManager`), Node 26 LTS, `.slnx` solution, central package management.
 

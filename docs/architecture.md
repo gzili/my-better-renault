@@ -35,12 +35,12 @@ Key properties:
 | Component | Responsibility |
 |---|---|
 | `Features/Hvac`, `Features/Battery` | Endpoints, request validation, response records, Kamereon → response mapping |
-| `IRenaultClient` | The seam to Renault. Returns Kamereon DTOs as-is for queries; commands return nothing. Throws `RenaultException(code)` |
+| `IRenaultClient` | The seam to Renault. Queries return the unwrapped Kamereon attributes (`data.attributes`) as-is; commands return nothing. Throws `RenaultException(code)` |
 | `CliRenaultClient` | Builds CLI arguments per operation, runs them, classifies errors, deserializes stdout into Kamereon DTOs |
 | `ProcessCliRunner` | Starts the process; semaphore, queue bound, timeout, process-tree kill, cancellation |
 | `CliErrorClassifier` | Exit code + stderr → error code |
 | `LogRedactor` | Masks VIN, account/car path segments and tokens before anything is logged |
-| `ProblemDetailsSetup` | Maps exceptions and binding failures to `ProblemDetails` with `code` |
+| `ProblemDetailsSetup`, `RenaultExceptionHandler` | Map exceptions and binding failures to `ProblemDetails` with `code` |
 
 A future `HttpRenaultClient` (native .NET port, see roadmap) would implement the same
 `IRenaultClient` and reuse the same Kamereon DTOs, because both transports receive identical
@@ -53,21 +53,13 @@ All routes under `/api`. JSON is camelCase; enum values are camelCase strings.
 
 ### `GET /api/hvac/status` → 200
 
-```json
-{
-  "state": "on",
-  "lastUpdateTime": "2026-12-01T06:24:22Z",
-  "outsideTemperature": -5.0,
-  "socThreshold": 15.0
-}
-```
+Schema in `openapi.json`; behaviour pinned by `HvacStatusMappingTests` and
+`HvacStatusEndpointTests`. What neither says:
 
-| Field | Type | Notes |
-|---|---|---|
-| `state` | `"on" \| "off" \| "unknown"` | `unknown` for any value Renault sends that isn't `on`/`off` |
-| `lastUpdateTime` | ISO 8601 UTC string \| null | Renault's timestamp, passed through. Only compare with other values of this same field |
-| `outsideTemperature` | number \| null | From Renault's misnamed `internalTemperature` |
-| `socThreshold` | number \| null | Battery % at or below which the car likely refuses HVAC |
+- `state` is `unknown` for any value Renault sends that isn't `on`/`off`; the UI must handle it.
+- `lastUpdateTime` is Renault's change-driven timestamp, passed through: only compare it with other values of this same field ([why](renault-cli-contract.md#lastupdatetime-is-change-driven)).
+- `outsideTemperature` comes from Renault's misnamed `internalTemperature`.
+- `socThreshold`: battery % at or below which the car likely refuses HVAC.
 
 ### `POST /api/hvac/start` → 202 (no body)
 

@@ -163,7 +163,8 @@ was rejected; only a native .NET client (see roadmap) removes the cost.
 ## Errors
 
 **Not yet captured.** Needed (roadmap M1): stdout, stderr and exit code for an expired/invalid
-login, a wrong VIN, Renault unavailable, and rate limiting if it can be provoked safely. Until
+login, a wrong VIN, Renault unavailable, rate limiting if it can be provoked safely, and a broken
+install (e.g. a venv without the `[cli]` extra; needs no car). Until
 then, the backend maps any non-zero exit to `upstream_error` and a missing executable to
 `cli_unavailable`.
 
@@ -179,6 +180,7 @@ then, the backend maps any non-zero exit to `upstream_error` and a missing execu
 - Location: `tests/fixtures/`, shared by backend and frontend tests.
 - Naming: `<operation>.<scenario>.<stream>`, e.g. `hvac-status.on.stdout.json`, `hvac-status.unknown-value.stdout.json`, `hvac-start.auth-expired.stderr.txt`, with a sibling `.meta.json` (`{ "exitCode": 1, "capturedAt": "…", "cliVersion": "0.6.3" }`) when exit code or provenance matters.
 - Real captures only, sanitized. Synthetic variants (e.g. an unknown `hvacStatus` value, missing fields) are allowed when derived from a real capture and named for what they test; never add fields that were not observed.
+- Present so far: `hvac-status` on/off (real, CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and two synthetic variants derived from them (`unknown-value`, `missing-fields`). No error captures yet.
 
 ### Capture and sanitization procedure
 
