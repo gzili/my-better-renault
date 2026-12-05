@@ -65,7 +65,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Mobile-first single column (`components/page-column.tsx`), shared by pages and the Storybook preview.
 - Refresh FAB: bottom-right, icon-only (`RotateCw`), spins while `useIsFetching() > 0`.
 - Skeletons for initial loads; never a blank screen.
-- Times: relative ("last reported 5 min ago", "checked 2 h ago") via `Intl.RelativeTimeFormat` in the browser locale; a ticking hook re-renders them (it never fetches). Temperatures in °C.
+- Times and numbers are formatted with the `"en"` locale, not the browser's: the copy is hard-coded English, and a browser locale would mix languages in one line. Relative times come from `lib/format-time-ago.ts`; a ticking hook re-renders them (it never fetches). Temperatures in °C.
 - Icons: **`lucide-react` only.** Size with Tailwind (`size-5`), colour via `currentColor`.
 - PWA: `manifest.webmanifest` + icons only. **No service worker, no offline caching.**
 
@@ -74,7 +74,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Contrast AA (4.5:1 text, 3:1 UI). Information that matters is never in `text-muted-foreground`.
 - Touch targets ≥ 44×44 px (HVAC control, stepper −/+, FAB, drawer buttons).
 - State is never conveyed by colour alone — always text and/or icon.
-- One `aria-live="polite"` region announces command phases.
+- One `aria-live="polite"` region (`role="status"`, inside the HVAC control view) announces command phases.
 - Icon-only buttons have `aria-label`; decorative icons have `aria-hidden`. The stepper has a real label.
 - Respect `prefers-reduced-motion` (`motion-safe:` / `motion-reduce:`).
 - Do not replace Radix behaviour (focus trap, focus return, keyboard handling) with custom code.

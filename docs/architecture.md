@@ -151,6 +151,7 @@ Rules:
 - **Window:** 60 s from the `202`.
 - **Poll errors:** blocking codes block the app; other errors count as a non-matching sample and polling continues until the window ends.
 - Polling stops when the app is closed; reopening simply loads the real status.
+- **Resting phases** (`confirmed`, `unconfirmed`, `failed`) return to `idle` when a new command starts or a status fetch succeeds: fresh data makes their message obsolete. A failed fetch leaves them as they are.
 
 ## Frontend data fetching
 
@@ -164,6 +165,7 @@ triggers.
 2. The refresh FAB: both queries, with `cancelRefetch: false` so a tap during confirmation joins the in-flight poll instead of aborting it (an aborted request makes the backend kill that CLI process).
 3. Confirmation polling (HVAC status only).
 4. End of a command (`confirmed` or `unconfirmed`): battery status invalidated once.
+5. Retry on a section whose first load failed: refetches that section's query only.
 
 Accepted trade-offs: a page left open shows old data until refreshed ("checked X ago" makes this
 visible); a refresh during confirmation may delay one poll by a CLI call.

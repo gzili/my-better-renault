@@ -39,27 +39,25 @@ one-handed. Technical, comfortable with SSH for rare maintenance.
 A single page, single centred column, dark-only:
 
 1. **Battery card** — battery level (%) and estimated range (km). No timestamp in v1 (Renault's battery timestamp is suspected to be mislabelled; see the [contract](renault-cli-contract.md#battery-status)).
-2. **HVAC control** — the current state (on / off), the outside temperature as secondary info, "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). Tapping it opens the matching drawer.
+2. **HVAC control** — the current state (on / off), the outside temperature as secondary info, "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). One action button (Start / Stop) opens the matching drawer; the card itself is not clickable, so the button never needs a "tap to …" hint.
 3. **Refresh FAB** — bottom-right, refetches battery and HVAC status.
 
 Each section loads independently with its own skeleton.
 
 ## HVAC control states
 
-| State | Shows | Tap does |
-|---|---|---|
-| Loading | skeleton | nothing |
-| **Off** | "Off", outside temperature, last reported / checked | opens the **Start drawer** |
-| **On** | "On", outside temperature, last reported / checked | opens the **Stop drawer** |
-| **Sending** | progress, "Sending…" | disabled |
-| **Confirming** | progress, "Waiting for the car…" | disabled |
-| **Confirmed** | the new state, announced once | back to On/Off behaviour |
-| **Unconfirmed** | the **last reported** state with a warning badge + message | works from the last reported state (commands are idempotent, so repeating is safe) |
-| **Unknown** (unexpected value from Renault) | "Unknown" + Retry | disabled; Retry refetches status |
-| **No status** (first load failed, non-blocking error) | error message + Retry | disabled; Retry refetches status |
+The view tests ([`hvac-control-view.test.tsx`](../src/web/src/features/hvac/hvac-control-view.test.tsx))
+are the spec for every state and its copy; the Storybook stories show them. Intent behind them:
 
-Command failures (non-blocking error from start/stop) return the control to its previous state
-with an inline error message.
+- **The state line always shows the last reported state**, also while a command is in flight. Progress ("Sending command…", "Waiting for the car…") goes in a plain line below it; outcomes that need attention go in an alert box below it, never in place of it.
+- **Confirmed has no visual of its own:** the state flipping to On/Off is the confirmation; only the live region announces it.
+- **Unconfirmed** keeps the last reported state with a "Not confirmed by the car" warning and still allows repeating the command (commands are idempotent).
+- **Failed** (non-blocking error from start/stop) keeps the previous state with a "Start failed" / "Stop failed" alert carrying the error's copy.
+- **Unknown** (unexpected value from Renault) offers no command; the refresh FAB is the way out.
+- **No status** (first load failed) offers **Retry**, which refetches HVAC status only; the FAB refetches everything.
+- A failed refresh keeps the shown status and adds a "Last check failed" alert; "checked X ago" stays the last *successful* fetch.
+- The action button keeps its place in every state (layout never shifts under the thumb), and while a command is in flight it is labelled by the command, not the reported state.
+- Error copy is one statement per code, reused everywhere, without "try again": what to do next is the user's call.
 
 ## Drawers
 
@@ -75,18 +73,12 @@ with an inline error message.
 
 ## Copy
 
+HVAC control and error copy lives in code and its tests (see above). Still to be built:
+
 | Situation | Text |
 |---|---|
-| Sending | "Sending…" |
-| Confirming | "Waiting for the car…" |
-| Confirmed (start) | "Climate control is on" |
-| Confirmed (stop) | "Climate control is off" |
-| Unconfirmed | "Renault accepted the command, but the car hasn't reported back within 60 s. The status shown may be out of date — refresh to check." + if `socThreshold` known: "If the battery is at or below {threshold}%, the car may refuse climate control." |
 | Blocked: `auth_required` | "Not logged in to Renault. On the Pi, run `renault-api login` as the service user (see the deployment guide)." |
 | Blocked: `cli_unavailable` | "The Renault CLI is not available on the server. Check the installation (see the deployment guide)." |
-| `busy` | "The server is busy with another request. Try again in a moment." |
-| `rate_limited` | "Renault is limiting requests. Wait a minute and try again." |
-| `upstream_error` / `upstream_timeout` | "Couldn't reach the car through Renault. Try again." |
 
 ## Timing expectations
 

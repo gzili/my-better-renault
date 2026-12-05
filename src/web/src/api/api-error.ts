@@ -29,3 +29,6 @@ export class ApiError extends Error {
 export function isApiErrorCode(value: unknown): value is ApiErrorCode {
   return typeof value === "string" && (API_ERROR_CODES as readonly string[]).includes(value);
 }
+
+/** Codes that replace the page with the blocked screen; views never render them. */
+export type BlockingErrorCode = Extract<ApiErrorCode, "cli_unavailable" | "auth_required">;

@@ -19,8 +19,8 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M4 done: the backend serves HVAC status, start and stop through the CLI; the frontend is still a
-placeholder. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
+M4 done: the backend serves HVAC status, start and stop through the CLI. M5 in progress: the HVAC
+control view exists (Storybook only); drawers, blocked screen and page layout are not built yet. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Map
 

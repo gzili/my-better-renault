@@ -24,6 +24,10 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-active: var(--active);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-destructive-surface: var(--destructive-surface);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -63,6 +67,12 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  /* App tokens: "on" state (teal, reads as air rather than success) and warnings (amber).
+     *-surface: tinted alert backgrounds; text on them stays --foreground. */
+  --active: oklch(0.5 0.1 200);
+  --warning: oklch(0.55 0.13 70);
+  --warning-surface: oklch(0.97 0.03 85);
+  --destructive-surface: oklch(0.97 0.02 22);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -98,6 +108,10 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --active: oklch(0.78 0.12 200);
+  --warning: oklch(0.82 0.15 80);
+  --warning-surface: oklch(0.29 0.05 75);
+  --destructive-surface: oklch(0.28 0.06 22);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
