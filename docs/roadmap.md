@@ -54,27 +54,45 @@ runner; endpoint tests with fixture-driven fake runner.
 `StartHvacAsync`/`StopHvacAsync`, `POST /api/hvac/start` (validation, binding failures →
 `validation`), `POST /api/hvac/stop`, commands not cancelled on disconnect.
 
-Frontend milestones (M5–M7) build each feature component as a shell plus a pure view, with view
-stories and both test layers ([ADR 0007](adr/0007-storybook-workbench-and-pure-views.md)).
+Feature components are a shell plus a pure view
+([ADR 0007](adr/0007-storybook-workbench-and-pure-views.md)). The frontend is split along that
+line: M5 builds every HVAC view (design is subjective and needs your visual review); M6–M7 only
+wire shells to the API and should need no design input.
 
-## M5 — Frontend: HVAC status
+## M5 — Frontend: HVAC views
 
-HVAC control showing status (skeleton, on/off/unknown/no-status states, outside temperature,
-"last reported" and "checked" times), global blocking error handling + blocked screen, refresh
-FAB, home page layout.
+Every pure view, its stories (every UX state in [product.md](product.md)), `*.examples.ts` and
+view tests (per-state rendering + axe). No queries, hooks, clock or `localStorage`; the views only
+receive props.
 
-## M6 — Frontend: HVAC commands
+- HVAC control: skeleton, on/off/unknown/no-status, outside temperature, "last reported" and
+  "checked" times, and every command phase including unconfirmed, with its copy.
+- Start drawer (stepper) and Stop drawer.
+- Blocked screen and the presentation of each error code in
+  [architecture.md](architecture.md#errors).
+- Refresh FAB and the home page layout composing the views.
+- **The command-phase union type** that the HVAC view takes. It is the contract M7's
+  `command-machine.ts` must produce; M5 defines the states, M7 the transitions.
 
-`command-machine.ts` (test-first), `use-hvac-command.ts` polling loop, Start drawer (stepper,
-last temperature in `localStorage`), Stop drawer, `aria-live` announcements, unconfirmed state and
-copy.
+**Done when:** the user has reviewed every story and approved the design.
 
-## M7 — Battery slice
+## M6 — Frontend: HVAC status wiring
 
-Backend `GET /api/battery/status` (mapping test-first), frontend battery card, low-battery warning
-in the Start drawer, battery invalidation at the end of a command.
+HVAC shell (status query), global blocking error handling routing to the blocked screen, refresh
+FAB wiring. Shell tests (MSW) only; no view changes beyond what the wiring exposes.
 
-## M8 — Deployment and PWA
+## M7 — Frontend: HVAC command wiring
+
+`command-machine.ts` (test-first, producing the M5 command-phase type), `use-hvac-command.ts`
+polling loop, drawer shells (last temperature in `localStorage`), `aria-live` announcements.
+
+## M8 — Battery slice
+
+Backend `GET /api/battery/status` (mapping test-first; needs the M1 `battery-status` fixture),
+frontend battery card (shell + view), low-battery warning in the Start drawer, battery
+invalidation at the end of a command.
+
+## M9 — Deployment and PWA
 
 `scripts/deploy.ps1` (+ `-Rollback`, `deploy.example.json`), web manifest + app icon (custom,
 simple, no Renault branding), first real deployment following [deployment.md](deployment.md).

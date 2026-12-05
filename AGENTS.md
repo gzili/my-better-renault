@@ -37,7 +37,7 @@ placeholder. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
 | `tests/FakeRenaultCli/` | Console app that impersonates the CLI for process-runner tests |
 | `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests |
-| `scripts/` | `check.ps1`, `deploy.ps1` (M8) |
+| `scripts/` | `check.ps1`, `deploy.ps1` (M9) |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
 | `.claude/` | Shared Claude Code permissions (car commands denied) and the Prettier hook |
 
