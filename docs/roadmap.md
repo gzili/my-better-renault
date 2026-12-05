@@ -59,7 +59,7 @@ Feature components are a shell plus a pure view
 line: M5 builds every HVAC view (design is subjective and needs your visual review); M6–M7 only
 wire shells to the API and should need no design input.
 
-## M5 — Frontend: HVAC views
+## M5 — Frontend: HVAC views ✅
 
 Every pure view, its stories (every UX state in [product.md](product.md)), `*.examples.ts` and
 view tests (per-state rendering + axe). No queries, hooks, clock or `localStorage`; the views only
@@ -68,14 +68,15 @@ receive props.
 - [x] HVAC control view, its stories, examples and tests; `CommandPhase` in `features/hvac/command-phase.ts`.
 - [x] Start drawer (stepper, low-battery warning) and Stop drawer, with stories and tests.
 - [x] Blocked screen, its stories and tests.
-- Refresh FAB and the home page layout composing the views.
+- [x] Refresh FAB view (`app/refresh-fab-view.tsx`), its stories and tests.
 
 **Done when:** the user has reviewed every story and approved the design.
 
 ## M6 — Frontend: HVAC status wiring
 
 HVAC shell (status query), global blocking error handling routing to the blocked screen, refresh
-FAB wiring. Shell tests (MSW) only; no view changes beyond what the wiring exposes.
+FAB shell (`app/refresh-fab.tsx`), the home page composed per [product.md](product.md#screen)
+(battery card slot left for M8). Shell tests (MSW) only; no view changes beyond what the wiring exposes.
 
 ## M7 — Frontend: HVAC command wiring
 
@@ -92,6 +93,8 @@ invalidation at the end of a command.
 
 `scripts/deploy.ps1` (+ `-Rollback`, `deploy.example.json`), web manifest + app icon (custom,
 simple, no Renault branding), first real deployment following [deployment.md](deployment.md).
+Pick the manifest `short_name` by checking how the phone's launcher renders long app labels
+(one truncated line or two wrapped lines).
 
 **Done when:** the app runs on the Pi behind `tailscale serve`, is installable on the phone, and a
 real start → confirmed → stop → confirmed cycle works (run by the user).

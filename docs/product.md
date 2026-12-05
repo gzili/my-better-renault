@@ -36,11 +36,11 @@ one-handed. Technical, comfortable with SSH for rare maintenance.
 
 ## Screen
 
-A single page, single centred column, dark-only:
+A single page, single centred column, dark-only, under a small "My Better Renault" heading:
 
 1. **Battery card** — battery level (%) and estimated range (km). No timestamp in v1 (Renault's battery timestamp is suspected to be mislabelled; see the [contract](renault-cli-contract.md#battery-status)).
 2. **HVAC control** — the current state (on / off), the outside temperature as secondary info, "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). One action button (Start / Stop) opens the matching drawer; the card itself is not clickable, so the button never needs a "tap to …" hint.
-3. **Refresh FAB** — bottom-right, refetches battery and HVAC status.
+3. **Refresh FAB** — bottom-right, refetches battery and HVAC status. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the HVAC control carries the steady progress line), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
 
 Each section loads independently with its own skeleton.
 
