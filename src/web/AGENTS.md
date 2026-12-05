@@ -17,16 +17,13 @@ is specified in [docs/product.md](../../docs/product.md) and
 
 ## Conventions
 
-- **File names are kebab-case**, always (`hvac-control.tsx` exports `HvacControl`). Development is on Windows (case-insensitive) and CI on Linux (case-sensitive); lowercase-only names make case-rename bugs impossible.
-- **Named exports only.** Default exports only where a tool requires them (`vite.config.ts`, `eslint.config.js`, `.storybook/*`, story `meta`).
-- **No barrel files** (`index.ts` re-exports). Import from the defining file.
 - **Cross-feature rule:** a feature may import another feature's `queries.ts` (e.g. HVAC reads the battery query), never its components. Composition happens in `pages/`.
 - Tests sit next to the code (`*.test.ts(x)`).
-- Enforced by tooling, so not repeated here: `@/` imports instead of relative paths, no `any`, no non-null `!`, no `getByTestId`, no raw palette colours (see `eslint.config.js` and `tsconfig.app.json`).
+- Enforced by tooling, so not repeated here: kebab-case file and folder names, named exports only, no barrel (`index`) files, `@/` imports instead of relative paths, no direct `fetch`, no inline `<svg>`, exhaustive `switch` over unions, no `any`, no non-null `!`, no `getByTestId`, no raw palette colours (see `eslint.config.js` and `tsconfig.app.json`).
 
 ## API access
 
-- All HTTP goes through `api/client.ts` wrapped in `unwrap()`. Components and hooks never call `fetch` directly.
+- All HTTP goes through `api/client.ts` wrapped in `unwrap()`.
 - After a backend API change: rebuild the backend (regenerates `openapi.json`), then `pnpm api:generate`. Never hand-edit `schema.d.ts`.
 
 ## Server state (TanStack Query)
@@ -43,7 +40,7 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 [product.md](../../docs/product.md#hvac-control-states). Implementation rules:
 
 - `command-machine.ts` is a **pure reducer** (no timers, no I/O) with an exhaustive discriminated-union state. Written test-first; its tests are the detailed spec once it exists.
-- `use-hvac-command.ts` hosts it with `useReducer` inside the HVAC control and runs the polling loop with `setTimeout` (never `setInterval`/`refetchInterval`, which would stack slow CLI calls).
+- `use-hvac-command.ts` hosts it with `useReducer` inside the HVAC control and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow CLI call jitters instead of being measured from the response.
 - Compare parsed instants, never timestamp strings.
 - Timing and temperature constants live in one file in `features/hvac/`; their values come from the docs above.
 - Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`; ignore values outside the allowed range.
@@ -69,7 +66,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Refresh FAB: bottom-right, icon-only (`RotateCw`), spins while `useIsFetching() > 0`.
 - Skeletons for initial loads; never a blank screen.
 - Times: relative ("last reported 5 min ago", "checked 2 h ago") via `Intl.RelativeTimeFormat` in the browser locale; a ticking hook re-renders them (it never fetches). Temperatures in °C.
-- Icons: **`lucide-react` only.** No inline `<svg>` paths in components; if no suitable icon exists, ask. Size with Tailwind (`size-5`), colour via `currentColor`.
+- Icons: **`lucide-react` only.** Size with Tailwind (`size-5`), colour via `currentColor`.
 - PWA: `manifest.webmanifest` + icons only. **No service worker, no offline caching.**
 
 ## Accessibility (WCAG 2.2 AA in practice)
@@ -97,6 +94,6 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Version pins: TypeScript `~6.0` (`typescript-eslint` does not support TypeScript 7 yet) and ESLint 9 (`eslint-plugin-jsx-a11y` does not support ESLint 10 yet). Lift them when those packages catch up.
 - shadcn: `radix-nova` style; `cn()` comes from shadcn's `cn` package (re-exported by `lib/utils.ts`). System font stack, no web fonts.
 - `vitest-axe` 0.1 only types the legacy `Vi` namespace; `src/test/vitest-axe.d.ts` registers its matcher with Vitest.
-- Prettier formats everything (a Claude Code hook runs it on edited files). ESLint is for correctness only; no stylistic rules.
+- Prettier formats everything (a Claude Code hook runs it on edited files), including import order (`@ianvs/prettier-plugin-sort-imports`) and Tailwind class order, also inside `cn()`/`cva()` (`prettier-plugin-tailwindcss`); don't order either by hand. The import plugin only sorts: `prettier-plugin-organize-imports` was rejected because it deletes not-yet-used imports between edits, and `noUnusedLocals` already reports unused ones. ESLint is for correctness only; no stylistic rules.
 - `pnpm-workspace.yaml` denies esbuild's install script (`allowBuilds`): pnpm fails installs on unreviewed build scripts, and Storybook's esbuild runs from its prebuilt platform package without it.
 - `pnpm api:check` fails when `schema.d.ts` doesn't match the committed `openapi.json`.

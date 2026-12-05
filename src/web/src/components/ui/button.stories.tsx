@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Power } from "lucide-react";
 import type { ComponentProps } from "react";
+
 import { Button } from "@/components/ui/button";
 
 type Variant = NonNullable<ComponentProps<typeof Button>["variant"]>;

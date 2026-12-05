@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
+
 import { HomePage } from "@/pages/home-page";
 
 describe("HomePage", () => {

@@ -1,5 +1,6 @@
 // vitest-axe 0.1 only augments the legacy global `Vi` namespace; register its matcher with Vitest's types.
 import "vitest";
+
 import type { AxeMatchers } from "vitest-axe/matchers";
 
 declare module "vitest" {
