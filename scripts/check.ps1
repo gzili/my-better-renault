@@ -63,6 +63,7 @@ try {
         Invoke-Step 'frontend: typecheck' { pnpm --dir $web typecheck }
         Invoke-Step 'frontend: tests' { pnpm --dir $web test }
         Invoke-Step 'frontend: build' { pnpm --dir $web build }
+        Invoke-Step 'frontend: storybook build' { pnpm --dir $web storybook:build }
     }
 
     Write-Host "All checks passed ($Scope)." -ForegroundColor Green

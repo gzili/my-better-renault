@@ -54,6 +54,9 @@ runner; endpoint tests with fixture-driven fake runner.
 `StartHvacAsync`/`StopHvacAsync`, `POST /api/hvac/start` (validation, binding failures →
 `validation`), `POST /api/hvac/stop`, commands not cancelled on disconnect.
 
+Frontend milestones (M5–M7) build each feature component as a shell plus a pure view, with view
+stories and both test layers ([ADR 0007](adr/0007-storybook-workbench-and-pure-views.md)).
+
 ## M5 — Frontend: HVAC status
 
 HVAC control showing status (skeleton, on/off/unknown/no-status states, outside temperature,

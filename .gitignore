@@ -12,6 +12,7 @@ src/MyBetterRenault.Api/wwwroot/
 node_modules/
 src/web/dist/
 src/web/coverage/
+src/web/storybook-static/
 *.tsbuildinfo
 
 # Publish/deploy artefacts

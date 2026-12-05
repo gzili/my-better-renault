@@ -2,6 +2,7 @@
 import js from "@eslint/js";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
+import storybook from "eslint-plugin-storybook";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -16,7 +17,7 @@ const TEST_ID_MESSAGE =
   "Query by role and accessible name (getByRole('button', { name: 'Start' })), not by test id.";
 
 export default defineConfig([
-  globalIgnores(["dist", "coverage", "src/api/schema.d.ts"]),
+  globalIgnores(["dist", "coverage", "storybook-static", "src/api/schema.d.ts", "!.storybook"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -49,6 +50,7 @@ export default defineConfig([
       ],
     },
   },
+  storybook.configs["flat/recommended"],
   {
     files: ["src/components/ui/**"],
     rules: {

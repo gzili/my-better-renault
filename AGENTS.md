@@ -44,7 +44,7 @@ placeholder. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone
 ## Stack (settled — do not swap without asking)
 
 - **Backend:** .NET 10, ASP.NET Core minimal APIs, built-in minimal-API validation (`AddValidation()` + Data Annotations), `ProblemDetails`, `Microsoft.AspNetCore.OpenApi` with build-time document generation, xUnit v3 with plain `Assert`, `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`) for log assertions.
-- **Frontend:** React 19, TypeScript (strict), Vite, React Router (declarative mode), TanStack Query, `openapi-fetch` + `openapi-typescript`, Tailwind CSS v4, shadcn/ui (Radix), `lucide-react`, Vitest + React Testing Library + MSW + `vitest-axe`, ESLint, Prettier.
+- **Frontend:** React 19, TypeScript (strict), Vite, React Router (declarative mode), TanStack Query, `openapi-fetch` + `openapi-typescript`, Tailwind CSS v4, shadcn/ui (Radix), `lucide-react`, Vitest + React Testing Library + MSW + `vitest-axe`, Storybook (workbench only, [ADR 0007](docs/adr/0007-storybook-workbench-and-pure-views.md)), ESLint, Prettier.
 - **Tooling:** pnpm (pinned via `packageManager`), Node 26 LTS, `.slnx` solution, central package management.
 
 ## Commands
@@ -57,6 +57,7 @@ All commands run from the repository root in PowerShell.
 | Scoped check while iterating | `./scripts/check.ps1 -Scope backend` / `-Scope frontend` |
 | Run backend (dev) | `dotnet watch --project src/MyBetterRenault.Api` |
 | Run frontend (dev, proxies `/api`) | `pnpm --dir src/web dev` |
+| Run Storybook (component workbench) | `pnpm --dir src/web storybook` |
 | Regenerate frontend API types | `pnpm --dir src/web api:generate` |
 | Add a shadcn component | `pnpm --dir src/web dlx shadcn@latest add <name>` |
 | Deploy to the Pi | `./scripts/deploy.ps1` — **only when the user asks** |

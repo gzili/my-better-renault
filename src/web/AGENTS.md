@@ -9,7 +9,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 - `src/main.tsx` mounts the providers (`QueryClientProvider`, `BrowserRouter`) and nothing else.
 - `src/app/` holds app-wide concerns: routes, the query client, the blocked state and blocked screen.
 - `src/pages/` composes features into screens: layout only, no logic.
-- `src/features/<feature>/` holds a feature's components, hooks and logic. Its `queries.ts` (query options and mutations) is the only file other features may import.
+- `src/features/<feature>/` holds a feature's components, hooks and logic. Its `queries.ts` (query options and mutations) is the only file other features may import. Feature components are split into shell and view (see [Views and stories](#views-and-stories)).
 - `src/api/` holds the `openapi-fetch` client, `unwrap()`, `ApiError` and the generated `schema.d.ts`.
 - `src/components/ui/` is shadcn-generated (our code now; edit sparingly); `src/components/` holds shared app components.
 - `src/lib/` holds small helpers (`cn()`, time and number formatting); `src/test/` holds test setup and MSW.
@@ -18,7 +18,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 ## Conventions
 
 - **File names are kebab-case**, always (`hvac-control.tsx` exports `HvacControl`). Development is on Windows (case-insensitive) and CI on Linux (case-sensitive); lowercase-only names make case-rename bugs impossible.
-- **Named exports only.** Default exports only where a tool requires them (`vite.config.ts`, `eslint.config.js`).
+- **Named exports only.** Default exports only where a tool requires them (`vite.config.ts`, `eslint.config.js`, `.storybook/*`, story `meta`).
 - **No barrel files** (`index.ts` re-exports). Import from the defining file.
 - **Cross-feature rule:** a feature may import another feature's `queries.ts` (e.g. HVAC reads the battery query), never its components. Composition happens in `pages/`.
 - Tests sit next to the code (`*.test.ts(x)`).
@@ -49,11 +49,23 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 - Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`; ignore values outside the allowed range.
 - There is no global provider for the command state; nothing outside the HVAC control needs to read it.
 
+## Views and stories
+
+Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Storybook is a workbench, not a test runner.
+
+- A feature component that uses hooks for data or outside state is a **shell** (`hvac-control.tsx`) rendering a **view** (`hvac-control-view.tsx`) that takes plain props.
+- **Views are pure:** no queries, no clock, no `localStorage`. The shell passes `now` (from the ticking hook) and stored values in.
+- Views may keep ephemeral UI state (drawer open, stepper value), seeded from `default*` props (`defaultOpen`, `defaultTemperature`), so every visually distinct state is reachable through props.
+- Stories sit next to the component (`*.stories.tsx`) for: every view, one story per UX state; shared components with more than one visual state; each `components/ui/` primitive the app uses (one grid of variants). No stories for pages or shells.
+- `*.examples.ts` holds example props shared by a view's stories and tests: our API types, illustrative values, never Renault field names. Unlike `tests/fixtures/`, these are not captured output. Times are offsets from a fixed `EXAMPLE_NOW`.
+- `.storybook/preview.tsx` already renders every story dark, inside `PageColumn`, at phone width; stories add no theme or layout wrappers.
+- Autodocs is off. A story with an open `Drawer` portals to `<body>`; that is expected.
+
 ## UI
 
 - shadcn/ui components in `components/ui/`, added with the shadcn CLI. Interactions use **`Drawer`** (bottom sheet), not `Dialog`.
 - **Dark-only:** `class="dark"` on `<html>`, `color-scheme: dark`, dark `theme-color`. No theme toggle, no system detection. Semantic tokens only (`bg-background`, `text-muted-foreground`, …) keep a future light mode cheap.
-- Mobile-first single column, centred, max width ~480 px. Bottom padding so the FAB never covers content.
+- Mobile-first single column (`components/page-column.tsx`), shared by pages and the Storybook preview.
 - Refresh FAB: bottom-right, icon-only (`RotateCw`), spins while `useIsFetching() > 0`.
 - Skeletons for initial loads; never a blank screen.
 - Times: relative ("last reported 5 min ago", "checked 2 h ago") via `Intl.RelativeTimeFormat` in the browser locale; a ticking hook re-renders them (it never fetches). Temperatures in °C.
@@ -73,6 +85,7 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 ## Tests
 
 - Vitest + React Testing Library + MSW (network-level mocks, so the real `openapi-fetch` + `unwrap` + TanStack path runs).
+- **One owner per fact:** view tests (props from `*.examples.ts`) own per-state rendering and the axe check; shell tests (MSW) cover wiring only: data reaches the view (loading, loaded, error) and actions reach the API.
 - Query by role and accessible name (`getByRole("button", { name: "Start" })`).
 - Each key component test includes `expect(await axe(container)).toHaveNoViolations()`. axe's colour-contrast rule cannot run in jsdom (the "HTMLCanvasElement getContext" notice); contrast is checked by design.
 - The command state machine is tested as a pure reducer; the polling hook with Vitest fake timers.
@@ -85,4 +98,5 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 - shadcn: `radix-nova` style; `cn()` comes from shadcn's `cn` package (re-exported by `lib/utils.ts`). System font stack, no web fonts.
 - `vitest-axe` 0.1 only types the legacy `Vi` namespace; `src/test/vitest-axe.d.ts` registers its matcher with Vitest.
 - Prettier formats everything (a Claude Code hook runs it on edited files). ESLint is for correctness only; no stylistic rules.
+- `pnpm-workspace.yaml` denies esbuild's install script (`allowBuilds`): pnpm fails installs on unreviewed build scripts, and Storybook's esbuild runs from its prebuilt platform package without it.
 - `pnpm api:check` fails when `schema.d.ts` doesn't match the committed `openapi.json`.
