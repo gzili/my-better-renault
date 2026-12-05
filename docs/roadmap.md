@@ -72,11 +72,10 @@ receive props.
 
 **Done when:** the user has reviewed every story and approved the design.
 
-## M6 — Frontend: HVAC status wiring
+## M6 — Frontend: HVAC status wiring ✅
 
-HVAC shell (status query), global blocking error handling routing to the blocked screen, refresh
-FAB shell (`app/refresh-fab.tsx`), the home page composed per [product.md](product.md#screen)
-(battery card slot left for M8). Shell tests (MSW) only; no view changes beyond what the wiring exposes.
+HVAC shell (status query), blocking errors → blocked screen, refresh FAB shell, home page composed
+(battery card slot left for M8). The Start/Stop button does nothing until M7.
 
 ## M7 — Frontend: HVAC command wiring
 

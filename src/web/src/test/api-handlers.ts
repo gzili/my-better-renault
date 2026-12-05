@@ -1,0 +1,54 @@
+import { http, HttpResponse, type HttpResponseResolver } from "msw";
+
+import type { ApiErrorCode } from "@/api/api-error";
+import type { HvacStatus } from "@/features/hvac/hvac-control-view";
+
+/** What the backend returns for tests/fixtures/hvac-status.on.stdout.json (HvacStatusMappingTests). */
+export const HVAC_STATUS_ON: HvacStatus = {
+  state: "on",
+  lastUpdateTime: "2026-12-01T06:24:22Z",
+  outsideTemperature: -5,
+  socThreshold: 15,
+};
+
+/** What the backend returns for tests/fixtures/hvac-status.off.stdout.json (HvacStatusMappingTests). */
+export const HVAC_STATUS_OFF: HvacStatus = {
+  state: "off",
+  lastUpdateTime: "2026-11-30T14:06:31Z",
+  outsideTemperature: -4,
+  socThreshold: 15,
+};
+
+const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
+  cli_unavailable: 503,
+  auth_required: 503,
+  busy: 503,
+  rate_limited: 429,
+  upstream_error: 502,
+  upstream_timeout: 504,
+  validation: 400,
+  not_found: 404,
+  internal: 500,
+};
+
+/** Our ProblemDetails shape (docs/architecture.md#errors). */
+export function problem(code: ApiErrorCode) {
+  const status = STATUS_BY_CODE[code];
+  return HttpResponse.json(
+    { title: code, status, code },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
+}
+
+export function hvacStatusHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
+  return http.get("/api/hvac/status", resolver, options);
+}
+
+/** Resolves a handler on demand, to observe what the page shows while a request is in flight. */
+export function deferred() {
+  let release: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}

@@ -1,11 +1,14 @@
+import { RefreshFab } from "@/app/refresh-fab";
 import { PageColumn } from "@/components/page-column";
+import { HvacControl } from "@/features/hvac/hvac-control";
 
-/** Placeholder until the HVAC (M5) and battery (M8) features land. Layout only, no logic. */
+/** Layout only. The battery card (M8) goes above the HVAC control. */
 export function HomePage() {
   return (
     <PageColumn>
       <h1 className="text-2xl font-semibold">My Better Renault</h1>
-      <p>Climate control and battery status will appear here.</p>
+      <HvacControl />
+      <RefreshFab />
     </PageColumn>
   );
 }

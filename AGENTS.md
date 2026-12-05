@@ -19,9 +19,9 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M5 done: the backend serves HVAC status, start and stop through the CLI; every HVAC view (control,
-Start/Stop drawers, blocked screen, refresh FAB) exists with stories and tests, not yet wired to the
-API or composed into the home page (M6–M7). Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
+M6 done: the backend serves HVAC status, start and stop through the CLI; the home page shows the
+live HVAC status with the refresh FAB, and blocking errors replace it with the blocked screen. The
+Start/Stop drawers and command confirmation are not wired yet (M7); battery is M8. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Map
 

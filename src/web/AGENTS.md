@@ -31,7 +31,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 - Fetch triggers are a closed list: [architecture.md](../../docs/architecture.md#frontend-data-fetching). Global defaults and the retry policy live in `app/query-client.ts`; per-code blocking and retry behaviour is in [the error table](../../docs/architecture.md#errors).
 - Query keys: `["hvac", "status"]`, `["battery", "status"]`.
 - No load ordering between the two queries; each component shows its own skeleton.
-- **Global blocking errors:** `QueryCache`/`MutationCache` `onError` set the blocked state for blocking codes; `app.tsx` then renders the blocked screen instead of the page.
+- **Global blocking errors:** `QueryCache`/`MutationCache` `onError` set the blocked state (`app/blocked-state.ts`, one instance per app, created in `main.tsx`) for blocking codes; `app.tsx` then renders the blocked screen instead of the page. Shells never show blocking codes (`toDisplayErrorCode` returns `null`).
 
 ## HVAC command state machine
 
@@ -88,7 +88,7 @@ The only user is sighted, so the baseline is what also serves a phone held outdo
 - Query by role and accessible name (`getByRole("button", { name: "Start" })`).
 - Each key component test includes `expect(await axe(container)).toHaveNoViolations()`. axe's colour-contrast rule cannot run in jsdom (the "HTMLCanvasElement getContext" notice); contrast is checked by design.
 - The command state machine is tested as a pure reducer; the polling hook with Vitest fake timers.
-- MSW responses are built from `tests/fixtures/` shapes mapped to our API, never invented fields.
+- MSW responses are built from `tests/fixtures/` shapes mapped to our API, never invented fields (`test/api-handlers.ts`). Shell tests render through `test/render-with-app-providers.tsx`, which uses the production query client.
 
 ## Tooling
 

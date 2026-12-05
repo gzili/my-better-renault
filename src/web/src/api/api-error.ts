@@ -32,3 +32,7 @@ export function isApiErrorCode(value: unknown): value is ApiErrorCode {
 
 /** Codes that replace the page with the blocked screen; views never render them. */
 export type BlockingErrorCode = Extract<ApiErrorCode, "cli_unavailable" | "auth_required">;
+
+export function isBlockingError(error: unknown): error is ApiError & { code: BlockingErrorCode } {
+  return error instanceof ApiError && (error.code === "cli_unavailable" || error.code === "auth_required");
+}
