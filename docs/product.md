@@ -61,15 +61,15 @@ are the spec for every state and its copy; the Storybook stories show them. Inte
 
 ## Drawers
 
-**Start drawer**
-- Title: "Start climate control"
-- Temperature stepper, whole degrees, **18–25 °C**. Default: last used value (stored on the device), otherwise 21 °C.
-- Battery warning when battery level ≤ the car's threshold (`socThreshold`, 15 % observed): "Battery {level}% is at or below the car's {threshold}% limit for climate control. The car will likely refuse." The Start button stays enabled.
-- Buttons: **Start**, Cancel.
+The drawer tests ([`start-drawer.test.tsx`](../src/web/src/features/hvac/start-drawer.test.tsx),
+[`stop-drawer.test.tsx`](../src/web/src/features/hvac/stop-drawer.test.tsx)) are the spec for
+content and copy. Intent behind them:
 
-**Stop drawer**
-- Title: "Stop climate control?"
-- Buttons: **Stop**, Cancel.
+- **A drawer only collects the decision.** It closes as soon as Start/Stop is tapped; every phase after that (sending, waiting, failed, unconfirmed) is the HVAC control's job, so progress and errors live in one place.
+- **Stop asks for confirmation** even though it takes no input: an accidental stop is only noticed at a cold car, and undoing it costs a new start and its confirmation wait.
+- **The confirming button sits above Cancel.** The thumb rests on the bottom button, so a stray tap there does nothing.
+- **Temperature:** a −/+ stepper, not a row of choices: the default is the last value *sent* from this device (otherwise 21 °C) and changes are usually ±1–2 °C. Cancel discards an edit; reopening shows the saved value again.
+- **Low battery warns but never blocks** (see the rejected ideas in the roadmap). The warning shows only when both battery level and threshold are known; while battery is still loading it is absent and may appear later.
 
 ## Copy
 

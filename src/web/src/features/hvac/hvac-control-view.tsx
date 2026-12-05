@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { CommandPhase, HvacAction } from "@/features/hvac/command-phase";
 import { CONFIRMATION_WINDOW_MS } from "@/features/hvac/hvac-constants";
 import { errorCopy, type DisplayErrorCode } from "@/lib/error-copy";
+import { formatPercent } from "@/lib/format-percent";
 import { formatTemperature } from "@/lib/format-temperature";
 import { formatTimeAgo } from "@/lib/format-time-ago";
 import { cn } from "@/lib/utils";
@@ -250,14 +251,12 @@ function commandMessage(command: CommandPhase, status: HvacStatusView): CommandM
   }
 }
 
-const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
-
 function unconfirmedCopy(status: HvacStatusView): string {
   const base = `Renault accepted the command, but the car hasn't reported back within ${CONFIRMATION_WINDOW_MS / 1000} s. The status shown may be out of date — refresh to check.`;
   const threshold = status.kind === "loaded" ? status.status.socThreshold : null;
   return threshold === null
     ? base
-    : `${base} If the battery is at or below ${percent.format(threshold)}%, the car may refuse climate control.`;
+    : `${base} If the battery is at or below ${formatPercent(threshold)}, the car may refuse climate control.`;
 }
 
 function announcement(command: CommandPhase, status: HvacStatusView): string {

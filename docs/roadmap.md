@@ -66,7 +66,7 @@ view tests (per-state rendering + axe). No queries, hooks, clock or `localStorag
 receive props.
 
 - [x] HVAC control view, its stories, examples and tests; `CommandPhase` in `features/hvac/command-phase.ts`.
-- Start drawer (stepper) and Stop drawer.
+- [x] Start drawer (stepper, low-battery warning) and Stop drawer, with stories and tests.
 - Blocked screen and the presentation of each error code in
   [architecture.md](architecture.md#errors).
 - Refresh FAB and the home page layout composing the views.
@@ -81,12 +81,12 @@ FAB wiring. Shell tests (MSW) only; no view changes beyond what the wiring expos
 ## M7 — Frontend: HVAC command wiring
 
 `command-machine.ts` (test-first, producing `CommandPhase` from `features/hvac/command-phase.ts`), `use-hvac-command.ts`
-polling loop, drawer shells (last temperature in `localStorage`). Announcements come from the view once the shell feeds it the phase.
+polling loop, the HVAC shell feeding the drawers (saved temperature, battery) and saving the temperature on Start. Announcements come from the view once the shell feeds it the phase.
 
 ## M8 — Battery slice
 
 Backend `GET /api/battery/status` (mapping test-first; needs the M1 `battery-status` fixture),
-frontend battery card (shell + view, with Retry for a failed first load like the HVAC control), low-battery warning in the Start drawer, battery
+frontend battery card (shell + view, with Retry for a failed first load like the HVAC control), battery level fed to the Start drawer's existing warning, battery
 invalidation at the end of a command.
 
 ## M9 — Deployment and PWA

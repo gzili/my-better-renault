@@ -43,16 +43,17 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 - `use-hvac-command.ts` hosts it with `useReducer` inside the HVAC control and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow CLI call jitters instead of being measured from the response.
 - Compare parsed instants, never timestamp strings.
 - Timing and temperature constants live in one file in `features/hvac/`; their values come from the docs above.
-- Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`; ignore values outside the allowed range.
+- Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`, written by the HVAC shell when Start is tapped (not on stepper changes or Cancel); ignore values outside the allowed range.
+- The HVAC shell feeds both drawers (saved temperature, battery level, threshold). Drawers must not read queries themselves: a drawer mounts on open, and mounting a `useQuery` whose last fetch failed refetches, which would add a fetch trigger.
 - There is no global provider for the command state; nothing outside the HVAC control needs to read it.
 
 ## Views and stories
 
 Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Storybook is a workbench, not a test runner.
 
-- A feature component that uses hooks for data or outside state is a **shell** (`hvac-control.tsx`) rendering a **view** (`hvac-control-view.tsx`) that takes plain props.
+- A feature component that uses hooks for data or outside state is a **shell** (`hvac-control.tsx`) rendering a **view** (`hvac-control-view.tsx`) that takes plain props. A component that needs no such hooks is already a view: it gets no shell and no `-view` suffix (`start-drawer.tsx`), but the same stories, examples and tests.
 - **Views are pure:** no queries, no clock, no `localStorage`. The shell passes `now` (from the ticking hook) and stored values in.
-- Views may keep ephemeral UI state (drawer open, stepper value), seeded from `default*` props (`defaultOpen`, `defaultTemperature`), so every visually distinct state is reachable through props.
+- Views may keep ephemeral UI state (stepper value), seeded from `default*` props (`defaultTemperature`), so every visually distinct state is reachable through props. A drawer's open state is controlled (`open`/`onOpenChange`) because the button that opens it lives in another view.
 - Stories sit next to the component (`*.stories.tsx`) for: every view, one story per UX state; shared components with more than one visual state; each `components/ui/` primitive the app uses (one grid of variants). No stories for pages or shells.
 - `*.examples.ts` holds example props shared by a view's stories and tests: our API types, illustrative values, never Renault field names. Unlike `tests/fixtures/`, these are not captured output. Times are offsets from a fixed `EXAMPLE_NOW`.
 - `.storybook/preview.tsx` already renders every story dark, inside `PageColumn`, at phone width; stories add no theme or layout wrappers.
@@ -74,7 +75,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Contrast AA (4.5:1 text, 3:1 UI). Information that matters is never in `text-muted-foreground`.
 - Touch targets ≥ 44×44 px (HVAC control, stepper −/+, FAB, drawer buttons).
 - State is never conveyed by colour alone — always text and/or icon.
-- One `aria-live="polite"` region (`role="status"`, inside the HVAC control view) announces command phases.
+- Command phases are announced only by the HVAC control view's `aria-live="polite"` region (`role="status"`). The Start drawer's stepper value is an `<output>`, its own polite region; they never speak at once because the drawer is closed while a command runs.
 - Icon-only buttons have `aria-label`; decorative icons have `aria-hidden`. The stepper has a real label.
 - Respect `prefers-reduced-motion` (`motion-safe:` / `motion-reduce:`).
 - Do not replace Radix behaviour (focus trap, focus return, keyboard handling) with custom code.
