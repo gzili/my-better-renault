@@ -56,7 +56,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Views may keep ephemeral UI state (stepper value), seeded from `default*` props (`defaultTemperature`), so every visually distinct state is reachable through props. A drawer's open state is controlled (`open`/`onOpenChange`) because the button that opens it lives in another view.
 - Stories sit next to the component (`*.stories.tsx`) for: every view, one story per UX state; shared components with more than one visual state; each `components/ui/` primitive the app uses (one grid of variants). No stories for pages or shells.
 - `*.examples.ts` holds example props shared by a view's stories and tests: our API types, illustrative values, never Renault field names. Unlike `tests/fixtures/`, these are not captured output. Times are offsets from a fixed `EXAMPLE_NOW`.
-- `.storybook/preview.tsx` already renders every story dark, inside `PageColumn`, at phone width; stories add no theme or layout wrappers.
+- `.storybook/preview.tsx` already renders every story dark, inside `PageColumn`, at phone width; stories add no theme or layout wrappers. A screen that renders its own `PageColumn` (the blocked screen) sets `parameters: { pageColumn: false }`.
 - Autodocs is off. A story with an open `Drawer` portals to `<body>`; that is expected.
 
 ## UI

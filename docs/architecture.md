@@ -149,7 +149,7 @@ Rules:
 - **Baseline** is the `lastUpdateTime` of the status shown when the command was sent. Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough — state must match the target too. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.
 - **Polling cadence:** next poll 5 s after the previous one settles (~7.8 s per cycle with CLI latency, so ~7–8 polls per window).
 - **Window:** 60 s from the `202`.
-- **Poll errors:** blocking codes block the app; other errors count as a non-matching sample and polling continues until the window ends.
+- **Poll errors:** blocking codes block the app; other errors count as a non-matching sample and polling continues until the window ends. Blocking drops the command's outcome (the blocked screen does not say a command was accepted): that needs the token or the install to break within 60 s of a successful call, and Reload then shows the real status.
 - Polling stops when the app is closed; reopening simply loads the real status.
 - **Resting phases** (`confirmed`, `unconfirmed`, `failed`) return to `idle` when a new command starts or a status fetch succeeds: fresh data makes their message obsolete. A failed fetch leaves them as they are.
 

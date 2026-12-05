@@ -67,8 +67,7 @@ receive props.
 
 - [x] HVAC control view, its stories, examples and tests; `CommandPhase` in `features/hvac/command-phase.ts`.
 - [x] Start drawer (stepper, low-battery warning) and Stop drawer, with stories and tests.
-- Blocked screen and the presentation of each error code in
-  [architecture.md](architecture.md#errors).
+- [x] Blocked screen, its stories and tests.
 - Refresh FAB and the home page layout composing the views.
 
 **Done when:** the user has reviewed every story and approved the design.

@@ -189,6 +189,7 @@ review before pasting them anywhere public.
 
 ## Maintenance
 
+<!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->
 ### Re-login (token expired)
 
 The app shows the blocked screen with `auth_required`. On the Pi:
@@ -215,6 +216,7 @@ pinned version in [renault-cli-contract.md](renault-cli-contract.md#installation
 A Debian release upgrade (e.g. Python 3.13 → 3.14) breaks the tool's virtual environment.
 Reinstall with the command above (same version).
 
+<!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->
 ## Troubleshooting
 
 | Symptom | Likely cause |

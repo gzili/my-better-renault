@@ -71,14 +71,14 @@ content and copy. Intent behind them:
 - **Temperature:** a −/+ stepper, not a row of choices: the default is the last value *sent* from this device (otherwise 21 °C) and changes are usually ±1–2 °C. Cancel discards an edit; reopening shows the saved value again.
 - **Low battery warns but never blocks** (see the rejected ideas in the roadmap). The warning shows only when both battery level and threshold are known; while battery is still loading it is absent and may appear later.
 
-## Copy
+## Blocked screen
 
-HVAC control and error copy lives in code and its tests (see above). Still to be built:
+The view tests ([`blocked-screen.test.tsx`](../src/web/src/app/blocked-screen.test.tsx)) are the
+spec for content and copy. Intent behind them:
 
-| Situation | Text |
-|---|---|
-| Blocked: `auth_required` | "Not logged in to Renault. On the Pi, run `renault-api login` as the service user (see the deployment guide)." |
-| Blocked: `cli_unavailable` | "The Renault CLI is not available on the server. Check the installation (see the deployment guide)." |
+- **It replaces the whole page** (no cards, no refresh FAB): nothing on the page can work until the fix is made on the Pi.
+- **Reload is a full page load**, the only way out. It resets all app state and reuses the page-load fetch trigger, so a still-broken setup shows the page skeletons briefly before blocking again. A button is needed because an installed PWA has no reload gesture.
+- **"Deployment guide" links to the guide on GitHub** in a new tab, at the section with the fix, so it is readable on the phone while the app waits for Reload.
 
 ## Timing expectations
 

@@ -24,11 +24,14 @@ const preview: Preview = {
     viewport: { value: "phone", isRotated: false },
   },
   decorators: [
-    (Story) => (
-      <PageColumn>
+    (Story, { parameters }) =>
+      parameters.pageColumn === false ? (
         <Story />
-      </PageColumn>
-    ),
+      ) : (
+        <PageColumn>
+          <Story />
+        </PageColumn>
+      ),
   ],
 };
 
