@@ -11,8 +11,7 @@ export type CommandPhase =
   | { phase: "idle" }
   | { phase: "sending"; action: HvacAction }
   | { phase: "confirming"; action: HvacAction }
-  // Renders exactly like `idle` (the status already shows the new state); it exists so the live
-  // region can announce the confirmation, which an `idle` after page load must not.
+  // Renders exactly like `idle`: the status already shows the new state.
   | { phase: "confirmed"; action: HvacAction }
   | { phase: "unconfirmed"; action: HvacAction }
   | { phase: "failed"; action: HvacAction; code: DisplayErrorCode };

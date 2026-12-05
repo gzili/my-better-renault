@@ -50,7 +50,7 @@ The view tests ([`hvac-control-view.test.tsx`](../src/web/src/features/hvac/hvac
 are the spec for every state and its copy; the Storybook stories show them. Intent behind them:
 
 - **The state line always shows the last reported state**, also while a command is in flight. Progress ("Sending command…", "Waiting for the car…") goes in a plain line below it; outcomes that need attention go in an alert box below it, never in place of it.
-- **Confirmed has no visual of its own:** the state flipping to On/Off is the confirmation; only the live region announces it.
+- **Confirmed has no visual of its own:** the state flipping to On/Off is the confirmation.
 - **Unconfirmed** keeps the last reported state with a "Not confirmed by the car" warning and still allows repeating the command (commands are idempotent).
 - **Failed** (non-blocking error from start/stop) keeps the previous state with a "Start failed" / "Stop failed" alert carrying the error's copy.
 - **Unknown** (unexpected value from Renault) offers no command; the refresh FAB is the way out.

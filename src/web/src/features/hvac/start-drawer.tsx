@@ -72,7 +72,6 @@ function StartDrawerBody({
             >
               <Minus aria-hidden className="size-5" />
             </Button>
-            {/* <output> is a polite live region: each step is announced. */}
             <output className="min-w-28 text-center text-4xl font-semibold tabular-nums">
               {formatTemperature(temperature)}
             </output>

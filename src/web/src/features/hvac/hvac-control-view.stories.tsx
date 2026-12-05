@@ -25,7 +25,7 @@ export const OnLastCheckFailed: Story = { args: examples.onLastCheckFailed };
 export const SendingStart: Story = { args: examples.sendingStart };
 export const ConfirmingStop: Story = { args: examples.confirmingStop };
 export const ConfirmingLastCheckFailed: Story = { args: examples.confirmingLastCheckFailed };
-/** Looks like On on purpose; only the screen-reader live region says "Climate control is on". */
+/** Looks like On on purpose: the state flipping is the confirmation. */
 export const ConfirmedStart: Story = { args: examples.confirmedStart };
 export const UnconfirmedStart: Story = { args: examples.unconfirmedStart };
 export const UnconfirmedNoThreshold: Story = { args: examples.unconfirmedNoThreshold };

@@ -100,9 +100,6 @@ export function HvacControlView({ status, command, now, onOpen, onRetry }: HvacC
           )}
         </CardContent>
       </Card>
-      <p role="status" className="sr-only">
-        {announcement(command, status)}
-      </p>
     </section>
   );
 }
@@ -215,9 +212,7 @@ type CommandMessage =
 function MessageAlert({ variant, title, description }: Extract<CommandMessage, { kind: "alert" }>) {
   const Icon = variant === "warning" ? TriangleAlert : CircleAlert;
   return (
-    // No role="alert": the view's polite live region already announces command outcomes, and an
-    // assertive alert would read them twice. A failed check is shown, not announced.
-    <Alert variant={variant} role={undefined}>
+    <Alert variant={variant}>
       <Icon aria-hidden />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{description}</AlertDescription>
@@ -257,13 +252,4 @@ function unconfirmedCopy(status: HvacStatusView): string {
   return threshold === null
     ? base
     : `${base} If the battery is at or below ${formatPercent(threshold)}, the car may refuse climate control.`;
-}
-
-function announcement(command: CommandPhase, status: HvacStatusView): string {
-  if (command.phase === "confirmed") {
-    return command.action === "start" ? "Climate control is on" : "Climate control is off";
-  }
-  const message = commandMessage(command, status);
-  if (message === null) return "";
-  return message.kind === "progress" ? message.text : `${message.title}. ${message.description}`;
 }

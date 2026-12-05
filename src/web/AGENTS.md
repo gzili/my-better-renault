@@ -70,12 +70,13 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Icons: **`lucide-react` only.** Size with Tailwind (`size-5`), colour via `currentColor`.
 - PWA: `manifest.webmanifest` + icons only. **No service worker, no offline caching.**
 
-## Accessibility (WCAG 2.2 AA in practice)
+## Accessibility baseline
+
+The only user is sighted, so the baseline is what also serves a phone held outdoors and role-based tests. Screen-reader-only work (live announcements, `sr-only` text) is out of scope.
 
 - Contrast AA (4.5:1 text, 3:1 UI). Information that matters is never in `text-muted-foreground`.
 - Touch targets ≥ 44×44 px (HVAC control, stepper −/+, FAB, drawer buttons).
 - State is never conveyed by colour alone — always text and/or icon.
-- Command phases are announced only by the HVAC control view's `aria-live="polite"` region (`role="status"`). The Start drawer's stepper value is an `<output>`, its own polite region; they never speak at once because the drawer is closed while a command runs.
 - Icon-only buttons have `aria-label`; decorative icons have `aria-hidden`. The stepper has a real label.
 - Respect `prefers-reduced-motion` (`motion-safe:` / `motion-reduce:`).
 - Do not replace Radix behaviour (focus trap, focus return, keyboard handling) with custom code.
