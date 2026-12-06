@@ -15,7 +15,7 @@ All samples are sanitized: VIN → `VF1AAAAA000000000`, account ID → `ACCOUNT_
 | Install-time prerequisites on the Pi | `gcc`, `python3-dev` (`regex` has no 32-bit ARM wheel and compiles from source) |
 | Executable | `/var/lib/my-better-renault/.local/bin/renault-api` (app setting `Renault:CliPath`) |
 
-Provisioning steps are in [deployment.md](deployment.md#4-renault-api-cli).
+Provisioning steps are in [deployment.md](deployment.md#5-renault-api-cli).
 
 ## Configuration ownership
 
