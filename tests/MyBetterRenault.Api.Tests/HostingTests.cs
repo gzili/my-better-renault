@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MyBetterRenault.Api.Infrastructure.Renault;
+using MyBetterRenault.Api.Tests.TestSupport;
 
 namespace MyBetterRenault.Api.Tests;
 
@@ -43,5 +44,75 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var exception = Assert.Throws<OptionsValidationException>(() => factoryWithoutCliPath.CreateClient());
         Assert.Contains("CliPath", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Development_startup_resets_the_fake_car_and_hands_its_state_file_to_the_cli()
+    {
+        var directory = Directory.CreateTempSubdirectory("fake-car-reset-").FullName;
+        var stateFile = Path.Combine(directory, "state.json");
+        File.WriteAllText(stateFile, """{ "hvac": "on" }""");
+        try
+        {
+            using var developmentFactory = new WebApplicationFactory<Program>()
+                .WithWebHostBuilder(builder => builder
+                    .UseEnvironment("Development")
+                    .UseSetting("Renault:CliPath", ApiFactory.FakeCliPath)
+                    .UseSetting("FakeCar:StateFile", stateFile));
+
+            using var client = developmentFactory.CreateClient();
+
+            Assert.False(File.Exists(stateFile), "The fake car's state survived startup.");
+            Assert.Equal(stateFile, Environment.GetEnvironmentVariable(FakeCli.StateFileVariable));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(FakeCli.StateFileVariable, null);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Development_startup_works_before_the_fake_car_has_a_state_directory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"fake-car-missing-{Guid.NewGuid():N}");
+        var stateFile = Path.Combine(directory, "state.json");
+        try
+        {
+            using var developmentFactory = new WebApplicationFactory<Program>()
+                .WithWebHostBuilder(builder => builder
+                    .UseEnvironment("Development")
+                    .UseSetting("Renault:CliPath", ApiFactory.FakeCliPath)
+                    .UseSetting("FakeCar:StateFile", stateFile));
+
+            using var client = developmentFactory.CreateClient();
+
+            Assert.Equal(stateFile, Environment.GetEnvironmentVariable(FakeCli.StateFileVariable));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(FakeCli.StateFileVariable, null);
+        }
+    }
+
+    [Fact]
+    public void Outside_development_the_fake_car_state_is_left_alone()
+    {
+        var directory = Directory.CreateTempSubdirectory("fake-car-reset-").FullName;
+        var stateFile = Path.Combine(directory, "state.json");
+        File.WriteAllText(stateFile, """{ "hvac": "on" }""");
+        try
+        {
+            using var testingFactory = factory.WithWebHostBuilder(builder => builder
+                .UseSetting("FakeCar:StateFile", stateFile));
+
+            using var client = testingFactory.CreateClient();
+
+            Assert.True(File.Exists(stateFile));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

@@ -37,7 +37,7 @@ internal sealed class ProcessCliRunner(IOptions<RenaultOptions> options, CliRunn
 
     private async Task<CliResult> RunProcessAsync(string[] args, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo(options.Value.CliPath)
+        var startInfo = new ProcessStartInfo(CliExecutable.Resolve(options.Value.CliPath, AppContext.BaseDirectory))
         {
             UseShellExecute = false,
             CreateNoWindow = true,

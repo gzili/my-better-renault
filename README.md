@@ -43,8 +43,9 @@ This project is written by AI agents; [AGENTS.md](AGENTS.md) is their entry poin
 
 ## Development quick start
 
-Requires the .NET 10 SDK, Node 26 and pnpm. For a real `renault-api` in development, put
-`{ "Renault": { "CliPath": "…" } }` in the untracked `src/MyBetterRenault.Api/appsettings.Development.local.json`.
+Requires the .NET 10 SDK, Node 26 and pnpm. Development runs against a simulated car
+(`.fake-car/state.json`); to use the real `renault-api` on your PATH, launch the backend with the
+`real-car` profile ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)).
 
 ```powershell
 dotnet watch --project src/MyBetterRenault.Api

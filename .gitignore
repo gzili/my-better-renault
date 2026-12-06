@@ -36,3 +36,6 @@ appsettings.*.local.json
 !.vscode/extensions.json
 Thumbs.db
 .DS_Store
+
+# Simulated car state for local E2E (ADR 0008)
+.fake-car/

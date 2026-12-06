@@ -41,6 +41,7 @@ substitutes the `{account_id}` and `{vin}` placeholders from its own config.
 
 Notes:
 
+- The simulated car (`tests/FakeRenaultCli`, [ADR 0008](adr/0008-development-runs-against-a-simulated-car.md)) accepts exactly these argument lists and rejects everything else. Change it together with this table.
 - There is **no dedicated CLI command for HVAC status**; the generic `http get` is the documented route. One path constant per endpoint: **API versions differ per endpoint** (`v1` for HVAC, `v2` for battery).
 - `--temperature` is **required** by `hvac start`. The app always sends it (18–25, whole degrees).
 - Commands return `{}` — they carry no information, so the app ignores command stdout. Exit code 0 means Renault **accepted** the command, not that the car executed it.
@@ -177,7 +178,7 @@ then, the backend maps any non-zero exit to `upstream_error` and a missing execu
 
 ## Fixtures
 
-- Location: `tests/fixtures/`, shared by backend and frontend tests.
+- Location: `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `hvac-status` on/off captures verbatim.
 - Naming: `<operation>.<scenario>.<stream>`, e.g. `hvac-status.on.stdout.json`, `hvac-status.unknown-value.stdout.json`, `hvac-start.auth-expired.stderr.txt`, with a sibling `.meta.json` (`{ "exitCode": 1, "capturedAt": "…", "cliVersion": "0.6.3" }`) when exit code or provenance matters.
 - Real captures only, sanitized. Synthetic variants (e.g. an unknown `hvacStatus` value, missing fields) are allowed when derived from a real capture and named for what they test; never add fields that were not observed.
 - Present so far: `hvac-status` on/off (real, CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and two synthetic variants derived from them (`unknown-value`, `missing-fields`). No error captures yet.

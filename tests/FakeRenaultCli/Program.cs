@@ -1,6 +1,7 @@
-// Impersonates the renault-api CLI for process-runner tests. Never talks to Renault.
+// Impersonates the renault-api CLI. Never talks to Renault. Two modes, chosen per process:
 //
-// Behaviour is driven by environment variables so each test can configure its own process:
+// REPLAY MODE (process-runner tests): selected when any FAKE_CLI_* variable below is set. Prints
+// what it is told to and accepts any arguments.
 //   FAKE_CLI_STDOUT_FILE  file whose content is written to stdout
 //   FAKE_CLI_STDERR_FILE  file whose content is written to stderr
 //   FAKE_CLI_DELAY_MS     sleep before writing output (timeouts, queueing, cancellation)
@@ -8,34 +9,29 @@
 //   FAKE_CLI_ARGS_FILE    if set, the received arguments are written there, one per line
 //   FAKE_CLI_PID_FILE     if set, the process ID is written there first (lets kill tests check
 //                         that a timed-out process really exited)
+//
+// SIMULATOR MODE (the backend in Development): selected by FAKE_CLI_STATE_FILE, which the backend
+// sets from FakeCar:StateFile. A stateful car; see Simulator.cs for the state file's knobs.
 
-var pidFile = Environment.GetEnvironmentVariable("FAKE_CLI_PID_FILE");
-if (!string.IsNullOrEmpty(pidFile))
+using FakeRenaultCli;
+
+string[] replayVariables =
+[
+    "FAKE_CLI_STDOUT_FILE", "FAKE_CLI_STDERR_FILE", "FAKE_CLI_DELAY_MS", "FAKE_CLI_EXIT_CODE",
+    "FAKE_CLI_ARGS_FILE", "FAKE_CLI_PID_FILE",
+];
+
+if (replayVariables.Any(variable => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable))))
 {
-    await File.WriteAllTextAsync(pidFile, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    return await Replay.RunAsync(args);
 }
 
-var argsFile = Environment.GetEnvironmentVariable("FAKE_CLI_ARGS_FILE");
-if (!string.IsNullOrEmpty(argsFile))
+var stateFile = Environment.GetEnvironmentVariable("FAKE_CLI_STATE_FILE");
+if (!string.IsNullOrEmpty(stateFile))
 {
-    await File.WriteAllLinesAsync(argsFile, args);
+    return await Simulator.RunAsync(args, stateFile);
 }
 
-if (int.TryParse(Environment.GetEnvironmentVariable("FAKE_CLI_DELAY_MS"), out var delayMs) && delayMs > 0)
-{
-    await Task.Delay(delayMs);
-}
-
-var stdoutFile = Environment.GetEnvironmentVariable("FAKE_CLI_STDOUT_FILE");
-if (!string.IsNullOrEmpty(stdoutFile))
-{
-    await Console.Out.WriteAsync(await File.ReadAllTextAsync(stdoutFile));
-}
-
-var stderrFile = Environment.GetEnvironmentVariable("FAKE_CLI_STDERR_FILE");
-if (!string.IsNullOrEmpty(stderrFile))
-{
-    await Console.Error.WriteAsync(await File.ReadAllTextAsync(stderrFile));
-}
-
-return int.TryParse(Environment.GetEnvironmentVariable("FAKE_CLI_EXIT_CODE"), out var exitCode) ? exitCode : 0;
+await Console.Error.WriteLineAsync(
+    "FakeRenaultCli: not configured. Set FAKE_CLI_STATE_FILE (simulator) or a FAKE_CLI_* replay variable.");
+return 2;

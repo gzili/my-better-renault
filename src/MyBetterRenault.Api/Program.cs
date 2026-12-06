@@ -7,7 +7,8 @@ using MyBetterRenault.Api.Infrastructure.Renault;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Untracked per-developer overrides, e.g. appsettings.Development.local.json with a real CliPath.
+// Untracked per-developer overrides. Never a real CliPath: that would make every launch, an
+// agent's included, reach the car. The real CLI is opt-in per launch (real-car profile, ADR 0008).
 builder.Configuration.AddJsonFile(
     $"appsettings.{builder.Environment.EnvironmentName}.local.json", optional: true, reloadOnChange: true);
 
@@ -23,6 +24,11 @@ var renaultOptions = builder.Services.AddOptions<RenaultOptions>()
 if (!isGeneratingOpenApiDocument)
 {
     renaultOptions.ValidateOnStart();
+}
+
+if (builder.Environment.IsDevelopment() && !isGeneratingOpenApiDocument)
+{
+    builder.ResetFakeCar();
 }
 
 builder.Services.ConfigureHttpJsonOptions(options =>

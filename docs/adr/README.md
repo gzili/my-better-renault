@@ -26,3 +26,4 @@ Consequences.
 | [0005](0005-frontend-stack.md) | Frontend stack | Accepted |
 | [0006](0006-single-process-hosting-self-contained-deploy.md) | Single-process hosting and self-contained deployment | Accepted |
 | [0007](0007-storybook-workbench-and-pure-views.md) | Storybook workbench and pure feature views | Accepted |
+| [0008](0008-development-runs-against-a-simulated-car.md) | Development runs against a simulated car | Accepted |

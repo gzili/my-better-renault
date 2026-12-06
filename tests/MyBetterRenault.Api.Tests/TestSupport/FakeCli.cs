@@ -10,29 +10,40 @@ namespace MyBetterRenault.Api.Tests.TestSupport;
 /// </summary>
 internal sealed class FakeCli : IDisposable
 {
-    private static readonly string[] Variables =
+    /// <summary>Setting any of these selects the fake's replay mode.</summary>
+    public static readonly string[] ReplayVariables =
     [
         "FAKE_CLI_STDOUT_FILE", "FAKE_CLI_STDERR_FILE", "FAKE_CLI_DELAY_MS", "FAKE_CLI_EXIT_CODE",
         "FAKE_CLI_ARGS_FILE", "FAKE_CLI_PID_FILE",
     ];
 
+    /// <summary>Selects the simulator mode when no replay variable is set.</summary>
+    public const string StateFileVariable = "FAKE_CLI_STATE_FILE";
+
     private readonly string _directory = Directory.CreateTempSubdirectory("fake-renault-cli-").FullName;
 
     public FakeCli()
     {
-        Path = System.IO.Path.Combine(
-            AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "FakeRenaultCli.exe" : "FakeRenaultCli");
-        if (!File.Exists(Path))
-        {
-            throw new InvalidOperationException(
-                $"FakeRenaultCli not found at '{Path}'. It is copied there by the ProjectReference in the test csproj.");
-        }
-
+        Path = ExecutablePath;
         ClearVariables();
         ArgsFile = System.IO.Path.Combine(_directory, "args.txt");
         PidFile = System.IO.Path.Combine(_directory, "pid.txt");
         Environment.SetEnvironmentVariable("FAKE_CLI_ARGS_FILE", ArgsFile);
         Environment.SetEnvironmentVariable("FAKE_CLI_PID_FILE", PidFile);
+    }
+
+    /// <summary>The fake, copied next to the test assembly by the ProjectReference in the test csproj.</summary>
+    public static string ExecutablePath
+    {
+        get
+        {
+            var path = System.IO.Path.Combine(
+                AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "FakeRenaultCli.exe" : "FakeRenaultCli");
+            return File.Exists(path)
+                ? path
+                : throw new InvalidOperationException(
+                    $"FakeRenaultCli not found at '{path}'. It is copied there by the ProjectReference in the test csproj.");
+        }
     }
 
     public string Path { get; }
@@ -109,7 +120,7 @@ internal sealed class FakeCli : IDisposable
 
     private static void ClearVariables()
     {
-        foreach (var variable in Variables)
+        foreach (var variable in ReplayVariables)
         {
             Environment.SetEnvironmentVariable(variable, null);
         }

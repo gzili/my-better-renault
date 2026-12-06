@@ -36,11 +36,11 @@ Start/Stop drawers and command confirmation are not wired yet (M7); battery is M
 | `src/MyBetterRenault.Api/` | Backend; also serves the built SPA |
 | `src/web/` | Frontend (Vite + React) |
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
-| `tests/FakeRenaultCli/` | Console app that impersonates the CLI for process-runner tests |
-| `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests |
+| `tests/FakeRenaultCli/` | Fake CLI: replay mode for process-runner tests, simulated car for Development ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)) |
+| `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests and the simulated car |
 | `scripts/` | `check.ps1`, `deploy.ps1` (M9) |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
-| `.claude/` | Shared Claude Code permissions (car commands denied) and the Prettier hook |
+| `.claude/` | Shared Claude Code permissions (car commands denied), the Prettier hook, preview launch configs |
 
 ## Stack (settled — do not swap without asking)
 
@@ -56,8 +56,8 @@ All commands run from the repository root in PowerShell.
 |---|---|
 | Full check (definition of done) | `./scripts/check.ps1` |
 | Scoped check while iterating | `./scripts/check.ps1 -Scope backend` / `-Scope frontend` |
-| Run backend (dev) | `dotnet watch --project src/MyBetterRenault.Api` |
-| Run frontend (dev, proxies `/api`) | `pnpm --dir src/web dev` |
+| Run backend (dev, simulated car) | `dotnet watch --project src/MyBetterRenault.Api` (agents: `preview_start` `api`, see below) |
+| Run frontend (dev, proxies `/api`) | `pnpm --dir src/web dev` (agents: `preview_start` `web`) |
 | Run Storybook (component workbench) | `pnpm --dir src/web storybook` |
 | Regenerate frontend API types | `pnpm --dir src/web api:generate` |
 | Add a shadcn component | `pnpm --dir src/web dlx shadcn@latest add <name>` |
@@ -69,7 +69,7 @@ All commands run from the repository root in PowerShell.
 2. New behaviour has tests; logic is written test-first (see Testing rules).
 3. Generated files are regenerated, never hand-edited: `src/MyBetterRenault.Api/openapi.json`, `src/web/src/api/schema.d.ts`.
 4. If behaviour or architecture changed, the living docs (`docs/*.md`, the `AGENTS.md` files) are updated in the same change, and doc specs that the change implemented are pruned (see Documentation rules).
-5. The final summary states what changed, how it was verified, what was **not** verified, and any changed test expectation with its reason.
+5. The final summary states what changed, how it was verified, what was **not** verified, and any changed test expectation with its reason. Say whether the change was run against the simulated car; never claim it was verified against the real car — that is the user's step.
 
 ## Hard rules
 
@@ -78,6 +78,8 @@ All commands run from the repository root in PowerShell.
 - **Never run a `renault-api` command that acts on the car** (`hvac start`, `hvac cancel`, `charge …`, `http post …`, anything not read-only) unless the user asked for it in the current conversation. `.claude/settings.json` denies the common forms; the rule applies to every form (`uv run renault-api …`, full paths, scripts).
 - Read-only `renault-api` calls only when the user asks (e.g. fixture capture). They are never pre-approved. Only the endpoints the app uses: `hvac-status` and `battery-status` via `http get`. **Never** `renault-api status`, location endpoints, or anything that returns GPS coordinates.
 - Tests never invoke the real CLI. The test host always overrides `Renault:CliPath`.
+- **The app you run is always the simulated car.** Never launch the backend with the `real-car` launch profile, never set `Renault:CliPath` (or `Renault__CliPath`) to the real CLI, and never put `CliPath` in `appsettings.*.local.json`. Only the user runs against the real CLI ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)).
+- Start the backend only through `preview_start` `api`. If it reports port 5080 taken by a process it didn't start, stop and tell the user: the frontend would proxy to a backend that may be on the real car. Never verify against a backend you didn't launch that way.
 - App code never passes `--log` to the CLI (it writes raw request and response bodies to disk).
 
 ### Private data — this repository is public
@@ -111,6 +113,24 @@ Private deploy settings live in the gitignored `scripts/deploy.local.json`.
 - `deploy.ps1`, `ssh`, `scp` to the Pi: only on explicit request.
 - If a task would contradict an accepted ADR or a settled rule in these docs, **stop and ask** instead of deviating.
 - Do not add data-fetch triggers beyond those listed in [docs/architecture.md](docs/architecture.md#frontend-data-fetching) without asking.
+
+## Verifying against the simulated car
+
+Optional. Use it for what the tests cannot see: the Vite proxy, real JSON over the wire, real CLI
+latency, polling over real seconds. Smoke the path you changed (the happy path, plus at most the
+scenario the change is about); don't replay the state matrix the tests already cover.
+
+- `preview_start` `api`, then `web`, then drive the app in the browser pane.
+- The car's state is `.fake-car/state.json` (gitignored). Every backend start resets it to the
+  defaults (HVAC off), and so does a `dotnet watch` restart after a rude edit.
+- Steer scenarios by editing that file; each CLI call re-reads it. The knobs (state, confirmation
+  delay, a car that ignores commands, latency, queued failures) are documented in
+  [`tests/FakeRenaultCli/Simulator.cs`](tests/FakeRenaultCli/Simulator.cs).
+- Calls take a realistic ~2.8 s. Set `"latencyMs": 0` for faster loops; keep it realistic when
+  checking loading states or polling timing.
+- The frontend retries a failed status query once: queue two `failNext` entries to see the error.
+- The simulator rejects arguments outside the CLI contract (exit 2, `upstream_error` in the UI); if
+  that happens, the backend is sending something the real CLI wouldn't get.
 
 ## Testing rules
 

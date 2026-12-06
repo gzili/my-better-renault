@@ -65,7 +65,8 @@ decided in `CliRenaultClient` (exit 0 with unusable output is `upstream_error`, 
 
 - `Renault:CliPath` is the only Renault setting. The CLI owns account, VIN, locale and auth — never add those to our config ([ADR 0002](../../docs/adr/0002-cli-owns-renault-config-and-auth.md)).
 - Kestrel listens on `http://127.0.0.1:5080` in production (set by `ASPNETCORE_URLS` in the systemd unit). Never bind to `0.0.0.0`.
-- `appsettings.{Environment}.local.json` (gitignored) is an optional per-developer override, e.g. a real `CliPath` in development.
+- Development runs against the simulated car: `appsettings.Development.json` points `CliPath` at the fake the build copies into `bin/…/fake-renault-cli/`, and `FakeCar:StateFile` names its state file, reset on every Development startup (`FakeCarSetup`). The `real-car` launch profile is the user's per-launch opt-in to the real CLI ([ADR 0008](../../docs/adr/0008-development-runs-against-a-simulated-car.md)).
+- `appsettings.{Environment}.local.json` (gitignored) is an optional per-developer override. It never sets `CliPath`: it applies to every launch, agents' included.
 
 ## Build
 
@@ -81,7 +82,8 @@ xUnit v3, plain `Assert` — no FluentAssertions, no Shouldly.
 |---|---|---|
 | Unit, test-first | `HvacStatusMapping`, `BatteryStatusMapping`, `CliErrorClassifier`, `LogRedactor`, request validation | fixtures from `tests/fixtures/` |
 | Endpoint | routes, status codes, ProblemDetails shape and `code`, binding failures, 202s, CLI arguments, logging | `ApiFactory` with the real DI graph except a scripted `ICliProcessRunner` (`ApiFactory.Runner`); logs via `FakeLogger` (`ApiFactory.Logs`, asserted on structured properties) |
-| Process runner | timeout kill, semaphore, queue bound, cancellation, stderr capture | `tests/FakeRenaultCli`, driven by environment variables (documented in its `Program.cs`); serial collection, wide timing margins |
+| Process runner | timeout kill, semaphore, queue bound, cancellation, stderr capture | `tests/FakeRenaultCli` replay mode, driven by environment variables (documented in its `Program.cs`); serial collection, wide timing margins |
+| Simulated car | the fake's simulator mode: state, delays, queued failures, strict arguments | `tests/FakeRenaultCli` started directly with its own environment (`FakeCarSimulatorTests`) |
 
 - The client has no separate unit tests: it is covered through the endpoint tests.
 - The process-*tree* kill is not tested (a fake grandchild process is not worth it); tests check that a killed process exited and the slot is freed.
