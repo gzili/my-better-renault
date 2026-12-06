@@ -44,6 +44,19 @@ export function hvacStatusHandler(resolver: HttpResponseResolver, options?: { on
   return http.get("/api/hvac/status", resolver, options);
 }
 
+export function hvacStartHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
+  return http.post("/api/hvac/start", resolver, options);
+}
+
+export function hvacStopHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
+  return http.post("/api/hvac/stop", resolver, options);
+}
+
+/** Renault accepted the command (`202`, no body). */
+export function accepted() {
+  return new HttpResponse(null, { status: 202 });
+}
+
 /** Resolves a handler on demand, to observe what the page shows while a request is in flight. */
 export function deferred() {
   let release: () => void = () => undefined;

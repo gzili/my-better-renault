@@ -1,9 +1,17 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
 import { HvacControl } from "@/features/hvac/hvac-control";
-import { HVAC_STATUS_OFF, HVAC_STATUS_ON, hvacStatusHandler, problem } from "@/test/api-handlers";
+import {
+  accepted,
+  HVAC_STATUS_OFF,
+  HVAC_STATUS_ON,
+  hvacStartHandler,
+  hvacStatusHandler,
+  hvacStopHandler,
+  problem,
+} from "@/test/api-handlers";
 import { server } from "@/test/msw-server";
 import { renderWithAppProviders } from "@/test/render-with-app-providers";
 
@@ -66,5 +74,89 @@ describe("HvacControl", () => {
     });
     expect(screen.getByText("Renault is limiting requests.")).toBeInTheDocument();
     expect(screen.getByText("On")).toBeInTheDocument();
+  });
+
+  describe("commands", () => {
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    it("Start opens the drawer at the saved temperature, sends the chosen one and saves it", async () => {
+      localStorage.setItem("mbr.hvac.lastTemperature", "23");
+      let body: unknown;
+      server.use(
+        hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_OFF)),
+        hvacStartHandler(async ({ request }) => {
+          body = await request.json();
+          return accepted();
+        }),
+      );
+      renderWithAppProviders(<HvacControl />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const drawer = await screen.findByRole("dialog", { name: "Start climate control" });
+      expect(within(drawer).getByText("23 °C")).toBeInTheDocument();
+      await userEvent.click(within(drawer).getByRole("button", { name: "Increase temperature" }));
+      await userEvent.click(within(drawer).getByRole("button", { name: "Start" }));
+
+      expect(await screen.findByText("Waiting for the car…")).toBeInTheDocument();
+      expect(body).toEqual({ temperature: 24 });
+      expect(localStorage.getItem("mbr.hvac.lastTemperature")).toBe("24");
+    });
+
+    it("Stop asks for confirmation, then sends Stop", async () => {
+      let stops = 0;
+      server.use(
+        hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_ON)),
+        hvacStopHandler(() => {
+          stops++;
+          return accepted();
+        }),
+      );
+      renderWithAppProviders(<HvacControl />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Stop" }));
+      const drawer = await screen.findByRole("dialog", { name: "Stop climate control?" });
+      await userEvent.click(within(drawer).getByRole("button", { name: "Stop" }));
+
+      expect(await screen.findByText("Waiting for the car…")).toBeInTheDocument();
+      expect(stops).toBe(1);
+    });
+
+    it("Cancel sends nothing and keeps the saved temperature", async () => {
+      let starts = 0;
+      server.use(
+        hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_OFF)),
+        hvacStartHandler(() => {
+          starts++;
+          return accepted();
+        }),
+      );
+      renderWithAppProviders(<HvacControl />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const drawer = await screen.findByRole("dialog", { name: "Start climate control" });
+      await userEvent.click(within(drawer).getByRole("button", { name: "Increase temperature" }));
+      await userEvent.click(within(drawer).getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByText("Sending command…")).not.toBeInTheDocument();
+      expect(starts).toBe(0);
+      expect(localStorage.getItem("mbr.hvac.lastTemperature")).toBeNull();
+    });
+
+    it("shows a rejected command as failed", async () => {
+      server.use(
+        hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_OFF)),
+        hvacStartHandler(() => problem("busy")),
+      );
+      renderWithAppProviders(<HvacControl />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const drawer = await screen.findByRole("dialog", { name: "Start climate control" });
+      await userEvent.click(within(drawer).getByRole("button", { name: "Start" }));
+
+      expect(await screen.findByText("Start failed")).toBeInTheDocument();
+      expect(screen.getByText("The server is busy with another request.")).toBeInTheDocument();
+    });
   });
 });

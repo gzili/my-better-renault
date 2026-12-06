@@ -77,10 +77,11 @@ receive props.
 HVAC shell (status query), blocking errors → blocked screen, refresh FAB shell, home page composed
 (battery card slot left for M8). The Start/Stop button does nothing until M7.
 
-## M7 — Frontend: HVAC command wiring
+## M7 — Frontend: HVAC command wiring ✅
 
-`command-machine.ts` (test-first, producing `CommandPhase` from `features/hvac/command-phase.ts`), `use-hvac-command.ts`
-polling loop, the HVAC shell feeding the drawers (saved temperature, battery) and saving the temperature on Start. Announcements come from the view once the shell feeds it the phase.
+`command-machine.ts` (test-first, producing `CommandPhase`), `use-hvac-command.ts` polling loop,
+the HVAC shell feeding the drawers (saved temperature, threshold) and saving the temperature on
+Start. The battery level in the Start drawer is M8.
 
 ## M8 — Battery slice
 

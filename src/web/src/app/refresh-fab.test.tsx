@@ -50,7 +50,7 @@ describe("RefreshFab", () => {
     await screen.findByRole("button", { name: "Start" });
     expect(spinning()).toBe(false);
 
-    // Stands in for a confirmation poll (M7): a refetch of data already shown.
+    // Stands in for a confirmation poll: a refetch of data already shown.
     await userEvent.click(fab());
     await waitFor(() => {
       expect(requests).toBe(1);

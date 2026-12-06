@@ -144,14 +144,16 @@ The backend never waits for the car. The frontend confirms by polling status.
          both end states: invalidate battery status once
 ```
 
-Rules:
+The transitions are pinned by
+[`command-machine.test.ts`](../src/web/src/features/hvac/command-machine.test.ts), the polling
+loop by [`use-hvac-command.test.tsx`](../src/web/src/features/hvac/use-hvac-command.test.tsx).
+Why it works this way:
 
-- **Baseline** is the `lastUpdateTime` of the status shown when the command was sent. Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough — state must match the target too. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.
-- **Polling cadence:** next poll 5 s after the previous one settles (~7.8 s per cycle with CLI latency, so ~7–8 polls per window).
-- **Window:** 60 s from the `202`.
-- **Poll errors:** blocking codes block the app; other errors count as a non-matching sample and polling continues until the window ends. Blocking drops the command's outcome (the blocked screen does not say a command was accepted): that needs the token or the install to break within 60 s of a successful call, and Reload then shows the real status.
+- **Baseline plus target state.** Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.
+- **Cadence: a 5 s period from one call's start to the next, but never less than 2.5 s after a response.** Most of a CLI call is local (Python start-up, sometimes a token refresh or a cold disk cache); Renault is asked at its end. The period keeps Renault requests ~5 s apart on any machine (the Pi, the dev machine with the real CLI, a future native client), so ~12 polls per window. The floor counts from the response, i.e. from Renault's last answer, so a slow call never bunches the next request onto it; it is sized to the Pi's ~2.5 s calls so that spacing stays ~5 s there too. No catch-up: a slow call just costs a poll. The command's own call counts as the first "previous call".
+- **Any successful status fetch counts**, including the refresh FAB's, both as a confirmation sample and for clearing a resting phase (fresh data makes its message obsolete).
+- **Blocking errors drop the command's outcome** (the blocked screen does not say a command was accepted): that needs the token or the install to break within 60 s of a successful call, and Reload then shows the real status.
 - Polling stops when the app is closed; reopening simply loads the real status.
-- **Resting phases** (`confirmed`, `unconfirmed`, `failed`) return to `idle` when a new command starts or a status fetch succeeds: fresh data makes their message obsolete. A failed fetch leaves them as they are.
 
 ## Frontend data fetching
 
