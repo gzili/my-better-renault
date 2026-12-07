@@ -181,8 +181,9 @@ HVAC control — the warning is simply not shown.
 ## Logging
 
 journald via `UseSystemd()`. Every CLI call is logged at `Information` (operation, temperature
-argument, duration, exit code, error code). Failures include redacted, truncated stderr. stdout is
-never logged. Details in the [backend AGENTS.md](../src/MyBetterRenault.Api/AGENTS.md#logging).
+argument, duration, exit code, error code, and a query's redacted Kamereon attributes). Failures
+include redacted, truncated stderr. The rest of stdout is never logged. Details in the
+[backend AGENTS.md](../src/MyBetterRenault.Api/AGENTS.md#logging).
 
 ## Security model
 

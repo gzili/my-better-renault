@@ -135,16 +135,43 @@ public sealed class HvacStatusEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Status_never_logs_stdout_on_success()
+    public async Task Status_logs_renault_attributes_as_received_but_not_the_envelope()
     {
         _factory.Runner.ReturnsFixture("hvac-status.on.stdout.json");
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);
 
-        Assert.DoesNotContain(_factory.Logs.GetSnapshot(), record =>
-            record.Message.Contains("hvacStatus", StringComparison.Ordinal)
-            || record.Message.Contains("VF1AAAAA000000000", StringComparison.Ordinal));
+        var entry = Assert.Single(ClientLogs(), record => record.Level == LogLevel.Information);
+        Assert.Equal(
+            """{"internalTemperature":-5.0,"hvacStatus":"on","socThreshold":15.0,"lastUpdateTime":"2026-12-01T06:24:22Z"}""",
+            entry.GetStructuredStateValue("Attributes"));
+        AssertVinNeverLogged();
+    }
+
+    [Fact]
+    public async Task Status_logs_attributes_the_mapping_does_not_know()
+    {
+        _factory.Runner.Returns(0, """{"data": {"id": "VF1AAAAA000000000", "attributes": {"hvacStatus": "on", "newField": [1, 2]}}}""");
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(StatusUri, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var entry = Assert.Single(ClientLogs(), record => record.Level == LogLevel.Information);
+        Assert.Equal("""{"hvacStatus":"on","newField":[1,2]}""", entry.GetStructuredStateValue("Attributes"));
+    }
+
+    [Fact]
+    public async Task Status_redacts_logged_attributes()
+    {
+        _factory.Runner.Returns(0, """{"data": {"attributes": {"hvacStatus": "on", "vin": "VF1AAAAA000000000"}}}""");
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(StatusUri, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertVinNeverLogged();
     }
 
     [Fact]
@@ -159,6 +186,7 @@ public sealed class HvacStatusEndpointTests : IClassFixture<ApiFactory>
         Assert.Equal(ApiErrorCodes.UpstreamError, info.GetStructuredStateValue("ErrorCode"));
         var warning = Assert.Single(ClientLogs(), record => record.Level == LogLevel.Warning);
         Assert.Equal("Error: car [VIN] not reachable", warning.GetStructuredStateValue("Stderr"));
+        Assert.Null(info.GetStructuredStateValue("Attributes"));
         AssertVinNeverLogged();
     }
 

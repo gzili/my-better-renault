@@ -56,9 +56,9 @@ decided in `CliRenaultClient` (exit 0 with unusable output is `upstream_error`, 
 ## Logging
 
 - journald via `UseSystemd()`. No file logging, no HTTP request logging middleware, no OpenTelemetry.
-- **Every CLI call at `Information`, exactly once** (`CliRenaultClient`, `[LoggerMessage]`): operation (`hvac-status`, `hvac-start`, `hvac-stop`, `battery-status`), the temperature argument when present, duration, exit code, classified error code.
+- **Every CLI call at `Information`, exactly once** (`CliRenaultClient`, `[LoggerMessage]`): operation (`hvac-status`, `hvac-start`, `hvac-stop`, `battery-status`), the temperature argument when present, duration, exit code, classified error code, and for successful queries the Kamereon `data.attributes` as Renault sent them (redacted, unmapped fields included). The attributes are there so the logs show what the car reported on each confirmation poll, e.g. how many polls a command takes to confirm.
 - Failures at `Warning`/`Error`, including stderr **after redaction**, truncated to 2 KB.
-- Never log stdout. On a parse failure, log only its length and the first 200 characters after redaction.
+- Never log the rest of stdout: the envelope's `data.id` is the VIN. On a parse failure, log only its length and the first 200 characters after redaction.
 - `LogRedactor` masks VINs, account/car path segments, tokens, e-mail addresses and sensitive key values; what it masks and deliberately keeps (UUIDs, the public Gigya `apikey`) is specified by `LogRedactorTests`, test-first. Add sanitized real stderr cases there when M1 captures them.
 
 ## Configuration

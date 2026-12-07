@@ -166,6 +166,7 @@ public sealed class HvacCommandEndpointTests : IClassFixture<ApiFactory>
         Assert.Equal("21", entry.GetStructuredStateValue("Temperature"));
         Assert.Equal("0", entry.GetStructuredStateValue("ExitCode"));
         Assert.Null(entry.GetStructuredStateValue("ErrorCode"));
+        Assert.Null(entry.GetStructuredStateValue("Attributes"));
     }
 
     [Fact]
