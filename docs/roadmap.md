@@ -85,9 +85,22 @@ Start. The battery level in the Start drawer is M8.
 
 ## M8 — Battery slice
 
-Backend `GET /api/battery/status` (mapping test-first; needs the M1 `battery-status` fixture),
-frontend battery card (shell + view, with Retry for a failed first load like the HVAC control), battery level fed to the Start drawer's existing warning, battery
-invalidation at the end of a command.
+Three sub-slices, each finished and checked on its own, in order (the view can run in parallel
+with the backend).
+
+- [ ] **Backend.** The M1 `battery-status` success fixture (user-captured, sanitized) in
+  `tests/fixtures/`; Kamereon DTOs and the battery mapping (test-first); `GetBatteryStatusAsync` on
+  `IRenaultClient`/`CliRenaultClient`; `GET /api/battery/status` with endpoint tests on the
+  fixture-driven fake runner; `FakeRenaultCli` simulator serving the battery path from the fixture
+  (with its state knobs documented in `Simulator.cs`); `openapi.json` and `schema.d.ts` regenerated.
+- [ ] **Frontend: battery card view** (needs design input). Pure view, stories for every state
+  (loading, loaded, partial/unknown values, failed first load with Retry, refreshing),
+  `*.examples.ts`, view tests (per-state rendering + axe). Done when the user has approved the
+  design in Storybook.
+- [ ] **Frontend: battery wiring.** Battery status query and card shell in the home page's
+  battery slot (above the HVAC control); the refresh FAB covers the battery query; the HVAC shell feeds the battery level to
+  the Start drawer's existing low-battery warning; battery invalidated once at the end of a command
+  (`confirmed` or `unconfirmed`). Smoke-tested against the simulated car.
 
 ## M9 — Deployment and PWA ✅
 
