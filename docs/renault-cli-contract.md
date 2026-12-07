@@ -103,6 +103,8 @@ Consequences:
 
 ## Battery status
 
+The unplugged capture, pretty-printed:
+
 ```json
 {
   "data": {
@@ -125,16 +127,8 @@ Consequences:
 |---|---|---|
 | `batteryLevel` | Battery % | `batteryLevel` |
 | `batteryAutonomy` | Estimated range, km | `rangeKm` |
-| `timestamp` | **Suspected local time labelled `Z`** (see below) | not exposed in v1 |
-| `plugStatus`, `chargingStatus`, … | Enum-like values, sometimes floats (`chargingStatus: 0.2` = charge ended) | not used |
-
-### Suspected timestamp bug
-
-In one `renault-api status` run at about 09:03 local time (UTC+2), `battery-status.timestamp` was
-`09:03:14Z` while the other endpoints reported real UTC (`06:58:05Z`), and the CLI rendered the
-battery time as 11:03:14. That suggests Renault sends **local time with a `Z` suffix** for this
-field. Until the M1 probe confirms or refutes it, the battery timestamp is not shown and nothing
-depends on it.
+| `timestamp` | UTC, whole seconds. When the car last reported a battery or charging change (plugging, charge end); change-driven like HVAC's `lastUpdateTime` | `lastUpdateTime` |
+| `plugStatus`, `chargingStatus`, … | Enum-like values, sometimes floats (`chargingStatus: 0.2` = charge ended). Which fields are present varies with state (e.g. `chargingStatusLastUpdateDateTime` appeared only while plugged in) | not used |
 
 **Rule:** never compare timestamps across endpoints, and never compare Renault timestamps with
 the Pi's clock for logic.
@@ -173,15 +167,14 @@ then, the backend maps any non-zero exit to `upstream_error` and a missing execu
 
 1. **Target temperature:** with `--log`, confirm `--temperature` is sent in the request body; check whether Renault rejects 17 and 26; run 18 vs 25 sessions and compare outside conditions/feel to see whether the car honours the target.
 2. **Command request bodies:** record the sanitized JSON bodies sent for `hvac start` and `hvac cancel` (needed for a future native client).
-3. **Battery timestamp:** run `battery-status` and note the actual local time to confirm the "local time labelled Z" theory.
-4. **Error outputs:** as listed above.
+3. **Error outputs:** as listed above.
 
 ## Fixtures
 
-- Location: `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `hvac-status` on/off captures verbatim.
+- Location: `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `hvac-status` on/off and `battery-status` unplugged captures verbatim.
 - Naming: `<operation>.<scenario>.<stream>`, e.g. `hvac-status.on.stdout.json`, `hvac-status.unknown-value.stdout.json`, `hvac-start.auth-expired.stderr.txt`, with a sibling `.meta.json` (`{ "exitCode": 1, "capturedAt": "…", "cliVersion": "0.6.3" }`) when exit code or provenance matters.
 - Real captures only, sanitized. Synthetic variants (e.g. an unknown `hvacStatus` value, missing fields) are allowed when derived from a real capture and named for what they test; never add fields that were not observed.
-- Present so far: `hvac-status` on/off (real, CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and two synthetic variants derived from them (`unknown-value`, `missing-fields`). No error captures yet.
+- Present so far: `hvac-status` on/off (real, CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and two synthetic variants derived from them (`unknown-value`, `missing-fields`); `battery-status` unplugged (real, CLI 0.6.3; the battery sample above) and a synthetic `missing-fields` variant. No error captures yet.
 
 ### Capture and sanitization procedure
 

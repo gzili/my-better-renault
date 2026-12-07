@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MyBetterRenault.Api.Features.Battery;
 using MyBetterRenault.Api.Features.Hvac;
 using MyBetterRenault.Api.Infrastructure.Errors;
 using MyBetterRenault.Api.Infrastructure.Renault;
@@ -61,6 +62,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHvacEndpoints();
+app.MapBatteryEndpoints();
 
 app.MapStaticAssets();
 app.MapSpaFallback();

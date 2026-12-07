@@ -18,6 +18,9 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
     internal const string HvacStatusPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status";
 
+    internal const string BatteryStatusPath =
+        "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v2/cars/{vin}/battery-status";
+
     private const int MaxLoggedStderrLength = 2048;
     private const int MaxLoggedStdoutLength = 200;
 
@@ -27,6 +30,14 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
             temperature: null,
             ["--json", "http", "get", HvacStatusPath],
             ReadAttributes<HvacStatusAttributes>,
+            cancellationToken);
+
+    public Task<BatteryStatusAttributes> GetBatteryStatusAsync(CancellationToken cancellationToken) =>
+        RunAsync(
+            "battery-status",
+            temperature: null,
+            ["--json", "http", "get", BatteryStatusPath],
+            ReadAttributes<BatteryStatusAttributes>,
             cancellationToken);
 
     // Command stdout is ignored: it is "{}" and exit 0 is the contract.

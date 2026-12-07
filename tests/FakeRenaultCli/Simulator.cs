@@ -5,7 +5,8 @@ using System.Text.Json.Serialization;
 namespace FakeRenaultCli;
 
 /// <summary>
-/// Simulator mode: a stateful car behind a strict CLI. State lives in a JSON file that the backend
+/// Simulator mode: a stateful car behind a strict CLI. Battery status is not state: it always prints
+/// the unplugged capture. State lives in a JSON file that the backend
 /// deletes on startup (back to the defaults) and that people and agents edit to steer scenarios;
 /// it is re-read on every call. Knobs (all optional):
 /// <code>
@@ -29,6 +30,9 @@ internal static class Simulator
     private const string HvacStatusPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status";
 
+    private const string BatteryStatusPath =
+        "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v2/cars/{vin}/battery-status";
+
     // The app's temperature range (docs/renault-cli-contract.md); the backend validates it first,
     // so reaching the fake with anything else is a backend bug.
     private const int MinTemperature = 18;
@@ -47,6 +51,7 @@ internal static class Simulator
     private enum Operation
     {
         HvacStatus,
+        BatteryStatus,
         HvacStart,
         HvacStop,
     }
@@ -92,6 +97,10 @@ internal static class Simulator
                 Save(stateFile, state);
                 await Console.Out.WriteAsync(ReadFixture($"hvac-status.{state.Hvac}.stdout.json"));
                 break;
+            case Operation.BatteryStatus:
+                Save(stateFile, state);
+                await Console.Out.WriteAsync(ReadFixture("battery-status.unplugged.stdout.json"));
+                break;
             case Operation.HvacStart or Operation.HvacStop:
                 var target = operation == Operation.HvacStart ? "on" : "off";
                 if (state.ConfirmCommands)
@@ -116,6 +125,9 @@ internal static class Simulator
         {
             case ["--json", "http", "get", HvacStatusPath]:
                 operation = Operation.HvacStatus;
+                return true;
+            case ["--json", "http", "get", BatteryStatusPath]:
+                operation = Operation.BatteryStatus;
                 return true;
             case ["--json", "hvac", "start", "--temperature", var temperature]
                 when int.TryParse(temperature, NumberStyles.None, CultureInfo.InvariantCulture, out var degrees)

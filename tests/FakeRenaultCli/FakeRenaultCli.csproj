@@ -5,9 +5,9 @@
     <RootNamespace>FakeRenaultCli</RootNamespace>
   </PropertyGroup>
 
-  <!-- What the simulator prints for hvac-status: real captures, verbatim. -->
+  <!-- What the simulator prints for hvac-status and battery-status: real captures, verbatim. -->
   <ItemGroup>
-    <None Include="../fixtures/hvac-status.on.stdout.json;../fixtures/hvac-status.off.stdout.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/hvac-status.on.stdout.json;../fixtures/hvac-status.off.stdout.json;../fixtures/battery-status.unplugged.stdout.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

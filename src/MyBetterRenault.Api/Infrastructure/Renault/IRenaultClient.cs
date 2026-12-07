@@ -14,6 +14,8 @@ internal interface IRenaultClient
 {
     Task<HvacStatusAttributes> GetHvacStatusAsync(CancellationToken cancellationToken);
 
+    Task<BatteryStatusAttributes> GetBatteryStatusAsync(CancellationToken cancellationToken);
+
     Task StartHvacAsync(int temperature);
 
     Task StopHvacAsync();

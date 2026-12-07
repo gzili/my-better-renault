@@ -13,6 +13,7 @@ namespace MyBetterRenault.Api.Tests.FakeCar;
 public sealed class FakeCarSimulatorTests : IDisposable
 {
     private static readonly string[] HvacStatusArgs = ["--json", "http", "get", CliRenaultClient.HvacStatusPath];
+    private static readonly string[] BatteryStatusArgs = ["--json", "http", "get", CliRenaultClient.BatteryStatusPath];
     private static readonly string[] HvacStartArgs = ["--json", "hvac", "start", "--temperature", "21"];
     private static readonly string[] HvacStopArgs = ["--json", "hvac", "cancel"];
 
@@ -30,6 +31,29 @@ public sealed class FakeCarSimulatorTests : IDisposable
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), result.Stdout);
+    }
+
+    [Fact]
+    public async Task Battery_status_prints_the_unplugged_capture_whatever_the_hvac_state()
+    {
+        WriteState("""{ "hvac": "on", "latencyMs": 0 }""");
+
+        var result = await RunAsync(BatteryStatusArgs);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(Fixtures.Read("battery-status.unplugged.stdout.json"), result.Stdout);
+    }
+
+    [Fact]
+    public async Task Queued_failures_apply_to_battery_status_too()
+    {
+        WriteState("""{ "latencyMs": 0, "failNext": [{ "exitCode": 1 }] }""");
+
+        var first = await RunAsync(BatteryStatusArgs);
+        var second = await RunAsync(BatteryStatusArgs);
+
+        Assert.Equal(1, first.ExitCode);
+        Assert.Equal(0, second.ExitCode);
     }
 
     [Fact]
@@ -129,6 +153,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
     [InlineData("--json", "charge", "start")]
     [InlineData("--json", "http", "post", "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/actions/hvac-start")]
     [InlineData("--json", "http", "get", "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/location")]
+    [InlineData("--json", "http", "get", "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/battery-status")]
     public async Task Arguments_outside_the_cli_contract_are_rejected_without_changing_state(params string[] args)
     {
         WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0 }""");

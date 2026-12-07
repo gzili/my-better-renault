@@ -71,14 +71,11 @@ Schema in `openapi.json`; behaviour pinned by `HvacCommandEndpointTests`. What n
 
 ### `GET /api/battery/status` → 200
 
-```json
-{ "batteryLevel": 85, "rangeKm": 241 }
-```
+Schema in `openapi.json`; behaviour pinned by `BatteryStatusMappingTests` and
+`BatteryStatusEndpointTests`. What neither says:
 
-| Field | Type | Notes |
-|---|---|---|
-| `batteryLevel` | number \| null | Percent |
-| `rangeKm` | number \| null | From Renault's `batteryAutonomy` |
+- `lastUpdateTime` is Renault's change-driven battery timestamp, passed through: only compare it with other values of this same field, never with HVAC's.
+- Values are passed through unrounded; the view formats them.
 
 ### Errors
 

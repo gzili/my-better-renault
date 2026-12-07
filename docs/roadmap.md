@@ -15,10 +15,10 @@ The user runs the commands; an agent sanitizes outputs into `tests/fixtures/` an
 
 - [ ] Target temperature: `--log` shows `--temperature` in the request body; Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it.
 - [ ] Request bodies of `hvac start` and `hvac cancel` (sanitized, from `--log`).
-- [ ] Battery timestamp: run `battery-status`, note the actual local time — is it local time labelled `Z`?
+- [x] Battery timestamp: UTC.
 - [ ] Error fixtures: invalid/expired login, wrong VIN, Renault unavailable; rate limiting if it can be provoked safely.
 - [ ] Broken install stderr: e.g. a venv with `renault-api` but without the `[cli]` extra (needs no car). Decides whether a crashing install maps to `cli_unavailable`.
-- [ ] Success fixtures: `battery-status`, `hvac start`/`cancel` (`{}`). (`hvac-status` on/off: done.)
+- [ ] Success fixtures: `hvac start`/`cancel` (`{}`). (`hvac-status` on/off, `battery-status` unplugged: done.)
 
 **Done when:** fixtures exist for every success case and at least the auth error; the contract's
 "Errors" and "Open probes" sections are updated; the classifier rules for `auth_required` (and
@@ -88,13 +88,10 @@ Start. The battery level in the Start drawer is M8.
 Three sub-slices, each finished and checked on its own, in order (the view can run in parallel
 with the backend).
 
-- [ ] **Backend.** The M1 `battery-status` success fixture (user-captured, sanitized) in
-  `tests/fixtures/`; Kamereon DTOs and the battery mapping (test-first); `GetBatteryStatusAsync` on
-  `IRenaultClient`/`CliRenaultClient`; `GET /api/battery/status` with endpoint tests on the
-  fixture-driven fake runner; `FakeRenaultCli` simulator serving the battery path from the fixture
-  (with its state knobs documented in `Simulator.cs`); `openapi.json` and `schema.d.ts` regenerated.
+- [x] **Backend.** `GET /api/battery/status` (level, range, last update time), served by the
+  simulated car from the unplugged capture.
 - [ ] **Frontend: battery card view** (needs design input). Pure view, stories for every state
-  (loading, loaded, partial/unknown values, failed first load with Retry, refreshing),
+  (loading, loaded with "last reported X ago", partial/unknown values, failed first load with Retry, refreshing),
   `*.examples.ts`, view tests (per-state rendering + axe). Done when the user has approved the
   design in Storybook.
 - [ ] **Frontend: battery wiring.** Battery status query and card shell in the home page's
@@ -113,7 +110,6 @@ phone; a real start → confirmed → stop → confirmed cycle works.
 |---|---|
 | **Native .NET Renault client** (`HttpRenaultClient`: Gigya auth + Kamereon over `HttpClient`) | When CLI latency (~2.8 s/call) annoys in daily use, or Python causes trouble on the Pi. Removes Python entirely; ~0.5 s per call. Supersedes ADRs 0001/0002; requires a token store in the app and tracking upstream `renault-api` fixes. Possibly introduce an `IKamereonClient` transport below it |
 | Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: timestamp age does not reliably indicate a sleeping car (change-driven reporting) |
-| Battery timestamp display | After the M1 probe settles its timezone |
 | Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |
 | E2E tests (Playwright) | When there is more than one screen |
