@@ -1,36 +1,24 @@
-import {
-  AirVent,
-  CircleAlert,
-  Loader2,
-  Play,
-  RotateCw,
-  Square,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { AirVent, CircleAlert, Play, Square, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 
 import type { components } from "@/api/schema";
+import { ActionButton, RetryButton } from "@/components/action-button";
+import { CheckFailedAlert } from "@/components/check-failed-alert";
+import { StatusFooter } from "@/components/status-footer";
+import type { StatusView } from "@/components/status-view";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CommandPhase, HvacAction } from "@/features/hvac/command-phase";
 import { CONFIRMATION_WINDOW_MS } from "@/features/hvac/hvac-constants";
-import { errorCopy, type DisplayErrorCode } from "@/lib/error-copy";
+import { errorCopy } from "@/lib/error-copy";
 import { formatPercent } from "@/lib/format-percent";
 import { formatTemperature } from "@/lib/format-temperature";
-import { formatTimeAgo } from "@/lib/format-time-ago";
 import { cn } from "@/lib/utils";
 
 export type HvacStatus = components["schemas"]["HvacStatusResponse"];
 
-export type HvacStatusView =
-  | { kind: "loading" }
-  /** The first load failed: there is no status to show. */
-  | { kind: "error"; code: DisplayErrorCode; retrying: boolean }
-  /** `checkedAt` is the last successful fetch; `refreshError` is set while the latest one failed. */
-  | { kind: "loaded"; status: HvacStatus; checkedAt: Date; refreshError?: DisplayErrorCode };
+export type HvacStatusView = StatusView<HvacStatus>;
 
 export interface HvacControlViewProps {
   status: HvacStatusView;
@@ -45,8 +33,6 @@ export function HvacControlView({ status, command, now, onOpen, onRetry }: HvacC
   const headingId = useId();
   const loading = status.kind === "loading";
   const message = commandMessage(command, status);
-  const checkError =
-    status.kind === "error" ? status.code : status.kind === "loaded" ? status.refreshError : undefined;
 
   return (
     <section aria-labelledby={headingId} aria-busy={loading || undefined}>
@@ -84,20 +70,8 @@ export function HvacControlView({ status, command, now, onOpen, onRetry }: HvacC
             <p className="text-sm text-muted-foreground">{message.text}</p>
           ) : null}
           {message?.kind === "alert" ? <MessageAlert {...message} /> : null}
-          {checkError ? (
-            <MessageAlert
-              kind="alert"
-              variant="destructive"
-              title="Last check failed"
-              description={errorCopy(checkError)}
-            />
-          ) : null}
-
-          {status.kind === "error" ? null : (
-            <div className="flex flex-col gap-0.5 border-t pt-3">
-              <Footer status={status} now={now} />
-            </div>
-          )}
+          <CheckFailedAlert status={status} />
+          <StatusFooter status={status} now={now} />
         </CardContent>
       </Card>
     </section>
@@ -107,7 +81,7 @@ export function HvacControlView({ status, command, now, onOpen, onRetry }: HvacC
 function StateLine({ status }: { status: Exclude<HvacStatusView, { kind: "loading" }> }) {
   // CSS uppercase, not capitalised text: screen readers would spell out "ON" letter by letter.
   const className = "text-xl leading-7 font-semibold tracking-wide uppercase";
-  if (status.kind === "error") return <p className={className}>Unavailable</p>;
+  if (status.kind === "error") return <p className={className}>N/A</p>;
   switch (status.status.state) {
     case "on":
       return (
@@ -126,8 +100,6 @@ function StateLine({ status }: { status: Exclude<HvacStatusView, { kind: "loadin
   }
 }
 
-const ACTION_BUTTON = "h-11 min-w-24 px-4 text-base";
-
 function ActionSlot({
   status,
   command,
@@ -139,14 +111,7 @@ function ActionSlot({
   onOpen: () => void;
   onRetry: () => void;
 }) {
-  if (status.kind === "error") {
-    return (
-      <Button variant="outline" className={ACTION_BUTTON} disabled={status.retrying} onClick={onRetry}>
-        <ButtonIcon icon={RotateCw} busy={status.retrying} />
-        Retry
-      </Button>
-    );
-  }
+  if (status.kind === "error") return <RetryButton retrying={status.retrying} onRetry={onRetry} />;
 
   // In flight, the button belongs to the command: a poll that flips the state must not relabel it.
   if (command.phase === "sending" || command.phase === "confirming") {
@@ -165,43 +130,14 @@ function ActionSlot({
 
 function CommandButton({ action, busy, onOpen }: { action: HvacAction; busy: boolean; onOpen: () => void }) {
   return (
-    <Button
+    <ActionButton
       variant={action === "start" ? "default" : "outline"}
-      className={ACTION_BUTTON}
-      disabled={busy}
+      icon={action === "start" ? Play : Square}
+      busy={busy}
       onClick={onOpen}
     >
-      <ButtonIcon icon={action === "start" ? Play : Square} busy={busy} />
       {action === "start" ? "Start" : "Stop"}
-    </Button>
-  );
-}
-
-function ButtonIcon({ icon: Icon, busy }: { icon: LucideIcon; busy: boolean }) {
-  return busy ? (
-    <Loader2 aria-hidden className="size-5 motion-safe:animate-spin" />
-  ) : (
-    <Icon aria-hidden className="size-5" />
-  );
-}
-
-function Footer({ status, now }: { status: Exclude<HvacStatusView, { kind: "error" }>; now: Date }) {
-  if (status.kind === "loading") {
-    return (
-      <>
-        <Skeleton className="h-4 w-40 motion-reduce:animate-none" />
-        <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
-      </>
-    );
-  }
-  const { lastUpdateTime } = status.status;
-  return (
-    <>
-      {lastUpdateTime === null ? null : (
-        <p className="text-xs text-muted-foreground">{`Last reported ${formatTimeAgo(new Date(lastUpdateTime), now)}`}</p>
-      )}
-      <p className="text-xs text-muted-foreground">{`Checked ${formatTimeAgo(status.checkedAt, now)}`}</p>
-    </>
+    </ActionButton>
   );
 }
 

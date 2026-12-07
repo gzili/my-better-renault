@@ -68,13 +68,6 @@ describe("HvacControlView", () => {
       expect(onOpen).toHaveBeenCalledOnce();
     });
 
-    it("formats old times in days", () => {
-      renderExample("offLongAgo");
-
-      expect(screen.getByText("Last reported 2 days ago")).toBeInTheDocument();
-      expect(screen.getByText("Checked yesterday")).toBeInTheDocument();
-    });
-
     it("shows a dash for a missing temperature and omits a missing report time", () => {
       renderExample("offMissingFields");
 
@@ -92,7 +85,7 @@ describe("HvacControlView", () => {
     it("shows the failed first load with Retry, which refetches", async () => {
       const { onRetry } = renderExample("noStatus");
 
-      expect(screen.getByText("Unavailable")).toBeInTheDocument();
+      expect(screen.getByText("N/A")).toBeInTheDocument();
       expect(screen.getByText("Outside —")).toBeInTheDocument();
       expectAlert("Last check failed", "Couldn't reach the car through Renault.");
       expect(screen.queryByText(/Checked/)).not.toBeInTheDocument();

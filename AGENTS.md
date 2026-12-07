@@ -21,7 +21,7 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 M9 done, M8 in progress: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status through the CLI; the home page shows the
 live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
-outcome by polling, and blocking errors replace it with the blocked screen. The battery card (view and wiring) is the rest of M8. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
+outcome by polling, and blocking errors replace it with the blocked screen. The battery card view is built and approved; its wiring is the rest of M8. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 ## Map
 

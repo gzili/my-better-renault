@@ -22,15 +22,6 @@ export const hvacControlExamples = {
   loading: { status: { kind: "loading" }, command: { phase: "idle" }, now: EXAMPLE_NOW },
   off: { status: { kind: "loaded", status: off, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
   on: { status: { kind: "loaded", status: on, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
-  offLongAgo: {
-    status: {
-      kind: "loaded",
-      status: { ...off, lastUpdateTime: secondsAgo(2 * 24 * 3600 + 3600).toISOString() },
-      checkedAt: secondsAgo(30 * 3600),
-    },
-    command: { phase: "idle" },
-    now: EXAMPLE_NOW,
-  },
   offMissingFields: {
     status: {
       kind: "loaded",

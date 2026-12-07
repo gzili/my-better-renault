@@ -38,7 +38,7 @@ one-handed. Technical, comfortable with SSH for rare maintenance.
 
 A single page, single centred column, dark-only, under a small "My Better Renault" heading:
 
-1. **Battery card** — battery level (%), estimated range (km) and "last reported X ago" (the car's battery timestamp, like the HVAC control's).
+1. **Battery card** — battery level (%), estimated range (km), "last reported X ago" (the car's battery timestamp) and "checked X ago", like the HVAC control. A failed first load offers Retry and a failed refresh the same "Last check failed" alert. The right side of its row is reserved for future battery actions. Spec: [`battery-card-view.test.tsx`](../src/web/src/features/battery/battery-card-view.test.tsx).
 2. **HVAC control** — the current state (on / off), the outside temperature as secondary info, "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). One action button (Start / Stop) opens the matching drawer; the card itself is not clickable, so the button never needs a "tap to …" hint.
 3. **Refresh FAB** — bottom-right, refetches battery and HVAC status. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the HVAC control carries the steady progress line), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
 

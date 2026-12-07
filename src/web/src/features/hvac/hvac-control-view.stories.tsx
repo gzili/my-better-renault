@@ -16,7 +16,6 @@ type Story = StoryObj<typeof meta>;
 export const Loading: Story = { args: examples.loading };
 export const Off: Story = { args: examples.off };
 export const On: Story = { args: examples.on };
-export const OffLongAgo: Story = { args: examples.offLongAgo };
 export const OffMissingFields: Story = { args: examples.offMissingFields };
 export const Unknown: Story = { args: examples.unknown };
 export const NoStatus: Story = { args: examples.noStatus };

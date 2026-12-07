@@ -90,10 +90,8 @@ with the backend).
 
 - [x] **Backend.** `GET /api/battery/status` (level, range, last update time), served by the
   simulated car from the unplugged capture.
-- [ ] **Frontend: battery card view** (needs design input). Pure view, stories for every state
-  (loading, loaded with "last reported X ago", partial/unknown values, failed first load with Retry, refreshing),
-  `*.examples.ts`, view tests (per-state rendering + axe). Done when the user has approved the
-  design in Storybook.
+- [x] **Frontend: battery card view.** Pure view with stories and view tests; shared status parts
+  extracted from the HVAC control.
 - [ ] **Frontend: battery wiring.** Battery status query and card shell in the home page's
   battery slot (above the HVAC control); the refresh FAB covers the battery query; the HVAC shell feeds the battery level to
   the Start drawer's existing low-battery warning; battery invalidated once at the end of a command
