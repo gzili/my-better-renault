@@ -1,6 +1,7 @@
 import { hashKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
+import { batteryStatusQueryOptions } from "@/features/battery/queries";
 import { commandReducer, INITIAL_COMMAND_STATE, toCommandPhase } from "@/features/hvac/command-machine";
 import type { CommandPhase } from "@/features/hvac/command-phase";
 import { CONFIRMATION_WINDOW_MS, MIN_POLL_GAP_MS, POLL_PERIOD_MS } from "@/features/hvac/hvac-constants";
@@ -38,6 +39,17 @@ export function useHvacCommand(): HvacCommandControls {
       if (status !== undefined) dispatch({ type: "statusReceived", status });
     });
   }, [queryClient]);
+
+  // Once per command: both end states are terminal (docs/architecture.md#frontend-data-fetching).
+  // cancelRefetch: false joins a battery fetch already in flight instead of killing its CLI call.
+  const ended = state.phase === "confirmed" || state.phase === "unconfirmed";
+  useEffect(() => {
+    if (!ended) return;
+    void queryClient.invalidateQueries(
+      { queryKey: batteryStatusQueryOptions().queryKey, exact: true },
+      { cancelRefetch: false },
+    );
+  }, [ended, queryClient]);
 
   const confirming = state.phase === "confirming";
   useEffect(() => {

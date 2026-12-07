@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 
 import type { ApiErrorCode } from "@/api/api-error";
+import type { BatteryStatus } from "@/features/battery/battery-card-view";
 import type { HvacStatus } from "@/features/hvac/hvac-control-view";
 
 /** What the backend returns for tests/fixtures/hvac-status.on.stdout.json (HvacStatusMappingTests). */
@@ -17,6 +18,13 @@ export const HVAC_STATUS_OFF: HvacStatus = {
   lastUpdateTime: "2026-11-30T14:06:31Z",
   outsideTemperature: -4,
   socThreshold: 15,
+};
+
+/** What the backend returns for tests/fixtures/battery-status.unplugged.stdout.json (BatteryStatusMappingTests). */
+export const BATTERY_STATUS: BatteryStatus = {
+  batteryLevel: 85,
+  rangeKm: 241,
+  lastUpdateTime: "2026-11-30T14:42:22Z",
 };
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
@@ -42,6 +50,10 @@ export function problem(code: ApiErrorCode) {
 
 export function hvacStatusHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
   return http.get("/api/hvac/status", resolver, options);
+}
+
+export function batteryStatusHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
+  return http.get("/api/battery/status", resolver, options);
 }
 
 export function hvacStartHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {

@@ -83,19 +83,11 @@ HVAC shell (status query), blocking errors → blocked screen, refresh FAB shell
 the HVAC shell feeding the drawers (saved temperature, threshold) and saving the temperature on
 Start. The battery level in the Start drawer is M8.
 
-## M8 — Battery slice
+## M8 — Battery slice ✅
 
-Three sub-slices, each finished and checked on its own, in order (the view can run in parallel
-with the backend).
-
-- [x] **Backend.** `GET /api/battery/status` (level, range, last update time), served by the
-  simulated car from the unplugged capture.
-- [x] **Frontend: battery card view.** Pure view with stories and view tests; shared status parts
-  extracted from the HVAC control.
-- [ ] **Frontend: battery wiring.** Battery status query and card shell in the home page's
-  battery slot (above the HVAC control); the refresh FAB covers the battery query; the HVAC shell feeds the battery level to
-  the Start drawer's existing low-battery warning; battery invalidated once at the end of a command
-  (`confirmed` or `unconfirmed`). Smoke-tested against the simulated car.
+`GET /api/battery/status`, the battery card (view and shell) above the HVAC control, the refresh
+FAB covering it, the battery level feeding the Start drawer's low-battery warning, and battery
+refetched once at the end of each command.
 
 ## M9 — Deployment and PWA ✅
 

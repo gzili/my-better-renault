@@ -3,8 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
 import { RefreshFab } from "@/app/refresh-fab";
+import { BatteryCard } from "@/features/battery/battery-card";
 import { HvacControl } from "@/features/hvac/hvac-control";
-import { deferred, HVAC_STATUS_OFF, HVAC_STATUS_ON, hvacStatusHandler } from "@/test/api-handlers";
+import {
+  BATTERY_STATUS,
+  batteryStatusHandler,
+  deferred,
+  HVAC_STATUS_OFF,
+  HVAC_STATUS_ON,
+  hvacStatusHandler,
+} from "@/test/api-handlers";
 import { server } from "@/test/msw-server";
 import { renderWithAppProviders } from "@/test/render-with-app-providers";
 
@@ -15,6 +23,7 @@ const spinning = () => fab().querySelector("[class*='animate-spin']") !== null;
 function renderPage() {
   return renderWithAppProviders(
     <>
+      <BatteryCard />
       <HvacControl />
       <RefreshFab />
     </>,
@@ -26,13 +35,17 @@ describe("RefreshFab", () => {
     server.use(
       hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_OFF), { once: true }),
       hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_ON)),
+      batteryStatusHandler(() => HttpResponse.json(BATTERY_STATUS), { once: true }),
+      batteryStatusHandler(() => HttpResponse.json({ ...BATTERY_STATUS, batteryLevel: 84 })),
     );
     renderPage();
     await screen.findByRole("button", { name: "Start" });
+    await screen.findByText("85%");
 
     await userEvent.click(fab());
 
     expect(await screen.findByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(await screen.findByText("84%")).toBeInTheDocument();
   });
 
   it("is busy while a fetch is in flight, and a tap joins it instead of restarting it", async () => {

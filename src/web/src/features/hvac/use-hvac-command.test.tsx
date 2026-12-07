@@ -2,11 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { delay, HttpResponse } from "msw";
 
+import { batteryStatusQueryOptions } from "@/features/battery/queries";
 import { CONFIRMATION_WINDOW_MS, MIN_POLL_GAP_MS, POLL_PERIOD_MS } from "@/features/hvac/hvac-constants";
 import { hvacStatusQueryOptions } from "@/features/hvac/queries";
 import { useHvacCommand } from "@/features/hvac/use-hvac-command";
 import {
   accepted,
+  BATTERY_STATUS,
+  batteryStatusHandler,
   HVAC_STATUS_OFF,
   HVAC_STATUS_ON,
   hvacStartHandler,
@@ -50,10 +53,23 @@ function around(expected: number[]): unknown[] {
   return expected.map((ms): unknown => expect.closeTo(ms, -1));
 }
 
-/** The HVAC control hosts the status query and the command; the hook needs both mounted. */
+/** Counts battery status requests. Request 0 is the page load. */
+function batteryRequests() {
+  const counter = { count: 0 };
+  server.use(
+    batteryStatusHandler(() => {
+      counter.count++;
+      return HttpResponse.json(BATTERY_STATUS);
+    }),
+  );
+  return counter;
+}
+
+/** The HVAC control hosts the status query, reads battery and runs the command; the hook needs all mounted. */
 async function renderLoaded() {
   const rendered = renderHookWithAppProviders(() => {
     useQuery(hvacStatusQueryOptions());
+    useQuery(batteryStatusQueryOptions());
     return useHvacCommand();
   });
   await advance(LATENCY_MS);
@@ -95,6 +111,47 @@ describe("useHvacCommand", () => {
 
     await advance(CONFIRMATION_WINDOW_MS);
     expect(requests).toHaveLength(2);
+  });
+
+  it("refetches battery once when the command is confirmed", async () => {
+    server.use(hvacStartHandler(() => accepted()));
+    statusRequests((i) => HttpResponse.json(i === 0 ? HVAC_STATUS_OFF : HVAC_STATUS_ON));
+    const battery = batteryRequests();
+    const { result } = await renderLoaded();
+    expect(battery.count).toBe(1);
+
+    act(() => {
+      result.current.start(21);
+    });
+    await advance(0);
+    expect(result.current.phase.phase).toBe("confirming");
+    expect(battery.count).toBe(1);
+
+    await advance(POLL_PERIOD_MS + LATENCY_MS);
+    expect(result.current.phase.phase).toBe("confirmed");
+    expect(battery.count).toBe(2);
+
+    await advance(CONFIRMATION_WINDOW_MS);
+    expect(battery.count).toBe(2);
+  });
+
+  it("refetches battery once when the command ends unconfirmed", async () => {
+    server.use(hvacStartHandler(() => accepted()));
+    statusRequests(() => HttpResponse.json(HVAC_STATUS_OFF));
+    const battery = batteryRequests();
+    const { result } = await renderLoaded();
+
+    act(() => {
+      result.current.start(21);
+    });
+    await advance(0);
+    await advance(CONFIRMATION_WINDOW_MS);
+    expect(result.current.phase.phase).toBe("unconfirmed");
+    await advance(0);
+    expect(battery.count).toBe(2);
+
+    await advance(CONFIRMATION_WINDOW_MS);
+    expect(battery.count).toBe(2);
   });
 
   it("starts polls one period apart when calls are fast, counting from the command's own start", async () => {

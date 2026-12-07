@@ -5,6 +5,8 @@ import { HttpResponse } from "msw";
 import { HvacControl } from "@/features/hvac/hvac-control";
 import {
   accepted,
+  BATTERY_STATUS,
+  batteryStatusHandler,
   HVAC_STATUS_OFF,
   HVAC_STATUS_ON,
   hvacStartHandler,
@@ -102,6 +104,19 @@ describe("HvacControl", () => {
       expect(await screen.findByText("Waiting for the car…")).toBeInTheDocument();
       expect(body).toEqual({ temperature: 24 });
       expect(localStorage.getItem("mbr.hvac.lastTemperature")).toBe("24");
+    });
+
+    it("feeds the battery level to the Start drawer's low-battery warning", async () => {
+      server.use(
+        hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_OFF)),
+        batteryStatusHandler(() => HttpResponse.json({ ...BATTERY_STATUS, batteryLevel: 12 })),
+      );
+      renderWithAppProviders(<HvacControl />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const drawer = await screen.findByRole("dialog", { name: "Start climate control" });
+
+      expect(await within(drawer).findByText(/^Battery 12% is at or below/)).toBeInTheDocument();
     });
 
     it("Stop asks for confirmation, then sends Stop", async () => {
