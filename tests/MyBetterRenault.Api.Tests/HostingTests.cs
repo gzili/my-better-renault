@@ -28,6 +28,30 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(404, problem.GetProperty("status").GetInt32());
     }
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/some/client/route")]
+    public async Task Non_api_route_serves_the_spa_index(string path)
+    {
+        var webRoot = Directory.CreateTempSubdirectory("spa-webroot-").FullName;
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), "<!doctype html><title>spa</title>");
+        try
+        {
+            using var spaFactory = factory.WithWebHostBuilder(builder => builder.UseWebRoot(webRoot));
+            using var client = spaFactory.CreateClient();
+
+            using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("<title>spa</title>", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(webRoot, recursive: true);
+        }
+    }
+
     [Fact]
     public void Test_host_overrides_cli_path()
     {

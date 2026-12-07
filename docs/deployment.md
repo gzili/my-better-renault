@@ -245,17 +245,19 @@ The real host name, user and key live in the dev machine's `~/.ssh/config`
 ([step 2](#2-deploy-user-and-ssh-access)), so the script passes only the alias to `ssh`/`scp`.
 (`scripts/deploy.example.json` is the committed template.)
 
-Steps:
+It publishes a self-contained `linux-arm` build (no trimming, no ReadyToRun: untested savings
+against a reflection-heavy host), streams it to the Pi over plain `ssh`, installs it as a new
+release, switches `current` atomically, restarts, keeps the newest 3 releases, and smoke-checks
+`http://127.0.0.1:5080/` (never `/api`, which would hit Renault). The script's comments explain
+each workaround.
 
-1. `dotnet publish src/MyBetterRenault.Api -c Release -r linux-arm --self-contained` (also builds the SPA). No trimming, no ReadyToRun.
-2. Pack the output with Windows' built-in `tar` into one `.tgz`.
-3. `scp` it to the Pi.
-4. Over `ssh`: extract into `/opt/my-better-renault/releases/<UTC timestamp>/`, `chmod +x` the `MyBetterRenault.Api` binary (Windows `tar` loses the executable bit), atomically switch the `current` symlink (`ln -sfn` to a temporary name, then `mv -T`), `sudo -n systemctl restart my-better-renault` (exactly; see the sudo rule), delete all but the newest 3 releases, remove the archive.
-5. Smoke check: `curl -fsS http://127.0.0.1:5080/` on the Pi returns the SPA. (It deliberately does not call `/api`, which would hit Renault.)
+The Pi's SSH server (Dropbear) has no SFTP server and no `scp` binary, so `scp` cannot be used;
+and without D-Bus, `systemctl` only works as root (`sudo`), so as `deploy` even
+`systemctl status` fails with "Failed to connect to system scope bus".
 
 ### Rollback
 
-`./scripts/deploy.ps1 -Rollback` points `current` at the previous release and restarts. Manually:
+`./scripts/deploy.ps1 -Rollback` points `current` at the release before it and restarts. Manually:
 
 ```sh
 ln -sfn /opt/my-better-renault/releases/<previous> /opt/my-better-renault/current && sudo -n systemctl restart my-better-renault

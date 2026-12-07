@@ -89,15 +89,10 @@ Backend `GET /api/battery/status` (mapping test-first; needs the M1 `battery-sta
 frontend battery card (shell + view, with Retry for a failed first load like the HVAC control), battery level fed to the Start drawer's existing warning, battery
 invalidation at the end of a command.
 
-## M9 — Deployment and PWA
+## M9 — Deployment and PWA ✅
 
-`scripts/deploy.ps1` (+ `-Rollback`, `deploy.example.json`), web manifest + app icon (custom,
-simple, no Renault branding), first real deployment following [deployment.md](deployment.md).
-Pick the manifest `short_name` by checking how the phone's launcher renders long app labels
-(one truncated line or two wrapped lines).
-
-**Done when:** the app runs on the Pi behind `tailscale serve`, is installable on the phone, and a
-real start → confirmed → stop → confirmed cycle works (run by the user).
+`scripts/deploy.ps1` (+ `-Rollback`), web manifest + app icon, first deployment. Installed on the
+phone; a real start → confirmed → stop → confirmed cycle works.
 
 ## Later (not scheduled)
 
@@ -106,6 +101,7 @@ real start → confirmed → stop → confirmed cycle works (run by the user).
 | **Native .NET Renault client** (`HttpRenaultClient`: Gigya auth + Kamereon over `HttpClient`) | When CLI latency (~2.8 s/call) annoys in daily use, or Python causes trouble on the Pi. Removes Python entirely; ~0.5 s per call. Supersedes ADRs 0001/0002; requires a token store in the app and tracking upstream `renault-api` fixes. Possibly introduce an `IKamereonClient` transport below it |
 | Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: timestamp age does not reliably indicate a sleeping car (change-driven reporting) |
 | Battery timestamp display | After the M1 probe settles its timezone |
+| Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |
 | E2E tests (Playwright) | When there is more than one screen |
 | More features (charging state, schedules) | New slices under `Features/` |

@@ -46,6 +46,10 @@ internal static class ProblemDetailsSetup
     /// Not an <c>/api/{**path}</c> fallback endpoint: that would also win whenever routing rejects
     /// a real endpoint (wrong content type → 415, wrong method → 405) and turn those into 404s.
     /// </remarks>
-    public static IEndpointConventionBuilder MapSpaFallback(this IEndpointRouteBuilder endpoints) =>
+    public static void MapSpaFallback(this IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapFallbackToFile("{*path:nonfile:regex(^(?!api(/|$)))}", "index.html");
+        // The regex constraint rejects an empty catch-all, so the root needs its own route.
+        endpoints.MapFallbackToFile("/", "index.html");
+    }
 }

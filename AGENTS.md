@@ -19,7 +19,7 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M7 done: the backend serves HVAC status, start and stop through the CLI; the home page shows the
+M9 done (M8 skipped for now): the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop through the CLI; the home page shows the
 live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, and blocking errors replace it with the blocked screen. Battery is M8. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
@@ -38,7 +38,7 @@ outcome by polling, and blocking errors replace it with the blocked screen. Batt
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
 | `tests/FakeRenaultCli/` | Fake CLI: replay mode for process-runner tests, simulated car for Development ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)) |
 | `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests and the simulated car |
-| `scripts/` | `check.ps1`, `deploy.ps1` (M9) |
+| `scripts/` | `check.ps1`, `deploy.ps1` (and its `deploy.example.json` template) |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
 | `.claude/` | Shared Claude Code permissions (car commands denied), the Prettier hook, preview launch configs |
 
