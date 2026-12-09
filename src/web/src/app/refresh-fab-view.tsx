@@ -20,7 +20,7 @@ export function RefreshFabView({ refreshing, onRefresh }: RefreshFabViewProps) {
         onClick={onRefresh}
       >
         {refreshing ? (
-          <Loader2 aria-hidden className="size-6 motion-safe:animate-spin" />
+          <Loader2 aria-hidden className="size-6 animate-spin" />
         ) : (
           <RotateCw aria-hidden className="size-6" />
         )}

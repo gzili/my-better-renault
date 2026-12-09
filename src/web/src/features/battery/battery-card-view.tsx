@@ -35,8 +35,8 @@ export function BatteryCardView({ status, now, onRetry }: BatteryCardViewProps) 
           <div className="flex min-h-11 items-center justify-between gap-4">
             {status.kind === "loading" ? (
               <div className="flex flex-col gap-1">
-                <Skeleton className="h-9 w-20 motion-reduce:animate-none" />
-                <Skeleton className="h-6 w-28 motion-reduce:animate-none" />
+                <Skeleton className="h-9 w-20" />
+                <Skeleton className="h-6 w-28" />
               </div>
             ) : (
               <>

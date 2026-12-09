@@ -48,10 +48,10 @@ export function HvacControlView({ status, command, now, onOpen, onRetry }: HvacC
             {loading ? (
               <>
                 <div className="flex flex-col gap-1">
-                  <Skeleton className="h-7 w-20 motion-reduce:animate-none" />
-                  <Skeleton className="h-6 w-28 motion-reduce:animate-none" />
+                  <Skeleton className="h-7 w-20" />
+                  <Skeleton className="h-6 w-28" />
                 </div>
-                <Skeleton className="h-11 w-24 motion-reduce:animate-none" />
+                <Skeleton className="h-11 w-24" />
               </>
             ) : (
               <>
@@ -88,7 +88,7 @@ function StateLine({ status }: { status: Exclude<HvacStatusView, { kind: "loadin
         <p className={cn(className, "flex items-center gap-2 text-active")}>
           <span>On</span>
           <span aria-hidden className="relative flex size-2.5">
-            <span className="absolute size-full rounded-full bg-active opacity-75 motion-safe:animate-ping" />
+            <span className="absolute size-full animate-ping rounded-full bg-active opacity-75" />
             <span className="relative size-2.5 rounded-full bg-active" />
           </span>
         </p>

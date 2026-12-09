@@ -17,7 +17,7 @@ export function ActionButton({ icon: Icon, busy, children, ...props }: ActionBut
   return (
     <Button className="h-11 min-w-24 px-4 text-base" disabled={busy} {...props}>
       {busy ? (
-        <Loader2 aria-hidden className="size-5 motion-safe:animate-spin" />
+        <Loader2 aria-hidden className="size-5 animate-spin" />
       ) : (
         <Icon aria-hidden className="size-5" />
       )}

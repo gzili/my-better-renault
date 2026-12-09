@@ -78,7 +78,7 @@ The only user is sighted, so the baseline is what also serves a phone held outdo
 - Touch targets ≥ 44×44 px (HVAC control, stepper −/+, FAB, drawer buttons).
 - State is never conveyed by colour alone — always text and/or icon.
 - Icon-only buttons have `aria-label`; decorative icons have `aria-hidden`. The stepper has a real label.
-- Respect `prefers-reduced-motion` (`motion-safe:` / `motion-reduce:`).
+- No `prefers-reduced-motion` handling (`motion-safe:` / `motion-reduce:`): the user wants motion and never sets it. Don't add it or mention it in plans.
 - Do not replace Radix behaviour (focus trap, focus return, keyboard handling) with custom code.
 
 ## Tests

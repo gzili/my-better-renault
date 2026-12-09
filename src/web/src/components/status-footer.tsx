@@ -15,8 +15,8 @@ export function StatusFooter({ status, now }: StatusFooterProps) {
     <div className="flex flex-col gap-0.5 border-t pt-3">
       {status.kind === "loading" ? (
         <>
-          <Skeleton className="h-4 w-40 motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-32" />
         </>
       ) : (
         <>
