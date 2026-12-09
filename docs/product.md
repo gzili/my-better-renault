@@ -10,8 +10,10 @@ and cancel HVAC.
 
 ## User
 
-One person, one car (Renault 5 E-Tech), mostly on a phone, often outdoors in winter, often
-one-handed. Technical, comfortable with SSH for rare maintenance.
+One person, one car (Renault 5 E-Tech), on a phone, usually indoors a few minutes before heading
+out, so the car is warm on arrival (e.g. while walking to a shop's checkout). A convenience app: it
+should be quick to use one-handed in passing, but it is not used in the cold at the car.
+Technical, comfortable with SSH for rare maintenance.
 
 ## Goals
 

@@ -72,7 +72,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 
 ## Accessibility baseline
 
-The only user is sighted, so the baseline is what also serves a phone held outdoors and role-based tests. Screen-reader-only work (live announcements, `sr-only` text) is out of scope.
+The only user is sighted and uses the app indoors, so the baseline is ordinary platform norms plus what role-based tests need. Screen-reader-only work (live announcements, `sr-only` text) is out of scope.
 
 - Contrast AA (4.5:1 text, 3:1 UI). Information that matters is never in `text-muted-foreground`.
 - Touch targets ≥ 44×44 px (HVAC control, stepper −/+, FAB, drawer buttons).
