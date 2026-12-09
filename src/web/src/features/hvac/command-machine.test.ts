@@ -11,7 +11,7 @@ const BASELINE = "2026-12-01T06:00:00Z";
 const LATER = "2026-12-01T06:00:20Z";
 const EARLIER = "2026-12-01T05:59:00Z";
 
-function status(state: HvacStatus["state"], lastUpdateTime: string | null): HvacStatus {
+function status(state: HvacStatus["state"], lastUpdateTime: string): HvacStatus {
   return { state, lastUpdateTime, outsideTemperature: -5, socThreshold: 15 };
 }
 
@@ -84,10 +84,8 @@ describe("commandReducer", () => {
 
     it("keeps confirming when the timestamp advanced but the state does not match", () => {
       const off = run(...startConfirming, { type: "statusReceived", status: status("off", LATER) });
-      const unknown = run(...startConfirming, { type: "statusReceived", status: status("unknown", LATER) });
 
       expect(toCommandPhase(off).phase).toBe("confirming");
-      expect(toCommandPhase(unknown).phase).toBe("confirming");
     });
 
     it("compares instants, not strings", () => {
@@ -104,22 +102,6 @@ describe("commandReducer", () => {
 
       expect(toCommandPhase(sameInstant).phase).toBe("confirming");
       expect(toCommandPhase(laterWithOffset).phase).toBe("confirmed");
-    });
-
-    it("confirms any reported timestamp when the shown status had none", () => {
-      const state = run(
-        { type: "started", action: "start", lastUpdateTime: null },
-        { type: "accepted" },
-        { type: "statusReceived", status: status("on", EARLIER) },
-      );
-
-      expect(toCommandPhase(state).phase).toBe("confirmed");
-    });
-
-    it("never confirms a sample without a timestamp", () => {
-      const state = run(...startConfirming, { type: "statusReceived", status: status("on", null) });
-
-      expect(toCommandPhase(state).phase).toBe("confirming");
     });
 
     it("is unconfirmed when the window elapses without a match", () => {

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 
 /// <summary>
@@ -8,6 +6,6 @@ namespace MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 /// No interpretation here; see <c>BatteryStatusMapping</c> and docs/renault-cli-contract.md#battery-status.
 /// </summary>
 internal sealed record BatteryStatusAttributes(
-    [property: JsonPropertyName("timestamp")] DateTimeOffset? Timestamp,
-    [property: JsonPropertyName("batteryLevel")] double? BatteryLevel,
-    [property: JsonPropertyName("batteryAutonomy")] double? BatteryAutonomy);
+    DateTimeOffset Timestamp,
+    double BatteryLevel,
+    double BatteryAutonomy);

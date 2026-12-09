@@ -90,7 +90,9 @@ export function useHvacCommand(): HvacCommandControls {
   const send = useCallback(
     (command: HvacCommand) => {
       const shown = queryClient.getQueryData(hvacStatusQueryOptions().queryKey);
-      dispatch({ type: "started", action: command.action, lastUpdateTime: shown?.lastUpdateTime ?? null });
+      // Start and Stop are only offered for a loaded status.
+      if (shown === undefined) return;
+      dispatch({ type: "started", action: command.action, lastUpdateTime: shown.lastUpdateTime });
       lastCallStartedAt.current = Date.now();
       mutateAsync(command).then(
         () => {

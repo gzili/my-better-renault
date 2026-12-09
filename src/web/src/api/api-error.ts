@@ -5,6 +5,7 @@ export const API_ERROR_CODES = [
   "busy",
   "rate_limited",
   "upstream_error",
+  "unexpected_response",
   "upstream_timeout",
   "validation",
   "not_found",

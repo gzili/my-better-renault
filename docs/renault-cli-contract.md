@@ -48,6 +48,22 @@ Notes:
 - Commands are **idempotent** in practice: sending `cancel` twice returned `{}` both times.
 - **Never used:** `renault-api status` (aggregates battery, cockpit, **location/GPS** and HVAC into one flattened object, ~4 Renault calls per invocation). The CLI also offers a generic `http post`; the app uses the dedicated `hvac` subcommands instead.
 
+## Parsing
+
+Strict by default. Every attribute the app reads is required, non-null and of the observed type,
+and `hvacStatus` is `on` or `off`. Exit 0 with output that breaks this (not JSON, no
+`data.attributes`, a missing, null or mistyped field, another `hvacStatus` value) is
+`unexpected_response`. Attributes the app doesn't read are ignored, and logged like the rest.
+
+Why: Renault's contract is stable in practice (car and app updates are rare). The only change
+seen during the project was a field tied to a state (`chargingStatusLastUpdateDateTime`, present
+only while plugged in), which the app doesn't read. Handling `null` for fields never seen missing
+cost UI states, stories and tests for nothing. A real break should fail loudly on its card, not
+be retried, and leave its evidence in the log (the redacted attributes and the reason).
+
+A field becomes optional only with evidence: a real capture where it is absent, added to the
+fixtures.
+
 ## HVAC status
 
 Response (raw Kamereon envelope, as printed by `http get`):
@@ -69,7 +85,7 @@ Response (raw Kamereon envelope, as printed by `http get`):
 | Field | Meaning | Mapped to |
 |---|---|---|
 | `data.id` | VIN | not exposed |
-| `hvacStatus` | `"on"` / `"off"`. No intermediate values observed (no "pending") | `state`; unexpected values → `unknown` |
+| `hvacStatus` | `"on"` / `"off"`. No intermediate values observed (no "pending") | `state`; any other value is `unexpected_response` |
 | `internalTemperature` | **Actually the outside temperature** (see below) | `outsideTemperature` |
 | `socThreshold` | Battery % threshold, sent as a float (`15.0`) | `socThreshold` |
 | `lastUpdateTime` | UTC, whole seconds. When the car last reported a change (see below) | `lastUpdateTime` |
@@ -172,9 +188,9 @@ then, the backend maps any non-zero exit to `upstream_error` and a missing execu
 ## Fixtures
 
 - Location: `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `hvac-status` on/off and `battery-status` unplugged captures verbatim.
-- Naming: `<operation>.<scenario>.<stream>`, e.g. `hvac-status.on.stdout.json`, `hvac-status.unknown-value.stdout.json`, `hvac-start.auth-expired.stderr.txt`, with a sibling `.meta.json` (`{ "exitCode": 1, "capturedAt": "…", "cliVersion": "0.6.3" }`) when exit code or provenance matters.
-- Real captures only, sanitized. Synthetic variants (e.g. an unknown `hvacStatus` value, missing fields) are allowed when derived from a real capture and named for what they test; never add fields that were not observed.
-- Present so far: `hvac-status` on/off (real, CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and two synthetic variants derived from them (`unknown-value`, `missing-fields`); `battery-status` unplugged (real, CLI 0.6.3; the battery sample above) and a synthetic `missing-fields` variant. No error captures yet.
+- Naming: `<operation>.<scenario>.<stream>`, e.g. `hvac-status.on.stdout.json`, `hvac-start.auth-expired.stderr.txt`, with a sibling `.meta.json` (`{ "exitCode": 1, "capturedAt": "…", "cliVersion": "0.6.3" }`) when exit code or provenance matters.
+- Real captures only, sanitized. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
+- Present so far: `hvac-status` on/off (CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and `battery-status` unplugged (CLI 0.6.3; the battery sample above). No error captures yet.
 
 ### Capture and sanitization procedure
 

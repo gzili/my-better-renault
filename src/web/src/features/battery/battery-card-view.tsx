@@ -63,9 +63,9 @@ function Values({ status }: { status: Exclude<StatusView<BatteryStatus>, { kind:
   const { batteryLevel, rangeKm } = status.status;
   return (
     <div className="flex flex-col gap-1">
-      <p className={className}>{batteryLevel === null ? "—" : formatPercent(batteryLevel)}</p>
+      <p className={className}>{formatPercent(batteryLevel)}</p>
       {/* Floored: a range estimate should never promise a kilometre the car doesn't have. */}
-      <p className="text-base">{rangeKm === null ? "—" : `${Math.floor(rangeKm)} km`}</p>
+      <p className="text-base">{`${Math.floor(rangeKm)} km`}</p>
     </div>
   );
 }

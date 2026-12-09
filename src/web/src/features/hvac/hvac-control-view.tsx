@@ -95,8 +95,6 @@ function StateLine({ status }: { status: Exclude<HvacStatusView, { kind: "loadin
       );
     case "off":
       return <p className={className}>Off</p>;
-    case "unknown":
-      return <p className={className}>Unknown</p>;
   }
 }
 
@@ -123,8 +121,6 @@ function ActionSlot({
       return <CommandButton action="start" busy={false} onOpen={onOpen} />;
     case "on":
       return <CommandButton action="stop" busy={false} onOpen={onOpen} />;
-    case "unknown":
-      return null;
   }
 }
 
@@ -184,8 +180,7 @@ function commandMessage(command: CommandPhase, status: HvacStatusView): CommandM
 
 function unconfirmedCopy(status: HvacStatusView): string {
   const base = `Renault accepted the command, but the car hasn't reported back within ${CONFIRMATION_WINDOW_MS / 1000} s. The status shown may be out of date — refresh to check.`;
-  const threshold = status.kind === "loaded" ? status.status.socThreshold : null;
-  return threshold === null
-    ? base
-    : `${base} If the battery is at or below ${formatPercent(threshold)}, the car may refuse climate control.`;
+  // A command needs a loaded status, so an unconfirmed one always has it.
+  if (status.kind !== "loaded") return base;
+  return `${base} If the battery is at or below ${formatPercent(status.status.socThreshold)}, the car may refuse climate control.`;
 }

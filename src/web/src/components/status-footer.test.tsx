@@ -6,7 +6,7 @@ import { StatusFooter, type StatusFooterProps } from "@/components/status-footer
 const NOW = new Date("2026-12-01T07:00:00Z");
 const secondsAgo = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
 
-const loaded = (lastUpdateTime: string | null): StatusFooterProps["status"] => ({
+const loaded = (lastUpdateTime: string): StatusFooterProps["status"] => ({
   kind: "loaded",
   status: { lastUpdateTime },
   checkedAt: secondsAgo(6 * 60),
@@ -21,13 +21,6 @@ describe("StatusFooter", () => {
     expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
     expect(screen.getByText("Checked 6 minutes ago")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it("omits a missing report time", () => {
-    render(<StatusFooter status={loaded(null)} now={NOW} />);
-
-    expect(screen.queryByText(/Last reported/)).not.toBeInTheDocument();
-    expect(screen.getByText("Checked 6 minutes ago")).toBeInTheDocument();
   });
 
   it("shows no times while loading", () => {

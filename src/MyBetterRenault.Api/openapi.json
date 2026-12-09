@@ -303,24 +303,15 @@
         "type": "object",
         "properties": {
           "batteryLevel": {
-            "type": [
-              "null",
-              "number"
-            ],
+            "type": "number",
             "format": "double"
           },
           "rangeKm": {
-            "type": [
-              "null",
-              "number"
-            ],
+            "type": "number",
             "format": "double"
           },
           "lastUpdateTime": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": "string",
             "format": "date-time"
           }
         }
@@ -373,8 +364,7 @@
       "HvacState": {
         "enum": [
           "on",
-          "off",
-          "unknown"
+          "off"
         ]
       },
       "HvacStatusResponse": {
@@ -390,24 +380,15 @@
             "$ref": "#/components/schemas/HvacState"
           },
           "lastUpdateTime": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": "string",
             "format": "date-time"
           },
           "outsideTemperature": {
-            "type": [
-              "null",
-              "number"
-            ],
+            "type": "number",
             "format": "double"
           },
           "socThreshold": {
-            "type": [
-              "null",
-              "number"
-            ],
+            "type": "number",
             "format": "double"
           }
         }

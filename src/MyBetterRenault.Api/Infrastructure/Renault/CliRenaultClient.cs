@@ -95,37 +95,42 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
     }
 
     /// <summary>
-    /// Exit 0 with output we cannot use is <c>upstream_error</c>: not JSON, a type mismatch (no
-    /// lenient converters), or no <c>data.attributes</c> (never a fake 200 "unknown").
+    /// Exit 0 with output that breaks the contract is <c>unexpected_response</c>: not JSON, no
+    /// <c>data.attributes</c>, or attributes that fail strict reading (<see cref="KamereonJson"/>).
     /// </summary>
     /// <remarks>
     /// The attributes are logged as Renault sent them, fields the DTO doesn't map included, so the
-    /// logs show what the car reported on every poll. Only the attributes: the envelope holds the VIN.
+    /// logs show what the car reported on every poll, and what broke when reading fails. Only the
+    /// attributes: the envelope holds the VIN.
     /// </remarks>
     private (TAttributes Value, string? LoggedAttributes) ReadAttributes<TAttributes>(string operation, string stdout)
         where TAttributes : class
     {
-        JsonObject? raw = null;
-        TAttributes? attributes = null;
+        JsonObject raw;
         try
         {
-            raw = JsonSerializer.Deserialize<KamereonResponse<JsonObject>>(stdout)?.Data?.Attributes;
-            attributes = raw?.Deserialize<TAttributes>();
+            raw = JsonSerializer.Deserialize<KamereonResponse<JsonObject>>(stdout, KamereonJson.Options)?.Data.Attributes
+                ?? throw new JsonException("The output is JSON null.");
         }
         catch (JsonException)
         {
-            // Unusable; handled below.
+            // Never log stdout itself (the envelope holds the VIN); this excerpt is redacted and short.
+            LogNoEnvelope(
+                logger, operation, stdout.Length, LogRedactor.RedactAndTruncate(stdout, MaxLoggedStdoutLength));
+            throw new RenaultException(ApiErrorCodes.UnexpectedResponse, $"renault-api {operation} printed no Kamereon envelope.");
         }
 
-        if (raw is not null && attributes is not null)
+        var loggedAttributes = LogRedactor.Redact(raw.ToJsonString());
+        try
         {
-            return (attributes, LogRedactor.Redact(raw.ToJsonString()));
+            return (raw.Deserialize<TAttributes>(KamereonJson.Options)!, loggedAttributes);
         }
-
-        // Never log stdout itself (the envelope holds the VIN); this excerpt is redacted and short.
-        LogUnusableOutput(
-            logger, operation, stdout.Length, LogRedactor.RedactAndTruncate(stdout, MaxLoggedStdoutLength));
-        throw new RenaultException(ApiErrorCodes.UpstreamError, $"renault-api {operation} printed unusable output.");
+        catch (JsonException ex)
+        {
+            LogUnexpectedAttributes(logger, operation, LogRedactor.Redact(ex.Message), loggedAttributes);
+            throw new RenaultException(
+                ApiErrorCodes.UnexpectedResponse, $"renault-api {operation} printed attributes that break the contract.", ex);
+        }
     }
 
     [LoggerMessage(
@@ -141,6 +146,11 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "renault-api {Operation} exited 0 but printed unusable output ({StdoutLength} characters). Redacted start: {StdoutStart}")]
-    private static partial void LogUnusableOutput(ILogger logger, string operation, int stdoutLength, string stdoutStart);
+        Message = "renault-api {Operation} exited 0 but printed no Kamereon envelope ({StdoutLength} characters). Redacted start: {StdoutStart}")]
+    private static partial void LogNoEnvelope(ILogger logger, string operation, int stdoutLength, string stdoutStart);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "renault-api {Operation} printed attributes that break the contract ({Reason}). Attributes: {Attributes}")]
+    private static partial void LogUnexpectedAttributes(ILogger logger, string operation, string reason, string attributes);
 }

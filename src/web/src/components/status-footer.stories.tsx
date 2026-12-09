@@ -22,7 +22,4 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Loaded: Story = {};
-export const NoReportTime: Story = {
-  args: { status: { kind: "loaded", status: { lastUpdateTime: null }, checkedAt: secondsAgo(30) } },
-};
 export const Loading: Story = { args: { status: { kind: "loading" } } };

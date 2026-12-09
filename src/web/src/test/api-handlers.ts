@@ -33,6 +33,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   busy: 503,
   rate_limited: 429,
   upstream_error: 502,
+  unexpected_response: 502,
   upstream_timeout: 504,
   validation: 400,
   not_found: 404,

@@ -33,9 +33,7 @@ export function HvacControl() {
         command={command.phase}
         now={now}
         onOpen={() => {
-          // The view offers no button for an unknown state.
-          if (status?.state === "off") setOpenDrawer("start");
-          if (status?.state === "on") setOpenDrawer("stop");
+          if (status !== undefined) setOpenDrawer(status.state === "off" ? "start" : "stop");
         }}
         onRetry={() => {
           void query.refetch();

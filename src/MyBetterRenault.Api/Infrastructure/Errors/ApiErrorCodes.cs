@@ -11,6 +11,7 @@ internal static class ApiErrorCodes
     public const string Busy = "busy";
     public const string RateLimited = "rate_limited";
     public const string UpstreamError = "upstream_error";
+    public const string UnexpectedResponse = "unexpected_response";
     public const string UpstreamTimeout = "upstream_timeout";
     public const string Validation = "validation";
     public const string NotFound = "not_found";
@@ -25,6 +26,7 @@ internal static class ApiErrorCodes
         Busy => (StatusCodes.Status503ServiceUnavailable, "Another Renault request is still running"),
         RateLimited => (StatusCodes.Status429TooManyRequests, "Renault rate-limited the request"),
         UpstreamError => (StatusCodes.Status502BadGateway, "The Renault request failed"),
+        UnexpectedResponse => (StatusCodes.Status502BadGateway, "Renault returned an unexpected response"),
         UpstreamTimeout => (StatusCodes.Status504GatewayTimeout, "The Renault request timed out"),
         Validation => (StatusCodes.Status400BadRequest, "The request is invalid"),
         NotFound => (StatusCodes.Status404NotFound, "Not Found"),

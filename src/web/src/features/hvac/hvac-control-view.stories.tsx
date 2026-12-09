@@ -16,8 +16,6 @@ type Story = StoryObj<typeof meta>;
 export const Loading: Story = { args: examples.loading };
 export const Off: Story = { args: examples.off };
 export const On: Story = { args: examples.on };
-export const OffMissingFields: Story = { args: examples.offMissingFields };
-export const Unknown: Story = { args: examples.unknown };
 export const NoStatus: Story = { args: examples.noStatus };
 export const NoStatusRetrying: Story = { args: examples.noStatusRetrying };
 export const OnLastCheckFailed: Story = { args: examples.onLastCheckFailed };
@@ -27,6 +25,4 @@ export const ConfirmingLastCheckFailed: Story = { args: examples.confirmingLastC
 /** Looks like On on purpose: the state flipping is the confirmation. */
 export const ConfirmedStart: Story = { args: examples.confirmedStart };
 export const UnconfirmedStart: Story = { args: examples.unconfirmedStart };
-export const UnconfirmedNoThreshold: Story = { args: examples.unconfirmedNoThreshold };
-export const UnconfirmedUnknown: Story = { args: examples.unconfirmedUnknown };
 export const FailedStartBusy: Story = { args: examples.failedStartBusy };

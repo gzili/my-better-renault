@@ -56,7 +56,6 @@ All routes under `/api`. JSON is camelCase; enum values are camelCase strings.
 Schema in `openapi.json`; behaviour pinned by `HvacStatusMappingTests` and
 `HvacStatusEndpointTests`. What neither says:
 
-- `state` is `unknown` for any value Renault sends that isn't `on`/`off`; the UI must handle it.
 - `lastUpdateTime` is Renault's change-driven timestamp, passed through: only compare it with other values of this same field ([why](renault-cli-contract.md#lastupdatetime-is-change-driven)).
 - `outsideTemperature` comes from Renault's misnamed `internalTemperature`.
 - `socThreshold`: battery % at or below which the car likely refuses HVAC.
@@ -89,7 +88,8 @@ the values are mirrored in `ApiErrorCodes.cs` and `api-error.ts`.
 | `auth_required` | 503 | CLI reports not logged in / token expired | **Block** the app with the SSH recovery hint; never retried |
 | `busy` | 503 | Waited longer than the queue bound for the CLI semaphore | Inline message; no retry |
 | `rate_limited` | 429 | Renault rate-limited the request | Inline message; no retry |
-| `upstream_error` | 502 | Any other CLI/Renault failure, including unparseable output | Inline message; queries retry once |
+| `upstream_error` | 502 | The CLI exited non-zero (any failure not classified above) | Inline message; queries retry once |
+| `unexpected_response` | 502 | The CLI exited 0 but its output breaks the contract ([parsing](renault-cli-contract.md#parsing)) | Inline message; never retried (a contract break doesn't fix itself) |
 | `upstream_timeout` | 504 | CLI call exceeded the hard timeout and was killed | Inline message; queries retry once |
 | `validation` | 400 | Request failed binding or validation (validation failures carry the errors dictionary) | Inline (should not happen with our UI) |
 | `not_found` | 404 | Unknown `/api` route | — |
@@ -107,7 +107,7 @@ Until then, any non-zero exit maps to `upstream_error`, and a missing executable
 1. SPA `GET /api/hvac/status`.
 2. Endpoint → `IRenaultClient.GetHvacStatusAsync(RequestAborted)`.
 3. Runner waits for the semaphore (≤ 30 s, else `busy`), spawns `renault-api --json http get "<hvac-status path>"`, kills it after 30 s (`upstream_timeout`) or if the client disconnects.
-4. Exit 0 → deserialize `KamereonResponse<HvacStatusAttributes>` → mapping → 200. Non-zero → classify → ProblemDetails.
+4. Exit 0 → strictly deserialize `KamereonResponse<HvacStatusAttributes>` (else `unexpected_response`) → mapping → 200. Non-zero → classify → ProblemDetails.
 
 ### Commands
 

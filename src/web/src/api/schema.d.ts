@@ -74,11 +74,11 @@ export interface components {
     schemas: {
         BatteryStatusResponse: {
             /** Format: double */
-            batteryLevel: null | number;
+            batteryLevel: number;
             /** Format: double */
-            rangeKm: null | number;
+            rangeKm: number;
             /** Format: date-time */
-            lastUpdateTime: null | string;
+            lastUpdateTime: string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -92,15 +92,15 @@ export interface components {
             };
         };
         /** @enum {unknown} */
-        HvacState: "on" | "off" | "unknown";
+        HvacState: "on" | "off";
         HvacStatusResponse: {
             state: components["schemas"]["HvacState"];
             /** Format: date-time */
-            lastUpdateTime: null | string;
+            lastUpdateTime: string;
             /** Format: double */
-            outsideTemperature: null | number;
+            outsideTemperature: number;
             /** Format: double */
-            socThreshold: null | number;
+            socThreshold: number;
         };
         ProblemDetails: {
             type?: null | string;

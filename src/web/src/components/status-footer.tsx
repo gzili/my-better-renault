@@ -3,8 +3,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatTimeAgo } from "@/lib/format-time-ago";
 
 export interface StatusFooterProps {
-  /** `lastUpdateTime` is the car's report time for this status, `null` when Renault left it out. */
-  status: StatusView<{ lastUpdateTime: string | null }>;
+  /** `lastUpdateTime` is the car's report time for this status. */
+  status: StatusView<{ lastUpdateTime: string }>;
   now: Date;
 }
 
@@ -20,9 +20,7 @@ export function StatusFooter({ status, now }: StatusFooterProps) {
         </>
       ) : (
         <>
-          {status.status.lastUpdateTime === null ? null : (
-            <p className="text-xs text-muted-foreground">{`Last reported ${formatTimeAgo(new Date(status.status.lastUpdateTime), now)}`}</p>
-          )}
+          <p className="text-xs text-muted-foreground">{`Last reported ${formatTimeAgo(new Date(status.status.lastUpdateTime), now)}`}</p>
           <p className="text-xs text-muted-foreground">{`Checked ${formatTimeAgo(status.checkedAt, now)}`}</p>
         </>
       )}

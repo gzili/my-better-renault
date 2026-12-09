@@ -68,20 +68,6 @@ describe("HvacControlView", () => {
       expect(onOpen).toHaveBeenCalledOnce();
     });
 
-    it("shows a dash for a missing temperature and omits a missing report time", () => {
-      renderExample("offMissingFields");
-
-      expect(screen.getByText("Outside —")).toBeInTheDocument();
-      expect(screen.queryByText(/Last reported/)).not.toBeInTheDocument();
-    });
-
-    it("offers no command for an unknown state", () => {
-      renderExample("unknown");
-
-      expect(screen.getByText("Unknown")).toBeInTheDocument();
-      expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    });
-
     it("shows the failed first load with Retry, which refetches", async () => {
       const { onRetry } = renderExample("noStatus");
 
@@ -134,12 +120,6 @@ describe("HvacControlView", () => {
       expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     });
 
-    it("keeps the in-flight button when a poll reports an unknown state", () => {
-      renderExample("confirmingStop", { status: hvacControlExamples.unknown.status });
-
-      expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
-    });
-
     it("shows a failed check during confirmation alongside the command message", () => {
       renderExample("confirmingLastCheckFailed");
 
@@ -160,19 +140,6 @@ describe("HvacControlView", () => {
       expect(screen.getByText("Off")).toBeInTheDocument();
       expectAlert("Not confirmed by the car", `${UNCONFIRMED} ${THRESHOLD}`);
       expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
-    });
-
-    it("leaves out the threshold sentence when the threshold is unknown", () => {
-      renderExample("unconfirmedNoThreshold");
-
-      expectAlert("Not confirmed by the car", UNCONFIRMED);
-    });
-
-    it("keeps commands disabled when unconfirmed with an unknown state", () => {
-      renderExample("unconfirmedUnknown");
-
-      expect(screen.getByText(/^Renault accepted the command/)).toBeInTheDocument();
-      expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
     it("shows a failed command with the previous state and allows trying again", () => {
@@ -196,6 +163,7 @@ describe("HvacControlView", () => {
       rate_limited: "Renault is limiting requests.",
       upstream_error: "Couldn't reach the car through Renault.",
       upstream_timeout: "Couldn't reach the car through Renault.",
+      unexpected_response: "Unexpected response from Renault.",
       network: "Couldn't reach the server.",
       validation: "Server error.",
       not_found: "Server error.",

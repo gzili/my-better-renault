@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 
 /// <summary>
@@ -7,7 +5,13 @@ namespace MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 /// here; see <c>HvacStatusMapping</c> and docs/renault-cli-contract.md#hvac-status.
 /// </summary>
 internal sealed record HvacStatusAttributes(
-    [property: JsonPropertyName("internalTemperature")] double? InternalTemperature,
-    [property: JsonPropertyName("hvacStatus")] string? HvacStatus,
-    [property: JsonPropertyName("socThreshold")] double? SocThreshold,
-    [property: JsonPropertyName("lastUpdateTime")] DateTimeOffset? LastUpdateTime);
+    double InternalTemperature,
+    KamereonHvacStatus HvacStatus,
+    double SocThreshold,
+    DateTimeOffset LastUpdateTime);
+
+internal enum KamereonHvacStatus
+{
+    On,
+    Off,
+}

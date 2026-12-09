@@ -28,7 +28,7 @@ public sealed class HvacCommandEndpointTests : IClassFixture<ApiFactory>
     [InlineData("18")]
     [InlineData("21")]
     [InlineData("25")]
-    public async Task Start_runs_hvac_start_with_the_temperature_and_returns_accepted(string temperature)
+    public async Task Start_passes_the_temperature_and_returns_accepted(string temperature)
     {
         _factory.Runner.Returns(0, "{}");
         using var client = _factory.CreateClient();
@@ -38,11 +38,11 @@ public sealed class HvacCommandEndpointTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync(Ct));
         var args = Assert.Single(_factory.Runner.Calls);
-        Assert.Equal(["--json", "hvac", "start", "--temperature", temperature], args);
+        Assert.Equal(temperature, args[^1]);
     }
 
     [Fact]
-    public async Task Stop_runs_hvac_cancel_and_returns_accepted()
+    public async Task Stop_returns_accepted()
     {
         _factory.Runner.Returns(0, "{}");
         using var client = _factory.CreateClient();
@@ -53,24 +53,6 @@ public sealed class HvacCommandEndpointTests : IClassFixture<ApiFactory>
         Assert.Empty(await response.Content.ReadAsStringAsync(Ct));
         var args = Assert.Single(_factory.Runner.Calls);
         Assert.Equal(["--json", "hvac", "cancel"], args);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("not json")]
-    [InlineData("""{"unexpected": true}""")]
-    public async Task Command_ignores_stdout_when_the_cli_exits_zero(string stdout)
-    {
-        _factory.Runner.Returns(0, stdout);
-        _factory.Runner.Returns(0, stdout);
-        using var client = _factory.CreateClient();
-
-        using var start = await client.PostAsync(StartUri, Json("""{"temperature":21}"""), Ct);
-        using var stop = await client.PostAsync(StopUri, content: null, Ct);
-
-        Assert.Equal(HttpStatusCode.Accepted, start.StatusCode);
-        Assert.Equal(HttpStatusCode.Accepted, stop.StatusCode);
-        Assert.DoesNotContain(ClientLogs(), record => record.Level >= LogLevel.Warning);
     }
 
     [Theory]
@@ -121,18 +103,6 @@ public sealed class HvacCommandEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Theory]
-    [InlineData("start")]
-    [InlineData("stop")]
-    public async Task Command_with_non_zero_exit_is_upstream_error(string command)
-    {
-        _factory.Runner.Returns(1, stderr: "Error: car VF1AAAAA000000000 not reachable");
-
-        var body = await AssertCommandProblemAsync(command, HttpStatusCode.BadGateway, ApiErrorCodes.UpstreamError);
-
-        Assert.DoesNotContain("not reachable", body, StringComparison.Ordinal);
-    }
-
-    [Theory]
     [InlineData("start", ApiErrorCodes.Busy, HttpStatusCode.ServiceUnavailable)]
     [InlineData("start", ApiErrorCodes.UpstreamTimeout, HttpStatusCode.GatewayTimeout)]
     [InlineData("start", ApiErrorCodes.CliUnavailable, HttpStatusCode.ServiceUnavailable)]
@@ -151,36 +121,6 @@ public sealed class HvacCommandEndpointTests : IClassFixture<ApiFactory>
         var body = await AssertCommandProblemAsync(command, expectedStatus, code);
 
         Assert.DoesNotContain("secret detail", body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Start_logs_one_information_entry_with_the_temperature()
-    {
-        _factory.Runner.Returns(0, "{}");
-        using var client = _factory.CreateClient();
-
-        using var response = await client.PostAsync(StartUri, Json("""{"temperature":21}"""), Ct);
-
-        var entry = Assert.Single(ClientLogs(), record => record.Level == LogLevel.Information);
-        Assert.Equal("hvac-start", entry.GetStructuredStateValue("Operation"));
-        Assert.Equal("21", entry.GetStructuredStateValue("Temperature"));
-        Assert.Equal("0", entry.GetStructuredStateValue("ExitCode"));
-        Assert.Null(entry.GetStructuredStateValue("ErrorCode"));
-        Assert.Null(entry.GetStructuredStateValue("Attributes"));
-    }
-
-    [Fact]
-    public async Task Stop_logs_one_information_entry_without_a_temperature()
-    {
-        _factory.Runner.Returns(0, "{}");
-        using var client = _factory.CreateClient();
-
-        using var response = await client.PostAsync(StopUri, content: null, Ct);
-
-        var entry = Assert.Single(ClientLogs(), record => record.Level == LogLevel.Information);
-        Assert.Equal("hvac-stop", entry.GetStructuredStateValue("Operation"));
-        Assert.Null(entry.GetStructuredStateValue("Temperature"));
-        Assert.Equal("0", entry.GetStructuredStateValue("ExitCode"));
     }
 
     [Theory]

@@ -7,12 +7,14 @@ namespace MyBetterRenault.Api.Tests.Hvac;
 
 public sealed class HvacStatusMappingTests
 {
+    private static readonly DateTimeOffset LastUpdateTime = new(2026, 12, 1, 6, 24, 22, TimeSpan.Zero);
+
     private static HvacStatusResponse MapFixture(string name)
     {
-        var envelope = JsonSerializer.Deserialize<KamereonResponse<HvacStatusAttributes>>(Fixtures.Read(name));
-        var attributes = envelope?.Data?.Attributes;
-        Assert.NotNull(attributes);
-        return HvacStatusMapping.ToResponse(attributes);
+        var envelope = JsonSerializer.Deserialize<KamereonResponse<HvacStatusAttributes>>(
+            Fixtures.Read(name), KamereonJson.Options);
+        Assert.NotNull(envelope);
+        return HvacStatusMapping.ToResponse(envelope.Data.Attributes);
     }
 
     [Fact]
@@ -47,9 +49,10 @@ public sealed class HvacStatusMappingTests
     public void Status_maps_internal_temperature_to_outside_temperature()
     {
         // Renault's internalTemperature is the outside temperature (docs/renault-cli-contract.md).
-        var response = HvacStatusMapping.ToResponse(new HvacStatusAttributes(-5.0, "on", null, null));
+        var response = HvacStatusMapping.ToResponse(
+            new HvacStatusAttributes(-7.0, KamereonHvacStatus.Off, 15.0, LastUpdateTime));
 
-        Assert.Equal(-5.0, response.OutsideTemperature);
+        Assert.Equal(-7.0, response.OutsideTemperature);
     }
 
     [Fact]
@@ -57,8 +60,7 @@ public sealed class HvacStatusMappingTests
     {
         var response = MapFixture("hvac-status.on.stdout.json");
 
-        Assert.NotNull(response.LastUpdateTime);
-        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Value.Kind);
+        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
     }
 
     [Fact]
@@ -66,51 +68,10 @@ public sealed class HvacStatusMappingTests
     {
         var withOffset = new DateTimeOffset(2026, 12, 1, 8, 24, 22, TimeSpan.FromHours(2));
 
-        var response = HvacStatusMapping.ToResponse(new HvacStatusAttributes(null, "on", null, withOffset));
+        var response = HvacStatusMapping.ToResponse(
+            new HvacStatusAttributes(-5.0, KamereonHvacStatus.On, 15.0, withOffset));
 
         Assert.Equal(new DateTime(2026, 12, 1, 6, 24, 22, DateTimeKind.Utc), response.LastUpdateTime);
-        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime!.Value.Kind);
-    }
-
-    [Fact]
-    public void Status_maps_unknown_hvac_value_to_unknown()
-    {
-        var response = MapFixture("hvac-status.unknown-value.stdout.json");
-
-        Assert.Equal(HvacState.Unknown, response.State);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("ON")]
-    [InlineData(" on")]
-    public void Status_maps_missing_or_unexpected_hvac_value_to_unknown(string? hvacStatus)
-    {
-        var response = HvacStatusMapping.ToResponse(new HvacStatusAttributes(-5.0, hvacStatus, 15.0, null));
-
-        Assert.Equal(HvacState.Unknown, response.State);
-    }
-
-    [Fact]
-    public void Status_maps_missing_fields_to_null()
-    {
-        var response = MapFixture("hvac-status.missing-fields.stdout.json");
-
-        Assert.Equal(
-            new HvacStatusResponse(
-                HvacState.On,
-                new DateTime(2026, 12, 1, 6, 24, 22, DateTimeKind.Utc),
-                OutsideTemperature: null,
-                SocThreshold: null),
-            response);
-    }
-
-    [Fact]
-    public void Status_maps_empty_attributes_to_unknown_with_nulls()
-    {
-        var response = HvacStatusMapping.ToResponse(new HvacStatusAttributes(null, null, null, null));
-
-        Assert.Equal(new HvacStatusResponse(HvacState.Unknown, null, null, null), response);
+        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
     }
 }

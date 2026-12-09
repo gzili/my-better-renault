@@ -44,20 +44,6 @@ describe("BatteryCardView", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("shows dashes for missing values", () => {
-    renderExample("missingValues");
-
-    expect(screen.getAllByText("—")).toHaveLength(2);
-    expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
-  });
-
-  it("omits a missing report time", () => {
-    renderExample("missingTimestamp");
-
-    expect(screen.queryByText(/Last reported/)).not.toBeInTheDocument();
-    expect(screen.getByText("Checked less than a minute ago")).toBeInTheDocument();
-  });
-
   it("shows the failed first load with Retry, which refetches", async () => {
     const { onRetry } = renderExample("noStatus");
 

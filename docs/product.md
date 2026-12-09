@@ -55,7 +55,6 @@ are the spec for every state and its copy; the Storybook stories show them. Inte
 - **Confirmed has no visual of its own:** the state flipping to On/Off is the confirmation.
 - **Unconfirmed** keeps the last reported state with a "Not confirmed by the car" warning and still allows repeating the command (commands are idempotent).
 - **Failed** (non-blocking error from start/stop) keeps the previous state with a "Start failed" / "Stop failed" alert carrying the error's copy.
-- **Unknown** (unexpected value from Renault) offers no command; the refresh FAB is the way out.
 - **No status** (first load failed) offers **Retry**, which refetches HVAC status only; the FAB refetches everything.
 - A failed refresh keeps the shown status and adds a "Last check failed" alert; "checked X ago" stays the last *successful* fetch.
 - The action button keeps its place in every state (layout never shifts under the thumb), and while a command is in flight it is labelled by the command, not the reported state.

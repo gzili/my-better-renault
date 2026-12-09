@@ -18,14 +18,6 @@ type Example = Omit<BatteryCardViewProps, "onRetry">;
 export const batteryCardExamples = {
   loading: { status: { kind: "loading" }, now: EXAMPLE_NOW },
   loaded: { status: { kind: "loaded", status: reported, checkedAt }, now: EXAMPLE_NOW },
-  missingValues: {
-    status: { kind: "loaded", status: { ...reported, batteryLevel: null, rangeKm: null }, checkedAt },
-    now: EXAMPLE_NOW,
-  },
-  missingTimestamp: {
-    status: { kind: "loaded", status: { ...reported, lastUpdateTime: null }, checkedAt },
-    now: EXAMPLE_NOW,
-  },
   noStatus: { status: { kind: "error", code: "upstream_error", retrying: false }, now: EXAMPLE_NOW },
   noStatusRetrying: { status: { kind: "error", code: "upstream_error", retrying: true }, now: EXAMPLE_NOW },
   lastCheckFailed: {

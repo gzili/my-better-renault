@@ -26,6 +26,8 @@ export function errorCopy(code: DisplayErrorCode): string {
     case "upstream_error":
     case "upstream_timeout":
       return "Couldn't reach the car through Renault.";
+    case "unexpected_response":
+      return "Unexpected response from Renault.";
     case "network":
       return "Couldn't reach the server.";
     case "validation":

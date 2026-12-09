@@ -7,12 +7,14 @@ namespace MyBetterRenault.Api.Tests.Battery;
 
 public sealed class BatteryStatusMappingTests
 {
+    private static readonly DateTimeOffset Timestamp = new(2026, 11, 30, 14, 42, 22, TimeSpan.Zero);
+
     private static BatteryStatusResponse MapFixture(string name)
     {
-        var envelope = JsonSerializer.Deserialize<KamereonResponse<BatteryStatusAttributes>>(Fixtures.Read(name));
-        var attributes = envelope?.Data?.Attributes;
-        Assert.NotNull(attributes);
-        return BatteryStatusMapping.ToResponse(attributes);
+        var envelope = JsonSerializer.Deserialize<KamereonResponse<BatteryStatusAttributes>>(
+            Fixtures.Read(name), KamereonJson.Options);
+        Assert.NotNull(envelope);
+        return BatteryStatusMapping.ToResponse(envelope.Data.Attributes);
     }
 
     [Fact]
@@ -31,15 +33,15 @@ public sealed class BatteryStatusMappingTests
     [Fact]
     public void Status_maps_battery_autonomy_to_range_km()
     {
-        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(null, null, 241));
+        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(Timestamp, 85, 199));
 
-        Assert.Equal(241, response.RangeKm);
+        Assert.Equal(199, response.RangeKm);
     }
 
     [Fact]
     public void Status_passes_fractional_values_through_unrounded()
     {
-        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(null, 84.6, 240.5));
+        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(Timestamp, 84.6, 240.5));
 
         Assert.Equal(84.6, response.BatteryLevel);
         Assert.Equal(240.5, response.RangeKm);
@@ -50,8 +52,7 @@ public sealed class BatteryStatusMappingTests
     {
         var response = MapFixture("battery-status.unplugged.stdout.json");
 
-        Assert.NotNull(response.LastUpdateTime);
-        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Value.Kind);
+        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
     }
 
     [Fact]
@@ -62,27 +63,6 @@ public sealed class BatteryStatusMappingTests
         var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(withOffset, 85, 241));
 
         Assert.Equal(new DateTime(2026, 11, 30, 14, 42, 22, DateTimeKind.Utc), response.LastUpdateTime);
-        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime!.Value.Kind);
-    }
-
-    [Fact]
-    public void Status_maps_missing_fields_to_null()
-    {
-        var response = MapFixture("battery-status.missing-fields.stdout.json");
-
-        Assert.Equal(
-            new BatteryStatusResponse(
-                BatteryLevel: null,
-                RangeKm: null,
-                LastUpdateTime: new DateTime(2026, 11, 30, 14, 42, 22, DateTimeKind.Utc)),
-            response);
-    }
-
-    [Fact]
-    public void Status_maps_empty_attributes_to_nulls()
-    {
-        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(null, null, null));
-
-        Assert.Equal(new BatteryStatusResponse(null, null, null), response);
+        Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
     }
 }

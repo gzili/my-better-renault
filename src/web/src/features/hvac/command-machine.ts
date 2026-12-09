@@ -2,14 +2,11 @@ import type { CommandPhase, HvacAction } from "@/features/hvac/command-phase";
 import type { HvacStatus } from "@/features/hvac/hvac-control-view";
 import type { DisplayErrorCode } from "@/lib/error-copy";
 
-/**
- * `baseline` is the shown status's `lastUpdateTime` when the command started, parsed; `null` when
- * it had none.
- */
+/** `baseline` is the shown status's `lastUpdateTime` when the command started, parsed. */
 interface InFlight {
   action: HvacAction;
   target: "on" | "off";
-  baseline: number | null;
+  baseline: number;
 }
 
 /** The HVAC command's lifecycle (docs/architecture.md#command-confirmation). */
@@ -23,7 +20,7 @@ export type CommandState =
 
 export type CommandEvent =
   /** `lastUpdateTime` of the status shown when Start/Stop was tapped. */
-  | { type: "started"; action: HvacAction; lastUpdateTime: string | null }
+  | { type: "started"; action: HvacAction; lastUpdateTime: string }
   | { type: "accepted" }
   /** `null` for a blocking code: the blocked screen replaces the page and the outcome is dropped. */
   | { type: "rejected"; code: DisplayErrorCode | null }
@@ -41,7 +38,7 @@ export function commandReducer(state: CommandState, event: CommandEvent): Comman
         phase: "sending",
         action: event.action,
         target: event.action === "start" ? "on" : "off",
-        baseline: parseInstant(event.lastUpdateTime),
+        baseline: Date.parse(event.lastUpdateTime),
       };
     case "accepted":
       return state.phase === "sending" ? { ...state, phase: "confirming" } : state;
@@ -74,15 +71,7 @@ function onStatus(state: CommandState, status: HvacStatus): CommandState {
 
 /** The timestamp alone moves on any reported change, so the state must match the target too. */
 function confirms(state: Extract<CommandState, { phase: "confirming" }>, status: HvacStatus): boolean {
-  const reported = parseInstant(status.lastUpdateTime);
-  if (reported === null || status.state !== state.target) return false;
-  return state.baseline === null || reported > state.baseline;
-}
-
-function parseInstant(value: string | null): number | null {
-  if (value === null) return null;
-  const ms = Date.parse(value);
-  return Number.isNaN(ms) ? null : ms;
+  return status.state === state.target && Date.parse(status.lastUpdateTime) > state.baseline;
 }
 
 export function toCommandPhase(state: CommandState): CommandPhase {

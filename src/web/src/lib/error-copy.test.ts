@@ -6,6 +6,7 @@ describe("toDisplayErrorCode", () => {
     "busy",
     "rate_limited",
     "upstream_error",
+    "unexpected_response",
     "upstream_timeout",
     "validation",
     "not_found",

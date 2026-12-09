@@ -12,6 +12,7 @@ describe("shouldRetryQuery", () => {
     "auth_required",
     "rate_limited",
     "busy",
+    "unexpected_response",
     "validation",
     "not_found",
     "internal",

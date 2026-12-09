@@ -4,7 +4,6 @@ internal enum HvacState
 {
     On,
     Off,
-    Unknown,
 }
 
 /// <param name="State">Whether the car reports HVAC running.</param>
@@ -15,6 +14,6 @@ internal enum HvacState
 /// <param name="SocThreshold">Battery % at or below which the car likely refuses HVAC.</param>
 internal sealed record HvacStatusResponse(
     HvacState State,
-    DateTime? LastUpdateTime,
-    double? OutsideTemperature,
-    double? SocThreshold);
+    DateTime LastUpdateTime,
+    double OutsideTemperature,
+    double SocThreshold);

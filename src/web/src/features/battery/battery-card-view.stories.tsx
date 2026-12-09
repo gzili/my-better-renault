@@ -15,8 +15,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = { args: examples.loading };
 export const Loaded: Story = { args: examples.loaded };
-export const MissingValues: Story = { args: examples.missingValues };
-export const MissingTimestamp: Story = { args: examples.missingTimestamp };
 export const NoStatus: Story = { args: examples.noStatus };
 export const NoStatusRetrying: Story = { args: examples.noStatusRetrying };
 export const LastCheckFailed: Story = { args: examples.lastCheckFailed };

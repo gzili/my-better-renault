@@ -11,7 +11,6 @@ const off: HvacStatus = {
   socThreshold: 15,
 };
 const on: HvacStatus = { ...off, state: "on" };
-const unknown: HvacStatus = { ...off, state: "unknown" };
 
 const checkedAt = secondsAgo(30);
 
@@ -22,20 +21,6 @@ export const hvacControlExamples = {
   loading: { status: { kind: "loading" }, command: { phase: "idle" }, now: EXAMPLE_NOW },
   off: { status: { kind: "loaded", status: off, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
   on: { status: { kind: "loaded", status: on, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
-  offMissingFields: {
-    status: {
-      kind: "loaded",
-      status: { state: "off", lastUpdateTime: null, outsideTemperature: null, socThreshold: null },
-      checkedAt,
-    },
-    command: { phase: "idle" },
-    now: EXAMPLE_NOW,
-  },
-  unknown: {
-    status: { kind: "loaded", status: unknown, checkedAt },
-    command: { phase: "idle" },
-    now: EXAMPLE_NOW,
-  },
   noStatus: {
     status: { kind: "error", code: "upstream_error", retrying: false },
     command: { phase: "idle" },
@@ -83,16 +68,6 @@ export const hvacControlExamples = {
   unconfirmedStart: {
     status: { kind: "loaded", status: off, checkedAt: secondsAgo(2) },
     command: { phase: "unconfirmed", action: "start" },
-    now: EXAMPLE_NOW,
-  },
-  unconfirmedNoThreshold: {
-    status: { kind: "loaded", status: { ...off, socThreshold: null }, checkedAt: secondsAgo(2) },
-    command: { phase: "unconfirmed", action: "start" },
-    now: EXAMPLE_NOW,
-  },
-  unconfirmedUnknown: {
-    status: { kind: "loaded", status: unknown, checkedAt: secondsAgo(2) },
-    command: { phase: "unconfirmed", action: "stop" },
     now: EXAMPLE_NOW,
   },
   failedStartBusy: {
