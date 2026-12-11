@@ -19,11 +19,13 @@ Consequences.
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-integrate-via-renault-api-cli.md) | Integrate with Renault through the `renault-api` CLI | Accepted |
-| [0002](0002-cli-owns-renault-config-and-auth.md) | The CLI owns Renault configuration and authentication | Accepted |
+| [0001](0001-integrate-via-renault-api-cli.md) | Integrate with Renault through the `renault-api` CLI | Superseded by 0009 |
+| [0002](0002-cli-owns-renault-config-and-auth.md) | The CLI owns Renault configuration and authentication | Superseded by 0009 |
 | [0003](0003-network-level-access-control.md) | Network-level access control, no app authentication | Accepted |
 | [0004](0004-stateless-backend-client-side-confirmation.md) | Stateless backend with client-driven command confirmation | Accepted |
 | [0005](0005-frontend-stack.md) | Frontend stack | Accepted |
 | [0006](0006-single-process-hosting-self-contained-deploy.md) | Single-process hosting and self-contained deployment | Accepted |
 | [0007](0007-storybook-workbench-and-pure-views.md) | Storybook workbench and pure feature views | Accepted |
-| [0008](0008-development-runs-against-a-simulated-car.md) | Development runs against a simulated car | Accepted |
+| [0008](0008-development-runs-against-a-simulated-car.md) | Development runs against a simulated car | Superseded by 0010 |
+| [0009](0009-native-renault-client-cli-only-logs-in.md) | Native .NET Renault client; the CLI only logs in | Accepted |
+| [0010](0010-development-runs-against-a-simulated-renault.md) | Development runs against a simulated Renault over HTTP | Accepted |

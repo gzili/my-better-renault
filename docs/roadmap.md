@@ -94,11 +94,27 @@ refetched once at the end of each command.
 `scripts/deploy.ps1` (+ `-Rollback`), web manifest + app icon, first deployment. Installed on the
 phone; a real start → confirmed → stop → confirmed cycle works.
 
+## M10 — Native Renault client (in progress)
+
+The backend calls Gigya and Kamereon over HTTP, and the CLI only logs in
+([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)). Development runs against an HTTP
+simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)). Both ADRs were
+accepted before the code: until slice 4 lands, the app still runs on the CLI, and the living docs
+and their hard rules (`Renault:CliPath`, `tests/FakeRenaultCli`) describe that running system.
+
+- [ ] 1. Fixture migration: HTTP layout, mandatory `.meta.json`, upstream fixtures.
+- [ ] 2. Native client, unit-tested, not yet wired into DI.
+- [ ] 3. `tests/FakeRenault` HTTP simulator, not yet used by the API.
+- [ ] 4. Switch-over: wiring, `renault_not_configured`, CLI code removed, living docs updated.
+- [ ] 5. `/health` and the deploy smoke check.
+
+**Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both
+cards loading in parallel, and the user has run the same cycle on the Pi.
+
 ## Later (not scheduled)
 
 | Idea | Trigger / notes |
 |---|---|
-| **Native .NET Renault client** (`HttpRenaultClient`: Gigya auth + Kamereon over `HttpClient`) | When CLI latency (~2.8 s/call) annoys in daily use, or Python causes trouble on the Pi. Removes Python entirely; ~0.5 s per call. Supersedes ADRs 0001/0002; requires a token store in the app and tracking upstream `renault-api` fixes. Possibly introduce an `IKamereonClient` transport below it |
 | Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: timestamp age does not reliably indicate a sleeping car (change-driven reporting) |
 | Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |

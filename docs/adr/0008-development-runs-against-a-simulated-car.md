@@ -1,6 +1,6 @@
 # 0008 — Development runs against a simulated car
 
-- **Status:** Accepted
+- **Status:** Superseded by [0010](0010-development-runs-against-a-simulated-renault.md)
 - **Date:** 2026-12-06
 
 ## Context

@@ -23,6 +23,10 @@ M0 and M2–M9 done, M1 probes still open: the app runs on the Pi and is install
 battery card and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
+**M10 (native Renault client) is in progress.** ADRs 0009 and 0010 are accepted, but until its
+switch-over slice lands, the app runs on the CLI and the rules below that mention `CliPath` and
+`tests/FakeRenaultCli` still apply ([roadmap](docs/roadmap.md#m10--native-renault-client-in-progress)).
+
 ## Map
 
 | Path | Contents |

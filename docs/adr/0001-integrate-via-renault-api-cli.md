@@ -1,6 +1,6 @@
 # 0001 — Integrate with Renault through the `renault-api` CLI
 
-- **Status:** Accepted
+- **Status:** Superseded by [0009](0009-native-renault-client-cli-only-logs-in.md)
 - **Date:** 2026-12-02
 
 ## Context

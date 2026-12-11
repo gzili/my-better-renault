@@ -1,6 +1,6 @@
 # 0002 — The CLI owns Renault configuration and authentication
 
-- **Status:** Accepted
+- **Status:** Superseded by [0009](0009-native-renault-client-cli-only-logs-in.md)
 - **Date:** 2026-12-02
 
 ## Context
