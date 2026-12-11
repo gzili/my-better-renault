@@ -30,7 +30,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
         var result = await RunAsync(HvacStatusArgs);
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), result.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.off.json"), result.Stdout);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
         var result = await RunAsync(BatteryStatusArgs);
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal(Fixtures.Read("battery-status.unplugged.stdout.json"), result.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/battery-status.unplugged.json"), result.Stdout);
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class FakeCarSimulatorTests : IDisposable
 
         Assert.Equal(0, start.ExitCode);
         Assert.Equal("{}", start.Stdout.Trim());
-        Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), before.Stdout);
-        Assert.Equal(Fixtures.Read("hvac-status.on.stdout.json"), after.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.off.json"), before.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.on.json"), after.Stdout);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
 
         Assert.Equal(0, stop.ExitCode);
         Assert.Equal("{}", stop.Stdout.Trim());
-        Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), status.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.off.json"), status.Stdout);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
         var status = await RunAsync(HvacStatusArgs);
 
         Assert.Equal(0, start.ExitCode);
-        Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), status.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.off.json"), status.Stdout);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
         Assert.Equal(3, second.ExitCode);
         Assert.NotEmpty(first.Stderr);
         Assert.Equal(0, third.ExitCode);
-        Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), third.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.off.json"), third.Stdout);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class FakeCarSimulatorTests : IDisposable
 
         Assert.Equal(2, result.ExitCode);
         Assert.Contains("contract", result.Stderr, StringComparison.Ordinal);
-        Assert.Equal(Fixtures.Read("hvac-status.off.stdout.json"), status.Stdout);
+        Assert.Equal(Fixtures.Read("kamereon/hvac-status.off.json"), status.Stdout);
     }
 
     [Fact]

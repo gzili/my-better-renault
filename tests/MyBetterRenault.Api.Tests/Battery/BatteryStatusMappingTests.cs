@@ -20,7 +20,7 @@ public sealed class BatteryStatusMappingTests
     [Fact]
     public void Status_maps_unplugged_fixture()
     {
-        var response = MapFixture("battery-status.unplugged.stdout.json");
+        var response = MapFixture("kamereon/battery-status.unplugged.json");
 
         Assert.Equal(
             new BatteryStatusResponse(
@@ -50,7 +50,7 @@ public sealed class BatteryStatusMappingTests
     [Fact]
     public void Status_maps_last_update_time_as_utc()
     {
-        var response = MapFixture("battery-status.unplugged.stdout.json");
+        var response = MapFixture("kamereon/battery-status.unplugged.json");
 
         Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
     }

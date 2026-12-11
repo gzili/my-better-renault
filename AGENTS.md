@@ -41,7 +41,7 @@ switch-over slice lands, the app runs on the CLI and the rules below that mentio
 | `src/web/` | Frontend (Vite + React) |
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
 | `tests/FakeRenaultCli/` | Fake CLI: replay mode for process-runner tests, simulated car for Development ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)) |
-| `tests/fixtures/` | Sanitized real CLI outputs, shared by backend and frontend tests and the simulated car |
+| `tests/fixtures/` | HTTP response fixtures with provenance metas (our car's captures, renault-api's under `upstream/`), shared by backend and frontend tests and the simulated car |
 | `scripts/` | `check.ps1`, `deploy.ps1` (and its `deploy.example.json` template) |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
 | `.claude/` | Shared Claude Code permissions (car commands denied), the Prettier hook, preview launch configs |
@@ -140,7 +140,7 @@ scenario the change is about); don't replay the state matrix the tests already c
 
 - **Test-first for logic:** Kamereon → API mapping, CLI error classification, log redaction, request validation, and the frontend command state machine. Write the failing test from the spec in these docs, then implement. UI layout and wiring are exempt.
 - **Never change an existing test's expected values to make it pass** without calling it out explicitly, with the reason, in your summary.
-- Fixtures in `tests/fixtures/` are sanitized real outputs. Never invent fields or values that were not observed; if a fixture you need does not exist, ask the user to capture it.
+- Fixtures are sanitized captures from our car, or renault-api's own fixtures under `tests/fixtures/upstream/`; never invent fields or values. If a fixture you need does not exist, ask the user to capture it.
 - No end-to-end (Playwright) tests in v1.
 
 ## Documentation rules

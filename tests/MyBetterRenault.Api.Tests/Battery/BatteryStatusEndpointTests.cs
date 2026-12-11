@@ -23,7 +23,7 @@ public sealed class BatteryStatusEndpointTests : IClassFixture<ApiFactory>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("battery-status.unplugged.stdout.json", """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-11-30T14:42:22Z"}""")]
+    [InlineData("kamereon/battery-status.unplugged.json", """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-11-30T14:42:22Z"}""")]
     public async Task Status_returns_mapped_fixture(string fixture, string expectedJson)
     {
         _factory.Runner.ReturnsFixture(fixture);

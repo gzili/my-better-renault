@@ -24,7 +24,7 @@ public sealed class ProcessCliRunnerTests : IDisposable
     [Fact]
     public async Task Returns_exit_code_stdout_and_stderr()
     {
-        var stdout = Fixtures.Read("hvac-status.on.stdout.json");
+        var stdout = Fixtures.Read("kamereon/hvac-status.on.json");
         _fake.WithStdout(stdout).WithStderr("some warning\n").WithExitCode(3);
         using var runner = CreateRunner(_fake.Path);
 

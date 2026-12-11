@@ -95,11 +95,11 @@ internal static class Simulator
         {
             case Operation.HvacStatus:
                 Save(stateFile, state);
-                await Console.Out.WriteAsync(ReadFixture($"hvac-status.{state.Hvac}.stdout.json"));
+                await Console.Out.WriteAsync(ReadFixture($"kamereon/hvac-status.{state.Hvac}.json"));
                 break;
             case Operation.BatteryStatus:
                 Save(stateFile, state);
-                await Console.Out.WriteAsync(ReadFixture("battery-status.unplugged.stdout.json"));
+                await Console.Out.WriteAsync(ReadFixture("kamereon/battery-status.unplugged.json"));
                 break;
             case Operation.HvacStart or Operation.HvacStop:
                 var target = operation == Operation.HvacStart ? "on" : "off";

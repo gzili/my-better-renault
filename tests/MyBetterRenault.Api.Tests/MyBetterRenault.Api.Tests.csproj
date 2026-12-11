@@ -22,7 +22,7 @@
     <ProjectReference Include="../FakeRenaultCli/FakeRenaultCli.csproj" />
   </ItemGroup>
 
-  <!-- Shared sanitized CLI outputs (tests/fixtures), copied next to the test assembly. -->
+  <!-- Shared fixtures (tests/fixtures), copied next to the test assembly. -->
   <ItemGroup>
     <None Include="../fixtures/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

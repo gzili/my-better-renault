@@ -23,7 +23,8 @@ internal sealed class ScriptedCliRunner : ICliProcessRunner
     public void Returns(int exitCode, string stdout = "", string stderr = "") =>
         _steps.Enqueue(_ => Task.FromResult(new CliResult(exitCode, stdout, stderr, TimeSpan.FromMilliseconds(5))));
 
-    public void ReturnsFixture(string name) => Returns(0, Fixtures.Read(name));
+    // The CLI prints the response body of a successful call.
+    public void ReturnsFixture(string name) => Returns(0, Fixtures.Response(name, 200).Body);
 
     public void Throws(Exception exception) => _steps.Enqueue(_ => Task.FromException<CliResult>(exception));
 

@@ -29,8 +29,8 @@ public sealed class HvacStatusEndpointTests : IClassFixture<ApiFactory>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("hvac-status.on.stdout.json", """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","outsideTemperature":-5,"socThreshold":15}""")]
-    [InlineData("hvac-status.off.stdout.json", """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","outsideTemperature":-4,"socThreshold":15}""")]
+    [InlineData("kamereon/hvac-status.on.json", """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","outsideTemperature":-5,"socThreshold":15}""")]
+    [InlineData("kamereon/hvac-status.off.json", """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","outsideTemperature":-4,"socThreshold":15}""")]
     public async Task Status_returns_mapped_fixture(string fixture, string expectedJson)
     {
         _factory.Runner.ReturnsFixture(fixture);

@@ -7,7 +7,7 @@
 
   <!-- What the simulator prints for hvac-status and battery-status: real captures, verbatim. -->
   <ItemGroup>
-    <None Include="../fixtures/hvac-status.on.stdout.json;../fixtures/hvac-status.off.stdout.json;../fixtures/battery-status.unplugged.stdout.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/kamereon/hvac-status.on.json;../fixtures/kamereon/hvac-status.off.json;../fixtures/kamereon/battery-status.unplugged.json" LinkBase="fixtures/kamereon" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

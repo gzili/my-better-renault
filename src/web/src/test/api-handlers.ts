@@ -4,7 +4,7 @@ import type { ApiErrorCode } from "@/api/api-error";
 import type { BatteryStatus } from "@/features/battery/battery-card-view";
 import type { HvacStatus } from "@/features/hvac/hvac-control-view";
 
-/** What the backend returns for tests/fixtures/hvac-status.on.stdout.json (HvacStatusMappingTests). */
+/** What the backend returns for tests/fixtures/kamereon/hvac-status.on.json (HvacStatusMappingTests). */
 export const HVAC_STATUS_ON: HvacStatus = {
   state: "on",
   lastUpdateTime: "2026-12-01T06:24:22Z",
@@ -12,7 +12,7 @@ export const HVAC_STATUS_ON: HvacStatus = {
   socThreshold: 15,
 };
 
-/** What the backend returns for tests/fixtures/hvac-status.off.stdout.json (HvacStatusMappingTests). */
+/** What the backend returns for tests/fixtures/kamereon/hvac-status.off.json (HvacStatusMappingTests). */
 export const HVAC_STATUS_OFF: HvacStatus = {
   state: "off",
   lastUpdateTime: "2026-11-30T14:06:31Z",
@@ -20,7 +20,7 @@ export const HVAC_STATUS_OFF: HvacStatus = {
   socThreshold: 15,
 };
 
-/** What the backend returns for tests/fixtures/battery-status.unplugged.stdout.json (BatteryStatusMappingTests). */
+/** What the backend returns for tests/fixtures/kamereon/battery-status.unplugged.json (BatteryStatusMappingTests). */
 export const BATTERY_STATUS: BatteryStatus = {
   batteryLevel: 85,
   rangeKm: 241,

@@ -31,7 +31,7 @@ public sealed class CliRenaultClientTests
     [Fact]
     public async Task Hvac_status_runs_http_get_on_the_v1_hvac_status_path_and_never_passes_log()
     {
-        _runner.ReturnsFixture("hvac-status.on.stdout.json");
+        _runner.ReturnsFixture("kamereon/hvac-status.on.json");
 
         await _client.GetHvacStatusAsync(Ct);
 
@@ -45,7 +45,7 @@ public sealed class CliRenaultClientTests
     [Fact]
     public async Task Battery_status_runs_http_get_on_the_v2_battery_status_path_and_never_passes_log()
     {
-        _runner.ReturnsFixture("battery-status.unplugged.stdout.json");
+        _runner.ReturnsFixture("kamereon/battery-status.unplugged.json");
 
         await _client.GetBatteryStatusAsync(Ct);
 
@@ -86,7 +86,7 @@ public sealed class CliRenaultClientTests
     [Fact]
     public async Task Hvac_status_returns_the_attributes_of_a_real_capture()
     {
-        _runner.ReturnsFixture("hvac-status.on.stdout.json");
+        _runner.ReturnsFixture("kamereon/hvac-status.on.json");
 
         var attributes = await _client.GetHvacStatusAsync(Ct);
 
@@ -178,7 +178,7 @@ public sealed class CliRenaultClientTests
     [Fact]
     public async Task Status_logs_one_information_entry_per_cli_call()
     {
-        _runner.ReturnsFixture("hvac-status.on.stdout.json");
+        _runner.ReturnsFixture("kamereon/hvac-status.on.json");
 
         await _client.GetHvacStatusAsync(Ct);
 
@@ -195,7 +195,7 @@ public sealed class CliRenaultClientTests
     [Fact]
     public async Task Hvac_status_logs_renault_attributes_as_received_but_not_the_envelope()
     {
-        _runner.ReturnsFixture("hvac-status.on.stdout.json");
+        _runner.ReturnsFixture("kamereon/hvac-status.on.json");
 
         await _client.GetHvacStatusAsync(Ct);
 
@@ -209,7 +209,7 @@ public sealed class CliRenaultClientTests
     [Fact]
     public async Task Battery_status_logs_all_attributes_but_not_the_envelope()
     {
-        _runner.ReturnsFixture("battery-status.unplugged.stdout.json");
+        _runner.ReturnsFixture("kamereon/battery-status.unplugged.json");
 
         await _client.GetBatteryStatusAsync(Ct);
 

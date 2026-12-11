@@ -187,15 +187,21 @@ then, the backend maps any non-zero exit to `upstream_error` and a missing execu
 
 ## Fixtures
 
-- Location: `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `hvac-status` on/off and `battery-status` unplugged captures verbatim.
-- Naming: `<operation>.<scenario>.<stream>`, e.g. `hvac-status.on.stdout.json`, `hvac-start.auth-expired.stderr.txt`, with a sibling `.meta.json` (`{ "exitCode": 1, "capturedAt": "…", "cliVersion": "0.6.3" }`) when exit code or provenance matters.
-- Real captures only, sanitized. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
-- Present so far: `hvac-status` on/off (CLI 0.6.3; the HVAC status sample above is the on capture, pretty-printed — the CLI prints one line) and `battery-status` unplugged (CLI 0.6.3; the battery sample above). No error captures yet.
+Fixtures are HTTP responses: a body plus a mandatory sibling `.meta.json` recording where it came
+from ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#fixtures)).
+`FixtureMetaTests` enforces the meta format and the layout; its failure messages say what to fix.
+
+- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `kamereon/hvac-status` on/off and `kamereon/battery-status.unplugged` bodies verbatim.
+- **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. The current ones came through `renault-api http get --json`, which re-serializes Renault's body (one line, Python's float formatting), so they are not Renault's raw bytes.
+- **renault-api's fixtures:** only under `upstream/<service>/`, copied byte-for-byte with `git show v<version>:<path>` from the pinned version. Meta: `{ "source": "upstream", "status": null, "upstream": { "version": "…", "path": "…" } }`. They record no HTTP status, so whoever serves one passes it (`Fixtures.Response(name, status)`). Our own capture of the same case replaces the upstream one.
+- Never invent fields or values. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
+- Present so far: `hvac-status` on/off and `battery-status` unplugged from our car (the samples above, pretty-printed); upstream Kamereon `unauthorized` and `quota-limit`, Gigya `get-jwt` 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
 
 ### Capture and sanitization procedure
 
-1. The user runs the CLI command (agents only run read-only commands when asked; never commands).
-2. Replace the VIN with `VF1AAAAA000000000` and the account ID with `ACCOUNT_ID` everywhere, including URLs inside stderr/tracebacks.
-3. Remove tokens, cookies, API keys, e-mail addresses and any GPS or location data.
+1. The user captures the response (agents only run read-only commands when asked; never commands), with its HTTP status.
+2. Replace the VIN with `VF1AAAAA000000000` and the account ID with `ACCOUNT_ID` everywhere, including URLs inside bodies and error messages.
+3. Remove tokens (Gigya JWTs, `login_token`), cookies, API keys, e-mail addresses and any GPS or location data. Never keep request headers or the credential file.
 4. Keep everything else byte-for-byte (field order, float formatting like `15.0`).
-5. Note the CLI version in the `.meta.json`.
+5. Write the `.meta.json`: status, capture date and the tool used (`curl`, the CLI and its version, the app's log).
+6. Check upstream fixtures for private data the same way before adding them.

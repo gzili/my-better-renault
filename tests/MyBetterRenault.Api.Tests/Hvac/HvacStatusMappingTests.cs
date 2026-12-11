@@ -20,7 +20,7 @@ public sealed class HvacStatusMappingTests
     [Fact]
     public void Status_maps_on_fixture()
     {
-        var response = MapFixture("hvac-status.on.stdout.json");
+        var response = MapFixture("kamereon/hvac-status.on.json");
 
         Assert.Equal(
             new HvacStatusResponse(
@@ -34,7 +34,7 @@ public sealed class HvacStatusMappingTests
     [Fact]
     public void Status_maps_off_fixture()
     {
-        var response = MapFixture("hvac-status.off.stdout.json");
+        var response = MapFixture("kamereon/hvac-status.off.json");
 
         Assert.Equal(
             new HvacStatusResponse(
@@ -58,7 +58,7 @@ public sealed class HvacStatusMappingTests
     [Fact]
     public void Status_maps_last_update_time_as_utc()
     {
-        var response = MapFixture("hvac-status.on.stdout.json");
+        var response = MapFixture("kamereon/hvac-status.on.json");
 
         Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
     }
