@@ -83,61 +83,13 @@ public sealed class CliRenaultClientTests
 
     // Output and exit codes
 
-    [Fact]
-    public async Task Hvac_status_returns_the_attributes_of_a_real_capture()
-    {
-        _runner.ReturnsFixture("kamereon/hvac-status.on.json");
-
-        var attributes = await _client.GetHvacStatusAsync(Ct);
-
-        Assert.Equal(15.0, attributes.SocThreshold);
-    }
-
-    [Fact]
-    public async Task Status_accepts_fields_the_app_does_not_read()
-    {
-        _runner.Returns(0, Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z", "newField": [1, 2]}"""));
-
-        var attributes = await _client.GetHvacStatusAsync(Ct);
-
-        Assert.Equal(-5.0, attributes.InternalTemperature);
-    }
-
-    public static TheoryData<string, string> UnexpectedOutputs => new()
-    {
-        // The envelope
-        { "hvac-status", "" },
-        { "hvac-status", "not json" },
-        { "hvac-status", "null" },
-        { "hvac-status", "{}" },
-        { "hvac-status", """{"data": null}""" },
-        { "hvac-status", """{"data": {}}""" },
-        { "hvac-status", """{"data": {"attributes": null}}""" },
-        { "battery-status", "not json" },
-        { "battery-status", """{"data": {"attributes": null}}""" },
-
-        // A field the app reads is missing, null or of the wrong type
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": null, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": "cold", "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryAutonomy": 241}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": null}""") },
-        { "battery-status", Envelope("""{"timestamp": 1, "batteryLevel": 85, "batteryAutonomy": 241}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": "full", "batteryAutonomy": 241}""") },
-
-        // hvacStatus is "on" or "off", nothing else
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "pending", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": 1, "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "1", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-    };
-
+    // What breaks the contract is specified by KamereonAttributesReaderTests.
     [Theory]
-    [MemberData(nameof(UnexpectedOutputs))]
-    public async Task Status_output_that_breaks_the_contract_is_unexpected_response(string operation, string stdout)
+    [InlineData("hvac-status")]
+    [InlineData("battery-status")]
+    public async Task Status_output_that_breaks_the_contract_is_unexpected_response(string operation)
     {
-        _runner.Returns(0, stdout);
+        _runner.Returns(0, "not json");
 
         var exception = await Assert.ThrowsAsync<RenaultException>(() => GetStatusAsync(operation));
 
@@ -207,44 +159,6 @@ public sealed class CliRenaultClientTests
     }
 
     [Fact]
-    public async Task Battery_status_logs_all_attributes_but_not_the_envelope()
-    {
-        _runner.ReturnsFixture("kamereon/battery-status.unplugged.json");
-
-        await _client.GetBatteryStatusAsync(Ct);
-
-        var entry = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
-        Assert.Equal("battery-status", entry.GetStructuredStateValue("Operation"));
-        Assert.Equal(
-            """{"timestamp":"2026-11-30T14:42:22Z","batteryLevel":85,"batteryAutonomy":241,"V2L_SystemStatusDisplay":0,"plugStatus":0,"chargingStatus":0.0,"chargingRemainingTime":2,"chargingRemainingTimeLastUpdateDateTime":"2026-11-30T09:03:14Z"}""",
-            entry.GetStructuredStateValue("Attributes"));
-        AssertVinNeverLogged();
-    }
-
-    [Fact]
-    public async Task Status_logs_attributes_the_app_does_not_read()
-    {
-        _runner.Returns(0, Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z", "newField": [1, 2]}"""));
-
-        await _client.GetHvacStatusAsync(Ct);
-
-        var entry = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
-        Assert.Equal(
-            """{"internalTemperature":-5.0,"hvacStatus":"on","socThreshold":15.0,"lastUpdateTime":"2026-12-01T06:24:22Z","newField":[1,2]}""",
-            entry.GetStructuredStateValue("Attributes"));
-    }
-
-    [Fact]
-    public async Task Status_redacts_logged_attributes()
-    {
-        _runner.Returns(0, Envelope($$"""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z", "vin": "{{Vin}}"}"""));
-
-        await _client.GetHvacStatusAsync(Ct);
-
-        AssertVinNeverLogged();
-    }
-
-    [Fact]
     public async Task Failed_call_logs_exit_code_and_redacted_stderr()
     {
         _runner.Returns(1, stderr: $"Error: car {Vin} not reachable");
@@ -257,39 +171,6 @@ public sealed class CliRenaultClientTests
         Assert.Null(info.GetStructuredStateValue("Attributes"));
         var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
         Assert.Equal("Error: car [VIN] not reachable", warning.GetStructuredStateValue("Stderr"));
-        AssertVinNeverLogged();
-    }
-
-    [Fact]
-    public async Task Output_without_the_envelope_logs_only_length_and_redacted_start()
-    {
-        _runner.Returns(0, $"{Vin} " + new string('x', 500));
-
-        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
-
-        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
-        Assert.Equal("518", warning.GetStructuredStateValue("StdoutLength"));
-        Assert.Equal(201, warning.GetStructuredStateValue("StdoutStart")!.Length); // 200 + "…"
-        Assert.StartsWith("[VIN] xxx", warning.GetStructuredStateValue("StdoutStart"), StringComparison.Ordinal);
-        var info = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
-        Assert.Equal(ApiErrorCodes.UnexpectedResponse, info.GetStructuredStateValue("ErrorCode"));
-        AssertVinNeverLogged();
-    }
-
-    [Fact]
-    public async Task Attributes_that_break_the_contract_are_logged_redacted_with_the_reason()
-    {
-        _runner.Returns(0, Envelope($$"""{"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z", "vin": "{{Vin}}"}"""));
-
-        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
-
-        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
-        Assert.Equal(
-            """{"internalTemperature":-5.0,"hvacStatus":"on","lastUpdateTime":"2026-12-01T06:24:22Z","vin":"[VIN]"}""",
-            warning.GetStructuredStateValue("Attributes"));
-        Assert.Contains("socThreshold", warning.GetStructuredStateValue("Reason"), StringComparison.Ordinal);
-        var info = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
-        Assert.Equal(ApiErrorCodes.UnexpectedResponse, info.GetStructuredStateValue("ErrorCode"));
         AssertVinNeverLogged();
     }
 
@@ -332,10 +213,6 @@ public sealed class CliRenaultClientTests
         Assert.Null(entry.GetStructuredStateValue("Temperature"));
         Assert.Equal("0", entry.GetStructuredStateValue("ExitCode"));
     }
-
-    /// <summary>The Kamereon envelope around the given attributes, shaped like the real captures.</summary>
-    private static string Envelope(string attributes) =>
-        $$"""{"data": {"id": "{{Vin}}", "attributes": """ + attributes + "}}";
 
     private Task GetStatusAsync(string operation) => operation switch
     {

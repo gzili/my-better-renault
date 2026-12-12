@@ -103,7 +103,7 @@ accepted before the code: until slice 4 lands, the app still runs on the CLI, an
 and their hard rules (`Renault:CliPath`, `tests/FakeRenaultCli`) describe that running system.
 
 - [x] 1. Fixture migration: HTTP layout, mandatory `.meta.json`, upstream fixtures.
-- [ ] 2. Native client, unit-tested, not yet wired into DI.
+- [x] 2. Native client, unit-tested, not yet wired into DI.
 - [ ] 3. `tests/FakeRenault` HTTP simulator, not yet used by the API.
 - [ ] 4. Switch-over: wiring, `renault_not_configured`, CLI code removed, living docs updated.
 - [ ] 5. `/health` and the deploy smoke check.

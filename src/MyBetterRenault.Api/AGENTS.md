@@ -11,6 +11,7 @@ and [docs/renault-cli-contract.md](../../docs/renault-cli-contract.md).
 - `Infrastructure/Renault/` holds everything that knows Renault exists: the `IRenaultClient` seam, the CLI process runner (`ProcessCliRunner`, limits in `CliRunnerLimits.Default`), error classification, log redaction, Kamereon DTOs (`Kamereon/`) and `RenaultOptions`. Nothing else talks to the CLI, and only the process runner starts processes.
 - `Infrastructure/Errors/` holds the error codes (with their HTTP status) and the ProblemDetails setup, including the `RenaultException` handler.
 - No layer projects, no repositories, no MediatR-style handlers.
+- Don't extract for symmetry: an options instance, helper or record stays in the class that uses it until a second class needs it. A similar extracted type elsewhere (`KamereonJson`) is not a reason.
 
 What each component is responsible for: [architecture.md](../../docs/architecture.md#backend-components).
 
@@ -48,6 +49,9 @@ decided in `CliRenaultClient` (exit 0 with output that breaks the contract is `u
 ## Kamereon DTOs and mapping
 
 - `Infrastructure/Renault/Kamereon/` records mirror Renault's wire format **exactly**: Renault's property names in PascalCase (read through `KamereonJson.Options`' camelCase policy; a name the policy can't produce gets `[JsonPropertyName]`), the `data.attributes` envelope as a generic `KamereonResponse<T>`, every number `double` (Renault sends `15.0` where an integer is expected, and enum-like values as floats). They are read strictly; nullability follows [the parsing rule](../../docs/renault-cli-contract.md#parsing).
+- A request or response record holds the records for its nested JSON objects as nested types, named by their role in the parent (`KamereonErrorResponse.Error`), with an `Object` suffix only when that name would equal one of the parent's properties (`KamereonResponse<T>.DataObject Data`).
+- JSON from Renault is read into records, not walked with `JsonDocument`/`TryGetProperty` chains. Exception: when the raw JSON itself is needed, e.g. logging attributes exactly as received (`KamereonAttributesReader`).
+- Strict reading (`RespectRequiredConstructorParameters`) requires every constructor parameter without a default, nullable ones included: an optional field needs `= null`.
 - No interpretation in DTOs. All interpretation lives in the feature's `*Mapping.cs`; the mapping tests (e.g. `HvacStatusMappingTests`) are the spec.
   - `internalTemperature` is **actually outside temperature** → exposed as `outsideTemperature`. Do not "fix" this mapping back; the evidence is in the contract doc.
 - `IRenaultClient` returns the unwrapped, non-null Kamereon attributes for queries and `Task` for commands, and throws `RenaultException` with an `ApiErrorCodes` value on failure. `data.id` (the VIN) is never deserialized.
@@ -87,4 +91,5 @@ xUnit v3, plain `Assert` — no FluentAssertions, no Shouldly.
 
 - The process-*tree* kill is not tested (a fake grandchild process is not worth it); tests check that a killed process exited and the slot is freed.
 - `ApiFactory` runs the app in the `Testing` environment (no Development or local settings) and always overrides `Renault:CliPath`; no test may reach the real CLI.
+- Every wait on a signal or on a fake-clock outcome has a real-time limit (`WaitAsync(Guard, Ct)`), so a regression fails the test instead of hanging the run.
 - Test names describe behaviour (`Status_maps_internal_temperature_to_outside_temperature`), never contain real data.

@@ -170,3 +170,4 @@ Code, tests and tooling hold how things are built.
 - UI text is English and hard-coded (no i18n library).
 - Our HTTP API speaks product language (`stop`), not Renault's (`cancel`); translation happens in the backend.
 - Renault's field names never leak into our public API (`openapi.json` diffs make leaks visible).
+- Names say what a thing is or does in plain words, not jargon or abbreviations: `OperationTimeout`, not `Budget`; a JWT `fetch`, not `mint`; `IssuedAt`, not `Iat`. A name also says what kind of thing it is (`StrictJsonOptions`, not `StrictJson`). Wire DTOs keep the service's field names, except for opaque abbreviations, which get a readable name plus `[JsonPropertyName]`.

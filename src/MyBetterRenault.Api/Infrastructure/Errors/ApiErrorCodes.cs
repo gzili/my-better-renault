@@ -7,6 +7,8 @@ namespace MyBetterRenault.Api.Infrastructure.Errors;
 internal static class ApiErrorCodes
 {
     public const string CliUnavailable = "cli_unavailable";
+    // Raised only by the native client, which isn't wired in yet; replaces cli_unavailable in M10 slice 4.
+    public const string RenaultNotConfigured = "renault_not_configured";
     public const string AuthRequired = "auth_required";
     public const string Busy = "busy";
     public const string RateLimited = "rate_limited";
@@ -22,6 +24,7 @@ internal static class ApiErrorCodes
     public static (int Status, string Title) Describe(string code) => code switch
     {
         CliUnavailable => (StatusCodes.Status503ServiceUnavailable, "The Renault CLI is unavailable"),
+        RenaultNotConfigured => (StatusCodes.Status503ServiceUnavailable, "Renault access is not configured"),
         AuthRequired => (StatusCodes.Status503ServiceUnavailable, "The Renault login needs renewing"),
         Busy => (StatusCodes.Status503ServiceUnavailable, "Another Renault request is still running"),
         RateLimited => (StatusCodes.Status429TooManyRequests, "Renault rate-limited the request"),

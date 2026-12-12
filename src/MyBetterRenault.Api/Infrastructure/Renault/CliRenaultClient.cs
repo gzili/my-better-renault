@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using MyBetterRenault.Api.Infrastructure.Errors;
 using MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 
@@ -22,7 +20,6 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v2/cars/{vin}/battery-status";
 
     private const int MaxLoggedStderrLength = 2048;
-    private const int MaxLoggedStdoutLength = 200;
 
     public Task<HvacStatusAttributes> GetHvacStatusAsync(CancellationToken cancellationToken) =>
         RunAsync(
@@ -94,44 +91,9 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
         }
     }
 
-    /// <summary>
-    /// Exit 0 with output that breaks the contract is <c>unexpected_response</c>: not JSON, no
-    /// <c>data.attributes</c>, or attributes that fail strict reading (<see cref="KamereonJson"/>).
-    /// </summary>
-    /// <remarks>
-    /// The attributes are logged as Renault sent them, fields the DTO doesn't map included, so the
-    /// logs show what the car reported on every poll, and what broke when reading fails. Only the
-    /// attributes: the envelope holds the VIN.
-    /// </remarks>
     private (TAttributes Value, string? LoggedAttributes) ReadAttributes<TAttributes>(string operation, string stdout)
-        where TAttributes : class
-    {
-        JsonObject raw;
-        try
-        {
-            raw = JsonSerializer.Deserialize<KamereonResponse<JsonObject>>(stdout, KamereonJson.Options)?.Data.Attributes
-                ?? throw new JsonException("The output is JSON null.");
-        }
-        catch (JsonException)
-        {
-            // Never log stdout itself (the envelope holds the VIN); this excerpt is redacted and short.
-            LogNoEnvelope(
-                logger, operation, stdout.Length, LogRedactor.RedactAndTruncate(stdout, MaxLoggedStdoutLength));
-            throw new RenaultException(ApiErrorCodes.UnexpectedResponse, $"renault-api {operation} printed no Kamereon envelope.");
-        }
-
-        var loggedAttributes = LogRedactor.Redact(raw.ToJsonString());
-        try
-        {
-            return (raw.Deserialize<TAttributes>(KamereonJson.Options)!, loggedAttributes);
-        }
-        catch (JsonException ex)
-        {
-            LogUnexpectedAttributes(logger, operation, LogRedactor.Redact(ex.Message), loggedAttributes);
-            throw new RenaultException(
-                ApiErrorCodes.UnexpectedResponse, $"renault-api {operation} printed attributes that break the contract.", ex);
-        }
-    }
+        where TAttributes : class =>
+        KamereonAttributesReader.Read<TAttributes>(stdout, operation, logger);
 
     [LoggerMessage(
         Level = LogLevel.Information,
@@ -143,14 +105,4 @@ internal sealed partial class CliRenaultClient(ICliProcessRunner runner, ILogger
         Level = LogLevel.Warning,
         Message = "renault-api {Operation} failed with exit code {ExitCode} ({ErrorCode}). Redacted stderr: {Stderr}")]
     private static partial void LogCliFailed(ILogger logger, string operation, int exitCode, string errorCode, string stderr);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "renault-api {Operation} exited 0 but printed no Kamereon envelope ({StdoutLength} characters). Redacted start: {StdoutStart}")]
-    private static partial void LogNoEnvelope(ILogger logger, string operation, int stdoutLength, string stdoutStart);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "renault-api {Operation} printed attributes that break the contract ({Reason}). Attributes: {Attributes}")]
-    private static partial void LogUnexpectedAttributes(ILogger logger, string operation, string reason, string attributes);
 }

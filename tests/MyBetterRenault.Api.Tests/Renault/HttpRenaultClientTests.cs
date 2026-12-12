@@ -1,0 +1,581 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Time.Testing;
+using MyBetterRenault.Api.Infrastructure.Errors;
+using MyBetterRenault.Api.Infrastructure.Renault;
+using MyBetterRenault.Api.Tests.TestSupport;
+
+namespace MyBetterRenault.Api.Tests.Renault;
+
+/// <summary>
+/// The native Kamereon client (ADR 0009): requests on the wire, the 401 retry, the command queue,
+/// the operation timeout, cancellation and the log lines. The JWT is faked; GigyaJwtProviderTests
+/// cover it.
+/// </summary>
+public sealed class HttpRenaultClientTests : IDisposable
+{
+    private const string Base = "https://kamereon.example.test/commerce/v1/accounts/ACCOUNT_ID/kamereon/kca/car-adapter";
+    private const string StartBody = """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
+    private const string StopBody = """{"data":{"type":"HvacStart","attributes":{"action":"stop"}}}""";
+
+    private readonly TestCredentialFile _file = new();
+    private readonly StubHttpHandler _kamereon = new();
+    private readonly FakeJwtSource _jwt = new();
+    private readonly FakeTimeProvider _time = new();
+    private readonly FakeLogger<HttpRenaultClient> _logger = new();
+    private HttpRenaultClient _client;
+
+    public HttpRenaultClientTests()
+    {
+        _client = CreateClient(RenaultLimits.Default);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // Real time: a call the fake clock fails to time out should fail the test, not hang it.
+    private static TimeSpan Guard => TimeSpan.FromSeconds(10);
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _file.Dispose();
+    }
+
+    // Requests
+
+    [Fact]
+    public async Task Hvac_status_gets_the_v1_hvac_status_endpoint()
+    {
+        _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+
+        await _client.GetHvacStatusAsync(Ct);
+
+        var request = Assert.Single(_kamereon.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal($"{Base}/v1/cars/VF1AAAAA000000000/hvac-status?country=FR", request.Uri.ToString());
+        AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task Battery_status_gets_the_v2_battery_status_endpoint()
+    {
+        _kamereon.RespondFixture("kamereon/battery-status.unplugged.json");
+
+        await _client.GetBatteryStatusAsync(Ct);
+
+        var request = Assert.Single(_kamereon.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal($"{Base}/v2/cars/VF1AAAAA000000000/battery-status?country=FR", request.Uri.ToString());
+        AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
+    }
+
+    [Theory]
+    [InlineData(18)]
+    [InlineData(21)]
+    [InlineData(25)]
+    public async Task Start_posts_hvac_start_with_an_integer_temperature(int temperature)
+    {
+        _kamereon.Respond(200, "{}");
+
+        await _client.StartHvacAsync(temperature);
+
+        var request = Assert.Single(_kamereon.Requests);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal($"{Base}/v1/cars/VF1AAAAA000000000/actions/hvac-start?country=FR", request.Uri.ToString());
+        Assert.Equal(StartBody.Replace("21", temperature.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), request.Body);
+        AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task Stop_posts_the_stop_action_to_the_hvac_start_endpoint()
+    {
+        _kamereon.Respond(200, "{}");
+
+        await _client.StopHvacAsync();
+
+        var request = Assert.Single(_kamereon.Requests);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal($"{Base}/v1/cars/VF1AAAAA000000000/actions/hvac-start?country=FR", request.Uri.ToString());
+        Assert.Equal(StopBody, request.Body);
+        AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task Hvac_status_returns_the_attributes()
+    {
+        _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+
+        var attributes = await _client.GetHvacStatusAsync(Ct);
+
+        Assert.Equal(15.0, attributes.SocThreshold);
+    }
+
+    [Fact]
+    public async Task Battery_status_returns_the_attributes()
+    {
+        _kamereon.RespondFixture("kamereon/battery-status.unplugged.json");
+
+        var attributes = await _client.GetBatteryStatusAsync(Ct);
+
+        Assert.Equal(85, attributes.BatteryLevel);
+    }
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("battery-status")]
+    public async Task A_status_body_that_breaks_the_contract_is_unexpected_response(string operation)
+    {
+        // What breaks the contract is specified by KamereonAttributesReaderTests.
+        _kamereon.Respond(200, "not json");
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
+
+        Assert.Equal(ApiErrorCodes.UnexpectedResponse, exception.Code);
+    }
+
+    [Theory]
+    [InlineData(200, "")]
+    [InlineData(200, "not json")]
+    [InlineData(202, """{"unexpected": true}""")]
+    public async Task A_command_success_body_is_ignored(int status, string body)
+    {
+        _kamereon.Respond(status, body);
+        _kamereon.Respond(status, body);
+
+        await _client.StartHvacAsync(21);
+        await _client.StopHvacAsync();
+
+        Assert.DoesNotContain(Logs(), record => record.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task A_credential_problem_fails_before_any_request()
+    {
+        File.Delete(_file.Path);
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
+
+        Assert.Equal(ApiErrorCodes.RenaultNotConfigured, exception.Code);
+        Assert.Empty(_kamereon.Requests);
+    }
+
+    [Fact]
+    public async Task A_jwt_failure_keeps_its_code()
+    {
+        _jwt.OnGet = (_, _) => throw new RenaultException(ApiErrorCodes.AuthRequired, "rejected");
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => _client.StartHvacAsync(21));
+
+        Assert.Equal(ApiErrorCodes.AuthRequired, exception.Code);
+        Assert.Empty(_kamereon.Requests);
+    }
+
+    // The 401 retry
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("battery-status")]
+    [InlineData("hvac-start")]
+    [InlineData("hvac-stop")]
+    public async Task Unauthorized_invalidates_the_rejected_jwt_and_retries_once_with_a_fresh_one(string operation)
+    {
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+        RespondSuccess(operation);
+
+        await RunAsync(operation);
+
+        Assert.Equal([FakeJwtSource.Jwt(1)], _jwt.Invalidated);
+        Assert.Equal(2, _kamereon.Requests.Count);
+        Assert.Equal(FakeJwtSource.Jwt(1), _kamereon.Requests[0].Headers["x-gigya-id_token"]);
+        Assert.Equal(FakeJwtSource.Jwt(2), _kamereon.Requests[1].Headers["x-gigya-id_token"]);
+        Assert.Equal(_kamereon.Requests[0].Body, _kamereon.Requests[1].Body);
+    }
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("hvac-start")]
+    public async Task Unauthorized_again_with_a_fresh_jwt_is_upstream_error(string operation)
+    {
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
+
+        Assert.Equal(ApiErrorCodes.UpstreamError, exception.Code);
+        Assert.Equal(2, _kamereon.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("hvac-start")]
+    [InlineData("hvac-stop")]
+    public async Task Overloaded_is_rate_limited_without_a_retry(string operation)
+    {
+        _kamereon.RespondFixture("upstream/kamereon/quota-limit.json", 429);
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
+
+        Assert.Equal(ApiErrorCodes.RateLimited, exception.Code);
+        Assert.Single(_kamereon.Requests);
+        Assert.Empty(_jwt.Invalidated);
+    }
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("hvac-start")]
+    [InlineData("hvac-stop")]
+    public async Task Another_failure_is_upstream_error_without_a_retry(string operation)
+    {
+        _kamereon.Respond(502, "<html><body>Bad Gateway</body></html>");
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
+
+        Assert.Equal(ApiErrorCodes.UpstreamError, exception.Code);
+        Assert.Single(_kamereon.Requests);
+    }
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("hvac-start")]
+    [InlineData("hvac-stop")]
+    public async Task A_network_failure_is_upstream_error_without_a_retry(string operation)
+    {
+        // For a command it may have reached the car, so it is never sent twice.
+        _kamereon.Throw(new HttpRequestException(HttpRequestError.ResponseEnded, "The response ended prematurely."));
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
+
+        Assert.Equal(ApiErrorCodes.UpstreamError, exception.Code);
+        Assert.Single(_kamereon.Requests);
+    }
+
+    // Cancellation
+
+    [Fact]
+    public async Task A_status_read_cancels_with_the_callers_token()
+    {
+        var started = new TaskCompletionSource();
+        _kamereon.Hang(started);
+        using var caller = new CancellationTokenSource();
+
+        var read = _client.GetHvacStatusAsync(caller.Token);
+        await started.Task.WaitAsync(Guard, Ct);
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+    }
+
+    // Commands take no token (IRenaultClient): nothing but the operation timeout can cancel them.
+
+    // The command queue
+
+    [Fact]
+    public async Task A_command_waiting_too_long_in_the_queue_is_busy()
+    {
+        _client.Dispose();
+        _client = CreateClient(RenaultLimits.Default with { CommandQueueTimeout = TimeSpan.FromMilliseconds(50) });
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        _kamereon.RespondAfter(release.Task, started, 200, "{}");
+
+        var first = _client.StartHvacAsync(21);
+        await started.Task.WaitAsync(Guard, Ct);
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => _client.StopHvacAsync());
+        release.SetResult();
+        await first;
+
+        Assert.Equal(ApiErrorCodes.Busy, exception.Code);
+        Assert.Single(_kamereon.Requests);
+    }
+
+    [Fact]
+    public async Task A_command_runs_once_the_previous_one_finishes()
+    {
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        _kamereon.RespondAfter(release.Task, started, 200, "{}");
+        _kamereon.Respond(200, "{}");
+
+        var start = _client.StartHvacAsync(21);
+        await started.Task.WaitAsync(Guard, Ct);
+        var stop = _client.StopHvacAsync();
+        Assert.Single(_kamereon.Requests);
+        release.SetResult();
+        await Task.WhenAll(start, stop);
+
+        Assert.Equal(2, _kamereon.Requests.Count);
+        Assert.Equal(StopBody, _kamereon.Requests[1].Body);
+    }
+
+    [Fact]
+    public async Task Status_reads_do_not_wait_for_a_command()
+    {
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        _kamereon.RespondAfter(release.Task, started, 200, "{}");
+        _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+
+        var command = _client.StartHvacAsync(21);
+        await started.Task.WaitAsync(Guard, Ct);
+        await _client.GetHvacStatusAsync(Ct);
+        release.SetResult();
+        await command;
+    }
+
+    [Fact]
+    public async Task Two_status_reads_are_in_flight_at_once()
+    {
+        var release = new TaskCompletionSource();
+        var hvacStarted = new TaskCompletionSource();
+        var batteryStarted = new TaskCompletionSource();
+        async Task<HttpResponseMessage> HoldUntilReleased(RecordedRequest request, CancellationToken cancellationToken)
+        {
+            var isHvac = request.Uri.AbsolutePath.EndsWith("/hvac-status", StringComparison.Ordinal);
+            (isHvac ? hvacStarted : batteryStarted).TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            var fixture = isHvac ? "kamereon/hvac-status.on.json" : "kamereon/battery-status.unplugged.json";
+            return StubHttpHandler.Response(200, Fixtures.Response(fixture).Body);
+        }
+
+        _kamereon.Respond(HoldUntilReleased);
+        _kamereon.Respond(HoldUntilReleased);
+
+        var hvac = _client.GetHvacStatusAsync(Ct);
+        var battery = _client.GetBatteryStatusAsync(Ct);
+
+        // Both requests arrive before either is answered.
+        await Task.WhenAll(hvacStarted.Task, batteryStarted.Task).WaitAsync(Guard, Ct);
+        release.SetResult();
+        await Task.WhenAll(hvac, battery);
+    }
+
+    // The operation timeout
+
+    [Theory]
+    [InlineData("hvac-status")]
+    [InlineData("hvac-start")]
+    public async Task A_request_that_outlasts_the_operation_timeout_is_upstream_timeout(string operation)
+    {
+        var started = new TaskCompletionSource();
+        _kamereon.Hang(started);
+
+        var call = RunAsync(operation);
+        await started.Task.WaitAsync(Guard, Ct);
+        _time.Advance(RenaultLimits.Default.OperationTimeout);
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => call.WaitAsync(Guard, Ct));
+        Assert.Equal(ApiErrorCodes.UpstreamTimeout, exception.Code);
+    }
+
+    [Fact]
+    public async Task One_operation_timeout_covers_the_jwt_fetch_the_request_and_the_retry()
+    {
+        // 20 s fetching the JWT, an instant 401, then a retry that hangs: no step reaches 30 s on its own.
+        var fetchStarted = new TaskCompletionSource();
+        var fetchRelease = new TaskCompletionSource();
+        _jwt.OnGet = async (call, cancellationToken) =>
+        {
+            if (call == 1)
+            {
+                fetchStarted.SetResult();
+                await fetchRelease.Task.WaitAsync(cancellationToken);
+            }
+        };
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+        var retryStarted = new TaskCompletionSource();
+        _kamereon.Hang(retryStarted);
+
+        var call = _client.StartHvacAsync(21);
+        await fetchStarted.Task.WaitAsync(Guard, Ct);
+        _time.Advance(TimeSpan.FromSeconds(20));
+        fetchRelease.SetResult();
+        await retryStarted.Task.WaitAsync(Guard, Ct);
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => call.WaitAsync(Guard, Ct));
+        Assert.Equal(ApiErrorCodes.UpstreamTimeout, exception.Code);
+        Assert.Equal(2, _kamereon.Requests.Count);
+    }
+
+    [Fact]
+    public async Task A_jwt_fetch_that_outlasts_the_operation_timeout_is_upstream_timeout()
+    {
+        var fetchStarted = new TaskCompletionSource();
+        _jwt.OnGet = async (_, cancellationToken) =>
+        {
+            fetchStarted.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        };
+
+        var call = _client.GetHvacStatusAsync(Ct);
+        await fetchStarted.Task.WaitAsync(Guard, Ct);
+        _time.Advance(RenaultLimits.Default.OperationTimeout);
+
+        var exception = await Assert.ThrowsAsync<RenaultException>(() => call.WaitAsync(Guard, Ct));
+        Assert.Equal(ApiErrorCodes.UpstreamTimeout, exception.Code);
+        Assert.Empty(_kamereon.Requests);
+    }
+
+    // Logging
+
+    [Fact]
+    public async Task A_status_read_logs_one_line_with_its_attributes_and_no_request_body()
+    {
+        _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+
+        await _client.GetHvacStatusAsync(Ct);
+
+        var entry = Assert.Single(Logs());
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal("hvac-status", entry.GetStructuredStateValue("Operation"));
+        Assert.Equal("1", entry.GetStructuredStateValue("Attempts"));
+        Assert.Equal("200", entry.GetStructuredStateValue("HttpStatus"));
+        Assert.Null(entry.GetStructuredStateValue("RenaultErrorCode"));
+        Assert.Null(entry.GetStructuredStateValue("ErrorCode"));
+        Assert.Null(entry.GetStructuredStateValue("RequestBody"));
+        Assert.Equal(
+            """{"internalTemperature":-5.0,"hvacStatus":"on","socThreshold":15.0,"lastUpdateTime":"2026-12-01T06:24:22Z"}""",
+            entry.GetStructuredStateValue("Response"));
+        Assert.NotNull(entry.GetStructuredStateValue("ElapsedMs"));
+        Assert.NotNull(entry.GetStructuredStateValue("JwtMs"));
+        Assert.NotNull(entry.GetStructuredStateValue("KamereonMs"));
+    }
+
+    [Fact]
+    public async Task A_command_logs_one_line_with_its_request_body_and_the_redacted_response_body()
+    {
+        _kamereon.Respond(200, """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
+
+        await _client.StartHvacAsync(21);
+
+        var entry = Assert.Single(Logs());
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal("hvac-start", entry.GetStructuredStateValue("Operation"));
+        Assert.Equal(StartBody, entry.GetStructuredStateValue("RequestBody"));
+        Assert.Equal(
+            """{"data":{"type":"HvacStart","id":"[VIN]","attributes":{"action":"start"}}}""",
+            entry.GetStructuredStateValue("Response"));
+    }
+
+    [Fact]
+    public async Task Stop_logs_its_request_body()
+    {
+        _kamereon.Respond(200, "{}");
+
+        await _client.StopHvacAsync();
+
+        var entry = Assert.Single(Logs());
+        Assert.Equal("hvac-stop", entry.GetStructuredStateValue("Operation"));
+        Assert.Equal(StopBody, entry.GetStructuredStateValue("RequestBody"));
+    }
+
+    [Fact]
+    public async Task A_retried_operation_logs_two_attempts_and_a_warning_for_the_rejection()
+    {
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+        _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+
+        await _client.GetHvacStatusAsync(Ct);
+
+        var entry = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
+        Assert.Equal("2", entry.GetStructuredStateValue("Attempts"));
+        Assert.Equal("200", entry.GetStructuredStateValue("HttpStatus"));
+        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
+        Assert.Equal("401", warning.GetStructuredStateValue("HttpStatus"));
+        Assert.Equal("err.func.wired.unauthorized", warning.GetStructuredStateValue("RenaultErrorCode"));
+    }
+
+    [Fact]
+    public async Task A_failure_logs_the_codes_and_a_warning_with_the_redacted_truncated_body()
+    {
+        _kamereon.Respond(500, $$"""{"errors":[{"errorCode":"err.tech.500","errorMessage":"car VF1AAAAA000000000 {{new string('x', 3000)}}"}]}""");
+
+        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
+
+        var entry = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
+        Assert.Equal("500", entry.GetStructuredStateValue("HttpStatus"));
+        Assert.Equal("err.tech.500", entry.GetStructuredStateValue("RenaultErrorCode"));
+        Assert.Equal(ApiErrorCodes.UpstreamError, entry.GetStructuredStateValue("ErrorCode"));
+        Assert.Null(entry.GetStructuredStateValue("Response"));
+        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
+        var body = warning.GetStructuredStateValue("Body")!;
+        Assert.Equal(2049, body.Length); // 2 KB + "…"
+        Assert.Contains("car [VIN] xxx", body, StringComparison.Ordinal);
+        LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task Busy_is_logged_on_the_operation_line()
+    {
+        _client.Dispose();
+        _client = CreateClient(RenaultLimits.Default with { CommandQueueTimeout = TimeSpan.FromMilliseconds(50) });
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        _kamereon.RespondAfter(release.Task, started, 200, "{}");
+
+        var first = _client.StartHvacAsync(21);
+        await started.Task.WaitAsync(Guard, Ct);
+        await Assert.ThrowsAsync<RenaultException>(() => _client.StopHvacAsync());
+        release.SetResult();
+        await first;
+
+        var stop = Assert.Single(Logs(), record => record.GetStructuredStateValue("Operation") == "hvac-stop");
+        Assert.Equal(ApiErrorCodes.Busy, stop.GetStructuredStateValue("ErrorCode"));
+        Assert.Equal("0", stop.GetStructuredStateValue("Attempts"));
+    }
+
+    [Fact]
+    public async Task Never_logs_the_url_headers_or_credentials()
+    {
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+        _kamereon.Respond(200, "{}");
+        _kamereon.Throw(new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (kamereon.example.test:443)"));
+
+        await _client.StartHvacAsync(21);
+        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
+
+        LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1), FakeJwtSource.Jwt(2));
+    }
+
+    private HttpRenaultClient CreateClient(RenaultLimits limits) => new(
+        new StubHttpClientFactory(new Dictionary<string, HttpMessageHandler> { [HttpRenaultClient.HttpClientName] = _kamereon }),
+        new CredentialFile(_file.Path),
+        _jwt,
+        limits,
+        _time,
+        _logger);
+
+    private static void AssertKamereonHeaders(RecordedRequest request, string jwt)
+    {
+        Assert.Equal("application/vnd.api+json", request.Headers["Content-Type"]);
+        Assert.Equal(TestCredentialFile.KamereonApiKey, request.Headers["apikey"]);
+        Assert.Equal(jwt, request.Headers["x-gigya-id_token"]);
+    }
+
+    private void RespondSuccess(string operation)
+    {
+        switch (operation)
+        {
+            case "hvac-status":
+                _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+                break;
+            case "battery-status":
+                _kamereon.RespondFixture("kamereon/battery-status.unplugged.json");
+                break;
+            default:
+                _kamereon.Respond(200, "{}");
+                break;
+        }
+    }
+
+    private Task RunAsync(string operation) => operation switch
+    {
+        "hvac-status" => _client.GetHvacStatusAsync(Ct),
+        "battery-status" => _client.GetBatteryStatusAsync(Ct),
+        "hvac-start" => _client.StartHvacAsync(21),
+        "hvac-stop" => _client.StopHvacAsync(),
+        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+    };
+
+    private IReadOnlyList<FakeLogRecord> Logs() => _logger.Collector.GetSnapshot();
+}

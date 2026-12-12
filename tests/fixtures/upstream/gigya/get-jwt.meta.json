@@ -1,0 +1,1 @@
+{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3", "path": "tests/fixtures/gigya/get_jwt.json" } }
