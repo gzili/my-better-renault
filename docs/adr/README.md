@@ -5,7 +5,7 @@ ADRs record **why** a decision was made and what was rejected. The living docs
 
 ## Rules
 
-- ADRs are append-only. An accepted ADR's content never changes; only its status line may be updated to `Superseded by NNNN`.
+- ADRs are append-only. An accepted ADR's content never changes; only its status line may be updated to `Superseded by NNNN`, or its wording aligned after a rename, without changing any decision.
 - A changed decision gets a **new** ADR that supersedes the old one **completely** — it restates whatever still holds, so the newest ADR is always self-contained. No partial amendments.
 - Accepting a new ADR updates the affected living docs in the same change.
 - Agents: don't read ADRs for routine work. Read the relevant accepted ADR before changing something it covers. Never act on a superseded ADR. If a task would contradict an accepted ADR, stop and ask.
