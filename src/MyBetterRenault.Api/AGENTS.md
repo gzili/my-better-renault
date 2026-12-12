@@ -87,6 +87,7 @@ xUnit v3, plain `Assert` — no FluentAssertions, no Shouldly.
 | Client | CLI arguments, output and exit-code classification, logging (`CliRenaultClientTests`) | scripted `ICliProcessRunner`, `FakeLogger` |
 | Endpoint | routes, status codes, ProblemDetails shape and `code`, binding failures, 202s, cancellation | `ApiFactory` with the real DI graph except a scripted `ICliProcessRunner` (`ApiFactory.Runner`); logs via `FakeLogger` (`ApiFactory.Logs`, asserted on structured properties) |
 | Process runner | timeout kill, semaphore, queue bound, cancellation, stderr capture | `tests/FakeRenaultCli` replay mode, driven by environment variables (documented in its `Program.cs`); serial collection, wide timing margins |
+| Simulated Renault | `tests/FakeRenault`: contract strictness, JWT issuing and expiry, state, queued failures (`SimulatedRenault/`) | `FakeRenaultFactory` hosts it in-process with a temporary state file and a `FakeTimeProvider` |
 | Simulated car | the fake's simulator mode: state, delays, queued failures, strict arguments | `tests/FakeRenaultCli` started directly with its own environment (`FakeCarSimulatorTests`) |
 
 - The process-*tree* kill is not tested (a fake grandchild process is not worth it); tests check that a killed process exited and the slot is freed.

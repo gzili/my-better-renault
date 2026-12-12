@@ -195,7 +195,7 @@ from ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#fixtures)).
 - **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. The current ones came through `renault-api http get --json`, which re-serializes Renault's body (one line, Python's float formatting), so they are not Renault's raw bytes.
 - **renault-api's fixtures:** only under `upstream/<service>/`, copied byte-for-byte with `git show v<version>:<path>` from the pinned version. Meta: `{ "source": "upstream", "status": null, "upstream": { "version": "…", "path": "…" } }`. They record no HTTP status, so whoever serves one passes it (`Fixtures.Response(name, status)`). Our own capture of the same case replaces the upstream one.
 - Never invent fields or values. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
-- Present so far: `hvac-status` on/off and `battery-status` unplugged from our car (the samples above, pretty-printed); upstream Kamereon `unauthorized` and `quota-limit`, Gigya `get-jwt` 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
+- Present so far: `hvac-status` on/off and `battery-status` unplugged from our car (the samples above, pretty-printed); upstream Kamereon `unauthorized`, `quota-limit` and the `hvac-start` start/stop responses (the HTTP simulator serves them as command successes), Gigya `get-jwt` success and 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
 
 ### Capture and sanitization procedure
 

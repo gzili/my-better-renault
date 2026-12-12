@@ -40,6 +40,7 @@ switch-over slice lands, the app runs on the CLI and the rules below that mentio
 | `src/MyBetterRenault.Api/` | Backend; also serves the built SPA |
 | `src/web/` | Frontend (Vite + React) |
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
+| `tests/FakeRenault/` | Simulated Renault over HTTP ([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)), with the committed fake credential file; not used by the API until M10 slice 4 |
 | `tests/FakeRenaultCli/` | Fake CLI: replay mode for process-runner tests, simulated car for Development ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)) |
 | `tests/fixtures/` | HTTP response fixtures with provenance metas (our car's captures, renault-api's under `upstream/`), shared by backend and frontend tests and the simulated car |
 | `scripts/` | `check.ps1`, `deploy.ps1` (and its `deploy.example.json` template) |

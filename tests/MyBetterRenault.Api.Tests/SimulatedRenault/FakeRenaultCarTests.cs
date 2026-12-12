@@ -1,0 +1,242 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text.Json;
+using MyBetterRenault.Api.Tests.TestSupport;
+
+namespace MyBetterRenault.Api.Tests.SimulatedRenault;
+
+/// <summary>
+/// The simulated Renault's car (tests/FakeRenault, ADR 0010): state, confirmation delays, queued
+/// failures and the state file's knobs.
+/// </summary>
+public sealed class FakeRenaultCarTests : IAsyncDisposable
+{
+    private readonly FakeRenaultFactory _renault = new();
+    private readonly HttpClient _client;
+
+    public FakeRenaultCarTests()
+    {
+        // Starts the simulator, which deletes its state file: tests write theirs afterwards.
+        _client = _renault.CreateClient();
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask DisposeAsync()
+    {
+        _client.Dispose();
+        await _renault.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Startup_deletes_the_state_file()
+    {
+        await using var renault = new FakeRenaultFactory();
+        renault.WriteState("""{ "hvac": "on" }""");
+
+        using var client = renault.CreateClient();
+
+        Assert.False(File.Exists(renault.StateFile));
+    }
+
+    [Fact]
+    public async Task Without_a_state_file_the_car_reports_hvac_off()
+    {
+        // Without a state file the default (realistic) latency applies; fine for two requests.
+        var jwt = await FetchJwtAsync();
+
+        using var response = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(response, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+    }
+
+    [Fact]
+    public async Task Battery_status_serves_the_unplugged_capture_whatever_the_hvac_state()
+    {
+        _renault.WriteState("""{ "hvac": "on", "latencyMs": 0 }""");
+        var jwt = await FetchJwtAsync();
+
+        using var response = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(response, HttpStatusCode.OK, "kamereon/battery-status.unplugged.json");
+    }
+
+    [Fact]
+    public async Task Start_is_accepted_and_turns_hvac_on_after_the_confirmation_delay()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 15 }""");
+        var jwt = await FetchJwtAsync();
+
+        using var start = await _client.SendAsync(_renault.HvacStartRequest(jwt), Ct);
+        using var before = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+        _renault.Time.Advance(TimeSpan.FromSeconds(14));
+        using var stillBefore = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+        _renault.Time.Advance(TimeSpan.FromSeconds(1));
+        using var after = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(start, HttpStatusCode.OK, "upstream/kamereon/hvac-start.start.json");
+        await AssertFixtureAsync(before, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+        await AssertFixtureAsync(stillBefore, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+        await AssertFixtureAsync(after, HttpStatusCode.OK, "kamereon/hvac-status.on.json");
+    }
+
+    [Fact]
+    public async Task A_command_records_the_pending_change_in_the_state_file()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 15 }""");
+        var jwt = await FetchJwtAsync();
+
+        using var start = await _client.SendAsync(_renault.HvacStartRequest(jwt), Ct);
+
+        using var state = JsonDocument.Parse(_renault.ReadState());
+        var pending = state.RootElement.GetProperty("pending");
+        Assert.Equal("on", pending.GetProperty("hvac").GetString());
+        Assert.Equal(_renault.Time.GetUtcNow().AddSeconds(15), pending.GetProperty("at").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task Stop_turns_hvac_off()
+    {
+        _renault.WriteState("""{ "hvac": "on", "latencyMs": 0, "confirmAfterSeconds": 0 }""");
+        var jwt = await FetchJwtAsync();
+
+        using var stop = await _client.SendAsync(_renault.HvacStopRequest(jwt), Ct);
+        using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(stop, HttpStatusCode.OK, "upstream/kamereon/hvac-start.stop.json");
+        await AssertFixtureAsync(status, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+    }
+
+    [Fact]
+    public async Task A_car_that_ignores_commands_accepts_them_but_never_changes_state()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0, "confirmCommands": false }""");
+        var jwt = await FetchJwtAsync();
+
+        using var start = await _client.SendAsync(_renault.HvacStartRequest(jwt), Ct);
+        using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        await AssertFixtureAsync(status, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+    }
+
+    [Fact]
+    public async Task Each_request_takes_at_least_the_configured_latency()
+    {
+        _renault.WriteState("""{ "latencyMs": 500 }""");
+        var elapsed = Stopwatch.StartNew();
+
+        using var response = await _client.SendAsync(_renault.FetchJwtRequest(), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(500), $"Took {elapsed.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task Queued_kamereon_failures_answer_the_next_kamereon_requests_in_order_then_requests_succeed_again()
+    {
+        _renault.WriteState("""{ "latencyMs": 0 }""");
+        var jwt = await FetchJwtAsync();
+        _renault.WriteState("""
+            { "latencyMs": 0, "failNext": [
+              { "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" },
+              { "service": "kamereon", "status": 401, "fixture": "upstream/kamereon/unauthorized.json" }
+            ] }
+            """);
+
+        using var first = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
+        using var second = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+        using var third = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(first, HttpStatusCode.TooManyRequests, "upstream/kamereon/quota-limit.json");
+        await AssertFixtureAsync(second, HttpStatusCode.Unauthorized, "upstream/kamereon/unauthorized.json");
+        await AssertFixtureAsync(third, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+    }
+
+    [Fact]
+    public async Task A_queued_failure_waits_for_a_request_to_its_own_service()
+    {
+        _renault.WriteState("""
+            { "latencyMs": 0, "failNext": [
+              { "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" },
+              { "service": "gigya", "status": 200, "fixture": "upstream/gigya/get-jwt.403013.json" }
+            ] }
+            """);
+
+        using var gigyaFailure = await _client.SendAsync(_renault.FetchJwtRequest(), Ct);
+        var jwt = await FetchJwtAsync();
+        using var kamereonFailure = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(gigyaFailure, HttpStatusCode.OK, "upstream/gigya/get-jwt.403013.json");
+        await AssertFixtureAsync(kamereonFailure, HttpStatusCode.TooManyRequests, "upstream/kamereon/quota-limit.json");
+    }
+
+    [Fact]
+    public async Task A_queued_failure_can_repeat_a_car_captures_own_status()
+    {
+        _renault.WriteState("""{ "latencyMs": 0 }""");
+        var jwt = await FetchJwtAsync();
+        _renault.WriteState("""
+            { "latencyMs": 0, "hvac": "off", "failNext": [{ "service": "kamereon", "fixture": "kamereon/hvac-status.on.json" }] }
+            """);
+
+        using var response = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(response, HttpStatusCode.OK, "kamereon/hvac-status.on.json");
+    }
+
+    [Fact]
+    public async Task A_rejected_request_neither_changes_state_nor_pops_a_queued_failure()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0 }""");
+        var jwt = await FetchJwtAsync();
+        _renault.WriteState("""
+            { "latencyMs": 0, "confirmAfterSeconds": 0, "failNext": [
+              { "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" }
+            ] }
+            """);
+
+        using var rejected = await _client.SendAsync(
+            _renault.HvacStartRequest(jwt, """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":30}}}"""), Ct);
+        using var failure = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+        using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        await AssertFixtureAsync(failure, HttpStatusCode.TooManyRequests, "upstream/kamereon/quota-limit.json");
+        await AssertFixtureAsync(status, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+    }
+
+    [Theory]
+    [InlineData("""{ "hvac": """, "invalid state file")]
+    [InlineData("""{ "latencyMs": 0, "unknownKnob": true }""", "unknownKnob")]
+    [InlineData("""{ "latencyMs": 0, "hvac": "warm" }""", "\"hvac\"")]
+    [InlineData("""{ "latencyMs": -1 }""", "\"latencyMs\"")]
+    [InlineData("""{ "latencyMs": 0, "confirmAfterSeconds": -1 }""", "\"confirmAfterSeconds\"")]
+    [InlineData("""{ "latencyMs": 0, "jwtLifetimeSeconds": 0 }""", "\"jwtLifetimeSeconds\"")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "car", "status": 401, "fixture": "upstream/kamereon/unauthorized.json" }] }""", "service")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "fixture": "upstream/kamereon/unauthorized.json" }] }""", "records no HTTP status")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 500, "fixture": "kamereon/hvac-status.on.json" }] }""", "captured with status 200")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 99, "fixture": "upstream/kamereon/unauthorized.json" }] }""", "HTTP status")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 500, "fixture": "upstream/kamereon/missing.json" }] }""", "does not exist")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 500, "fixture": "../FakeRenault/fake-credentials.json" }] }""", "relative to tests/fixtures")]
+    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 401 }] }""", "fixture")]
+    public async Task An_invalid_state_file_fails_every_request_loudly(string state, string reason)
+    {
+        _renault.WriteState(state);
+
+        using var response = await _client.SendAsync(_renault.FetchJwtRequest(), Ct);
+
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(_renault.StateFile, body, StringComparison.Ordinal);
+        Assert.Contains(reason, body, StringComparison.Ordinal);
+    }
+
+    private Task<string> FetchJwtAsync() => _renault.FetchJwtAsync(_client, Ct);
+
+    private static async Task AssertFixtureAsync(HttpResponseMessage response, HttpStatusCode status, string fixture)
+    {
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal(Fixtures.Read(fixture), await response.Content.ReadAsStringAsync(Ct));
+    }
+}

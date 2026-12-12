@@ -15,6 +15,12 @@
       "port": 5080
     },
     {
+      "name": "fake-renault",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "tests/FakeRenault"],
+      "port": 5090
+    },
+    {
       "name": "web",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--dir", "src/web", "dev", "--strictPort"],

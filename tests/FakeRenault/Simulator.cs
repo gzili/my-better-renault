@@ -1,0 +1,353 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace FakeRenault;
+
+/// <summary>
+/// Answers exactly the requests of the Renault contract (renault-api 0.6.3's, see the M10 wire facts)
+/// and anything else with 400 and the reason, which reaches the UI as <c>upstream_error</c>.
+/// Written from the contract, never from the backend's client, so the two can disagree.
+/// </summary>
+public sealed partial class Simulator(
+    FakeCredentials credentials,
+    FixtureStore fixtures,
+    CarStateFile stateFile,
+    JwtIssuer jwts,
+    TimeProvider time,
+    ILogger<Simulator> logger)
+{
+    private const string GigyaJwtPath = "/accounts.getJWT";
+    private const string FormMediaType = "application/x-www-form-urlencoded";
+    private const string JwtFields = "data.personId,data.gigyaDataCenter";
+    private const string JwtExpiration = "900";
+
+    private const string KamereonMediaType = "application/vnd.api+json";
+
+    // The app's temperature range; the backend validates it first, so anything else is a backend bug.
+    private const int MinTemperature = 18;
+    private const int MaxTemperature = 25;
+
+    private enum Operation
+    {
+        FetchJwt,
+        HvacStatus,
+        BatteryStatus,
+        HvacStart,
+        HvacStop,
+    }
+
+    public async Task HandleAsync(HttpContext context)
+    {
+        var request = context.Request;
+        using var reader = new StreamReader(request.Body);
+        var body = await reader.ReadToEndAsync(context.RequestAborted);
+
+        var reply = await ReplyAsync(request, body, context.RequestAborted);
+        var path = request.Path.Value ?? "";
+        if (reply.IsRejection)
+        {
+            LogRejected(logger, request.Method, path, reply.Body);
+        }
+        else
+        {
+            LogServed(logger, request.Method, path, reply.Status);
+        }
+
+        context.Response.StatusCode = reply.Status;
+        context.Response.ContentType = reply.ContentType;
+        await context.Response.WriteAsync(reply.Body, context.RequestAborted);
+    }
+
+    private async Task<Reply> ReplyAsync(HttpRequest request, string body, CancellationToken cancellationToken)
+    {
+        // Read the latency first, then wait, then re-read: edits made during the wait count.
+        if (!stateFile.TryLoad(out var state, out var problem))
+        {
+            return Reply.Rejected(problem);
+        }
+
+        await Task.Delay(state.LatencyMs, cancellationToken);
+
+        using var _ = await stateFile.LockAsync(cancellationToken);
+        if (!stateFile.TryLoad(out state, out problem))
+        {
+            return Reply.Rejected(problem);
+        }
+
+        var isGigya = request.Path == GigyaJwtPath;
+        var (operation, rejection) = isGigya ? CheckGigya(request, body) : CheckKamereon(request, body);
+        if (operation is not { } valid)
+        {
+            return Reply.Rejected(rejection!);
+        }
+
+        if (!isGigya)
+        {
+            // Our choice: Kamereon's status for an unknown or expired JWT isn't captured yet, and 401
+            // with renault-api's "unauthorized" body is what makes the backend's re-fetch and retry run.
+            var jwt = request.Headers["x-gigya-id_token"].ToString();
+            if (jwts.Check(jwt) != JwtCheck.Valid)
+            {
+                return Reply.Json(fixtures.Response("upstream/kamereon/unauthorized.json", StatusCodes.Status401Unauthorized));
+            }
+        }
+
+        var now = time.GetUtcNow();
+        if (state.Pending is { } pending && pending.At <= now)
+        {
+            state = state with { Hvac = pending.Hvac, Pending = null };
+        }
+
+        var service = isGigya ? SimulatedFailure.Gigya : SimulatedFailure.Kamereon;
+        var failure = state.FailNext.FirstOrDefault(entry => entry.Service == service);
+        if (failure is not null)
+        {
+            var remaining = state.FailNext.ToList();
+            remaining.Remove(failure);
+            stateFile.Save(state with { FailNext = remaining });
+            return Reply.Json(fixtures.Response(failure.Fixture, failure.Status));
+        }
+
+        Reply reply;
+        switch (valid)
+        {
+            case Operation.FetchJwt:
+                reply = FetchJwt(state.JwtLifetimeSeconds);
+                break;
+            case Operation.HvacStatus:
+                reply = Reply.Json(fixtures.Response($"kamereon/hvac-status.{state.Hvac}.json"));
+                break;
+            case Operation.BatteryStatus:
+                // Not state: always the unplugged capture.
+                reply = Reply.Json(fixtures.Response("kamereon/battery-status.unplugged.json"));
+                break;
+            default:
+                var start = valid == Operation.HvacStart;
+                var target = start ? "on" : "off";
+                if (state.ConfirmCommands)
+                {
+                    state = state.ConfirmAfterSeconds == 0
+                        ? state with { Hvac = target, Pending = null }
+                        : state with { Pending = new PendingChange(target, now.AddSeconds(state.ConfirmAfterSeconds)) };
+                }
+
+                // No capture of our car's command responses yet; renault-api's are served with 200, as
+                // its own tests do. The backend ignores a command's success body.
+                reply = Reply.Json(fixtures.Response(
+                    start ? "upstream/kamereon/hvac-start.start.json" : "upstream/kamereon/hvac-start.stop.json",
+                    StatusCodes.Status200OK));
+                break;
+        }
+
+        stateFile.Save(state);
+        return reply;
+    }
+
+    // renault-api's success fixture with this process's JWT patched in.
+    private Reply FetchJwt(int lifetimeSeconds)
+    {
+        var fixture = fixtures.Response("upstream/gigya/get-jwt.json", StatusCodes.Status200OK);
+        var body = JsonNode.Parse(fixture.Body)!.AsObject();
+        body["id_token"] = jwts.Issue(lifetimeSeconds);
+        return new Reply(fixture.Status, "application/json; charset=utf-8", body.ToJsonString());
+    }
+
+    private (Operation? Operation, string? Problem) CheckGigya(HttpRequest request, string body)
+    {
+        if (request.Method != HttpMethods.Post)
+        {
+            return Problem($"Gigya {GigyaJwtPath} takes POST, not {request.Method}.");
+        }
+
+        if (request.QueryString.HasValue)
+        {
+            return Problem($"Gigya {GigyaJwtPath} takes its fields in a form body; the query must be empty.");
+        }
+
+        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType) || mediaType.MediaType != FormMediaType)
+        {
+            return Problem($"Gigya {GigyaJwtPath} takes a form body ({FormMediaType}), not Content-Type \"{request.ContentType}\".");
+        }
+
+        var form = QueryHelpers.ParseQuery(body);
+        Dictionary<string, (string Value, string Expected)> expected = new(StringComparer.Ordinal)
+        {
+            ["ApiKey"] = (credentials.GigyaApiKey, "the fake credential file's \"gigya-api-key\""),
+            ["login_token"] = (credentials.LoginToken, "the fake credential file's \"gigya_login_token\""),
+            ["fields"] = (JwtFields, $"\"{JwtFields}\""),
+            ["expiration"] = (JwtExpiration, JwtExpiration),
+        };
+
+        if (form.Keys.FirstOrDefault(name => !expected.ContainsKey(name)) is { } unexpected)
+        {
+            return Problem($"Gigya {GigyaJwtPath} got the unexpected form field \"{unexpected}\".");
+        }
+
+        foreach (var (name, (value, description)) in expected)
+        {
+            if (!form.TryGetValue(name, out var values) || values.Count != 1)
+            {
+                return Problem($"Gigya {GigyaJwtPath} needs the form field \"{name}\" exactly once.");
+            }
+
+            if (values.ToString() != value)
+            {
+                return Problem($"Gigya {GigyaJwtPath}'s form field \"{name}\" must be {description}.");
+            }
+        }
+
+        return (Operation.FetchJwt, null);
+    }
+
+    private (Operation? Operation, string? Problem) CheckKamereon(HttpRequest request, string body)
+    {
+        var path = request.Path.Value ?? "";
+        if (path.Split('/') is not ["", "commerce", "v1", "accounts", var account, "kamereon", "kca", "car-adapter", var version, "cars", var vin, .. var rest])
+        {
+            return Problem($"{path} is neither Gigya {GigyaJwtPath} nor a Kamereon car-adapter path.");
+        }
+
+        var endpoint = string.Join('/', rest);
+        (Operation Operation, string Version, string Method)? expected = endpoint switch
+        {
+            "hvac-status" => (Operation.HvacStatus, "v1", HttpMethods.Get),
+            "battery-status" => (Operation.BatteryStatus, "v2", HttpMethods.Get),
+            "actions/hvac-start" => (Operation.HvacStart, "v1", HttpMethods.Post),
+            _ => null,
+        };
+
+        if (expected is not { } contract)
+        {
+            return Problem($"\"{endpoint}\" is not a Kamereon endpoint the app uses (hvac-status, battery-status, actions/hvac-start).");
+        }
+
+        if (version != contract.Version)
+        {
+            return Problem($"Kamereon {endpoint} is {contract.Version}, not {version}.");
+        }
+
+        if (account != credentials.AccountId)
+        {
+            return Problem("the account in the path is not the fake credential file's \"accound-id\".");
+        }
+
+        if (vin != credentials.Vin)
+        {
+            return Problem("the VIN in the path is not the fake credential file's \"vin\".");
+        }
+
+        if (request.Method != contract.Method)
+        {
+            return Problem($"Kamereon {endpoint} takes {contract.Method}, not {request.Method}.");
+        }
+
+        if (request.Query.Count != 1 || !request.Query.TryGetValue("country", out var country) || country.Count != 1)
+        {
+            return Problem("Kamereon requests take exactly one query parameter, country.");
+        }
+
+        if (country.ToString() != credentials.Country)
+        {
+            return Problem($"the country query must be the fake credential file's \"country\" ({credentials.Country}).");
+        }
+
+        var contentType = request.Headers.ContentType;
+        if (contentType.Count != 1 || contentType.ToString() != KamereonMediaType)
+        {
+            return Problem($"Kamereon requests carry Content-Type \"{KamereonMediaType}\" (no parameters, GETs included), not \"{contentType}\".");
+        }
+
+        var apiKey = request.Headers["apikey"];
+        if (apiKey.Count != 1 || apiKey.ToString() != credentials.KamereonApiKey)
+        {
+            return Problem("the apikey header must be the fake credential file's \"kamereon-api-key\".");
+        }
+
+        if (request.Headers["x-gigya-id_token"].Count != 1)
+        {
+            return Problem("Kamereon requests carry one x-gigya-id_token header with the JWT from Gigya.");
+        }
+
+        if (contract.Operation != Operation.HvacStart)
+        {
+            return body.Length == 0 ? (contract.Operation, null) : Problem($"Kamereon {endpoint} takes no body.");
+        }
+
+        return CheckCommand(body);
+    }
+
+    // The JSON must match exactly; whitespace is not part of the contract.
+    private static (Operation? Operation, string? Problem) CheckCommand(string body)
+    {
+        const string Shape =
+            """{"data":{"type":"HvacStart","attributes":{"action":"stop"}}} or {"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":<integer>}}}""";
+
+        JsonElement root;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            root = document.RootElement.Clone();
+        }
+        catch (JsonException ex)
+        {
+            return Problem($"the hvac-start body is not JSON ({ex.Message}).");
+        }
+
+        if (!HasExactly(root, "data") || !HasExactly(root.GetProperty("data"), "attributes", "type")
+            || root.GetProperty("data").GetProperty("type") is not { ValueKind: JsonValueKind.String } type
+            || type.GetString() != "HvacStart")
+        {
+            return Problem($"the hvac-start body must be {Shape}.");
+        }
+
+        var attributes = root.GetProperty("data").GetProperty("attributes");
+        if (HasExactly(attributes, "action") && IsString(attributes.GetProperty("action"), "stop"))
+        {
+            return (Operation.HvacStop, null);
+        }
+
+        if (!HasExactly(attributes, "action", "targetTemperature") || !IsString(attributes.GetProperty("action"), "start"))
+        {
+            return Problem($"the hvac-start body must be {Shape}.");
+        }
+
+        var temperature = attributes.GetProperty("targetTemperature");
+        var raw = temperature.GetRawText();
+        if (temperature.ValueKind != JsonValueKind.Number || !raw.All(char.IsAsciiDigit)
+            || !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var degrees)
+            || degrees is < MinTemperature or > MaxTemperature)
+        {
+            return Problem($"targetTemperature must be an integer from {MinTemperature} to {MaxTemperature}, not {raw}.");
+        }
+
+        return (Operation.HvacStart, null);
+    }
+
+    private static bool HasExactly(JsonElement element, params string[] names) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal)
+            .SequenceEqual(names.Order(StringComparer.Ordinal));
+
+    private static bool IsString(JsonElement element, string value) =>
+        element.ValueKind == JsonValueKind.String && element.GetString() == value;
+
+    private static (Operation? Operation, string? Problem) Problem(string reason) => (null, reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected {Method} {Path}: {Reason}")]
+    private static partial void LogRejected(ILogger logger, string method, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Method} {Path} → {Status}")]
+    private static partial void LogServed(ILogger logger, string method, string path, int status);
+
+    private sealed record Reply(int Status, string ContentType, string Body, bool IsRejection = false)
+    {
+        public static Reply Rejected(string reason) =>
+            new(StatusCodes.Status400BadRequest, "text/plain; charset=utf-8", $"FakeRenault: {reason}", IsRejection: true);
+
+        public static Reply Json(FixtureResponse fixture) =>
+            new(fixture.Status, "application/json; charset=utf-8", fixture.Body);
+    }
+}

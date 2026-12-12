@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>FakeRenault</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!--
+    Read from the content root (this folder under `dotnet run` and WebApplicationFactory), never from
+    bin: the API reads this same credential file, and copies would also land in the output of every
+    test project that hosts the simulator, next to the API's own appsettings.json.
+  -->
+  <ItemGroup>
+    <Content Update="appsettings.json;fake-credentials.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>

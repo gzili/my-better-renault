@@ -3,6 +3,7 @@
     <Project Path="src/MyBetterRenault.Api/MyBetterRenault.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FakeRenault/FakeRenault.csproj" />
     <Project Path="tests/FakeRenaultCli/FakeRenaultCli.csproj" />
     <Project Path="tests/MyBetterRenault.Api.Tests/MyBetterRenault.Api.Tests.csproj" />
   </Folder>
