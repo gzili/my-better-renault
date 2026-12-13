@@ -5,7 +5,7 @@
 The official My Renault app sends a remote command (e.g. start climate preconditioning), spins
 for about 90 seconds and then reports "no vehicle response" — even though the car obeyed within
 seconds. There is no way to stop preconditioning from the app at all. The underlying Renault
-APIs, reached through the community `renault-api` CLI, respond within seconds and can both start
+APIs (the ones the community `renault-api` project talks to) respond within seconds and can both start
 and cancel HVAC.
 
 ## User
@@ -26,7 +26,7 @@ Technical, comfortable with SSH for rare maintenance.
 
 - HVAC status, start (with a target temperature), stop.
 - Battery level and estimated range.
-- Blocking screen for misconfiguration (CLI missing, not logged in).
+- Blocking screen for misconfiguration (Renault settings unreadable, not logged in).
 - Installable to the home screen (web manifest only).
 
 ## Non-goals (v1)
@@ -83,8 +83,8 @@ spec for content and copy. Intent behind them:
 
 ## Timing expectations
 
-- Status and battery appear within ~3–6 s of opening (each CLI call takes ~2.8 s on the Pi and they run one at a time).
-- A command is sent within ~3–5 s.
+- Status and battery appear after one Renault round trip per card, in parallel (plus a login-token exchange about every 15 minutes).
+- A command is sent within one Renault round trip.
 - Confirmation typically arrives 10–30 s after sending; the app gives up waiting after 60 s and says so honestly.
 
 ## Success criteria

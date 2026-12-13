@@ -28,7 +28,7 @@ export const BATTERY_STATUS: BatteryStatus = {
 };
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
-  cli_unavailable: 503,
+  renault_not_configured: 503,
   auth_required: 503,
   busy: 503,
   rate_limited: 429,

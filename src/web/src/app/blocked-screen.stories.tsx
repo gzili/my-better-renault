@@ -15,4 +15,4 @@ type Story = StoryObj<typeof meta>;
 
 export const AuthRequired: Story = {};
 
-export const CliUnavailable: Story = { args: { code: "cli_unavailable" } };
+export const RenaultNotConfigured: Story = { args: { code: "renault_not_configured" } };

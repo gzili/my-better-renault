@@ -1,7 +1,9 @@
-# Renault CLI contract
+# Renault contract
 
-Everything the app relies on about the `renault-api` CLI and the Renault APIs behind it. This is
-the only place Renault's quirks are documented; code comments link here.
+Everything the app relies on about Renault's APIs (Gigya for auth, Kamereon for the car) and the
+`renault-api` CLI that logs in. This is the only place Renault's quirks are documented; code
+comments link here. The requests copy what renault-api (pinned version below) sends
+([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)).
 
 All samples are sanitized: VIN → `VF1AAAAA000000000`, account ID → `ACCOUNT_ID`.
 
@@ -10,48 +12,73 @@ All samples are sanitized: VIN → `VF1AAAAA000000000`, account ID → `ACCOUNT_
 | Item | Value |
 |---|---|
 | Package | `renault-api[cli]` (the `[cli]` extra is required — without it `click` is missing) |
-| Pinned version | `0.6.3` — upgrades are deliberate (`uv tool upgrade`), because our parsers depend on the output |
+| Pinned version | `0.6.3` — upgrades are deliberate (`uv tool upgrade`): the app depends on the credential file's keys and copies the CLI's requests |
 | Python | system Python 3.13 on the Pi (`--python /usr/bin/python3`) |
 | Install-time prerequisites on the Pi | `gcc`, `python3-dev` (`regex` has no 32-bit ARM wheel and compiles from source) |
-| Executable | `/var/lib/my-better-renault/.local/bin/renault-api` (app setting `Renault:CliPath`) |
+| Used for | `renault-api login` and `renault-api settings`, by hand, as the service user. The app never runs it |
 
 Provisioning steps are in [deployment.md](deployment.md#5-renault-api-cli).
 
-## Configuration ownership
+## Credential file
 
-The CLI owns all Renault configuration ([ADR 0002](adr/0002-cli-owns-renault-config-and-auth.md)):
-locale, login token (a long-lived token that acts as a refresh token — the password is not
-stored), account ID and VIN are set once with `renault-api login` and the CLI's settings, as the
-service user. The app passes no account, VIN or locale arguments. In `http get` paths the CLI
-substitutes the `{account_id}` and `{vin}` placeholders from its own config.
+`~/.credentials/renault-api.json`, written by the CLI, read-only for the app (app setting
+`Renault:CredentialFile`). A flat JSON object of strings.
 
-## Global flags
+| Key | Written by | Used for |
+|---|---|---|
+| `gigya-root-url`, `gigya-api-key` | every CLI run, for the configured locale | the Gigya JWT fetch |
+| `kamereon-root-url`, `kamereon-api-key` | every CLI run, for the configured locale | Kamereon requests |
+| `country` | every CLI run, for the configured locale | the `country` query of every Kamereon request |
+| `gigya_login_token` | `renault-api login` | the Gigya JWT fetch; long-lived, acts as a refresh token (the password is never stored) |
+| `accound-id` (sic, the CLI's spelling) | `renault-api settings`, or answering yes to the CLI's "save?" prompt | Kamereon paths |
+| `vin` | the same | Kamereon paths |
 
-- `--json`: always passed by the app. Output is real JSON.
-- `--log`: **never** passed by the app. Writes raw request/response bodies (and possibly tokens) to a log file. Useful only for manual investigation (it is how the endpoint paths below were found).
+The app ignores every other key (`locale`, the CLI's own `gigya_jwt`, `gigya_person_id`, device
+IDs, …). A missing login token is `auth_required`; anything else missing or unreadable is
+`renault_not_configured`.
 
-## Commands used by the app
+**The "save?" trap:** the CLI asks whether to save the account and VIN it used, and the default is
+**no**. Answer yes, or run `renault-api settings`, or the app has no account or VIN.
 
-| Operation | CLI arguments | Renault endpoint | Success output |
-|---|---|---|---|
-| HVAC status | `--json http get "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status"` | `car-adapter/v1/…/hvac-status` | Kamereon envelope (below) |
-| Battery status | `--json http get "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v2/cars/{vin}/battery-status"` | `car-adapter/v2/…/battery-status` | Kamereon envelope (below) |
-| HVAC start | `--json hvac start --temperature <N>` | unverified; capture with `--log` (M1 probe) | `{}` |
-| HVAC stop | `--json hvac cancel` | unverified; capture with `--log` (M1 probe) | `{}` |
+## Gigya JWT fetch
+
+- `POST {gigya-root-url}/accounts.getJWT`, form-encoded: `ApiKey`, `login_token`,
+  `fields=data.personId,data.gigyaDataCenter`, `expiration=900`.
+- Success: `errorCode: 0` (a number) and the JWT in `id_token`. The JWT's payload has numeric `iat`
+  and `exp`; `exp − iat` was observed as 900 s on the Pi (the requested `expiration` is honoured).
+  The app keeps the JWT in memory and fetches a new one 60 s before `exp − iat` runs out.
+- Errors: `errorCode` ≠ 0, whatever the HTTP status (renault-api checks the code first).
+  `403005` and `403013` reject the login token (fixtures under `upstream/gigya/`).
+
+## Kamereon requests
+
+- Base: `{kamereon-root-url}/commerce/v1/accounts/{accound-id}/kamereon/kca/car-adapter`.
+- Every request carries the query `country={country}` and the headers
+  `Content-Type: application/vnd.api+json` (GETs included, with an empty body), `apikey:
+  {kamereon-api-key}` and `x-gigya-id_token: {jwt}`.
+- Errors: `errors[0].errorCode` in the body; renault-api checks it before the HTTP status.
+
+| Operation | Request | Success |
+|---|---|---|
+| HVAC status | `GET {base}/v1/cars/{vin}/hvac-status` | Kamereon envelope (below) |
+| Battery status | `GET {base}/v2/cars/{vin}/battery-status` | Kamereon envelope (below) |
+| HVAC start | `POST {base}/v1/cars/{vin}/actions/hvac-start` with `{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}` | 2xx; body logged, not parsed |
+| HVAC stop | the same URL with `{"data":{"type":"HvacStart","attributes":{"action":"stop"}}}` | 2xx; body logged, not parsed |
 
 Notes:
 
-- The simulated car (`tests/FakeRenaultCli`, [ADR 0008](adr/0008-development-runs-against-a-simulated-car.md)) accepts exactly these argument lists and rejects everything else. Change it together with this table.
-- There is **no dedicated CLI command for HVAC status**; the generic `http get` is the documented route. One path constant per endpoint: **API versions differ per endpoint** (`v1` for HVAC, `v2` for battery).
-- `--temperature` is **required** by `hvac start`. The app always sends it (18–25, whole degrees).
-- Commands return `{}` — they carry no information, so the app ignores command stdout. Exit code 0 means Renault **accepted** the command, not that the car executed it.
-- Commands are **idempotent** in practice: sending `cancel` twice returned `{}` both times.
-- **Never used:** `renault-api status` (aggregates battery, cockpit, **location/GPS** and HVAC into one flattened object, ~4 Renault calls per invocation). The CLI also offers a generic `http post`; the app uses the dedicated `hvac` subcommands instead.
+- **API versions differ per endpoint** (`v1` for HVAC, `v2` for battery): one path constant per endpoint.
+- `targetTemperature` is an integer, like the CLI sends it. The app always sends one (18–25).
+- Stop is the `stop` action on the `hvac-start` endpoint: what renault-api 0.6.3 sends for this car's model (`R5E1VE`, `kca-stop` mode), verified with the CLI in M9. Hard-coded: there is one car.
+- A 2xx on a command means Renault **accepted** it, not that the car executed it. Commands are **idempotent** in practice: stopping twice succeeded both times.
+- No capture of our own command responses yet; the simulator serves renault-api's (`upstream/kamereon/hvac-start.*.json`).
+- **Never used:** `renault-api status` or any location endpoint (GPS).
+- The simulated Renault (`tests/FakeRenault`, [ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)) accepts exactly these requests and rejects everything else. Change it together with this section.
 
 ## Parsing
 
 Strict by default. Every attribute the app reads is required, non-null and of the observed type,
-and `hvacStatus` is `on` or `off`. Exit 0 with output that breaks this (not JSON, no
+and `hvacStatus` is `on` or `off`. A status read's 2xx that breaks this (not JSON, no
 `data.attributes`, a missing, null or mistyped field, another `hvacStatus` value) is
 `unexpected_response`. Attributes the app doesn't read are ignored, and logged like the rest.
 
@@ -66,7 +93,7 @@ fixtures.
 
 ## HVAC status
 
-Response (raw Kamereon envelope, as printed by `http get`):
+Response (the Kamereon envelope, as captured through the CLI's `http get`):
 
 ```json
 {
@@ -153,37 +180,39 @@ the Pi's clock for logic.
 
 | Scenario | Observation |
 |---|---|
-| `hvac start` on a car asleep overnight | status flipped to `on` after ~10–30 s |
-| `hvac cancel` | status flipped to `off` in < 10 s |
+| Start on a car asleep overnight | status flipped to `on` after ~10–30 s |
+| Stop | status flipped to `off` in < 10 s |
 | HVAC left running | switched itself off within ~26 min (exact duration unknown) |
 | Official app used in parallel | state changes appear in our status; the app must not assume it is the only controller |
 | Remote HVAC running, driver enters car | cockpit shows climate as inactive; expected for remote preconditioning |
 
-## Performance (Pi 3B+)
-
-| Measurement | Time |
-|---|---|
-| Full `http get hvac-status` call | ~2.7–2.9 s (`user` ~2.2 s) |
-| `import renault_api.cli.__main__` | ~2.4–2.7 s |
-| `import renault_api.renault_client` (core only) | ~2.1–2.3 s |
-
-~80 % of a call is Python import time, dominated by the core library's dependencies (`aiohttp`,
-`marshmallow`, `typeguard`), not the CLI extras. A slimmer Python shim would save only ~0.3 s and
-was rejected; only a native .NET client (see roadmap) removes the cost.
-
 ## Errors
 
-**Not yet captured.** Needed (roadmap M1): stdout, stderr and exit code for an expired/invalid
-login, a wrong VIN, Renault unavailable, rate limiting if it can be provoked safely, and a broken
-install (e.g. a venv without the `[cli]` extra; needs no car). Until
-then, the backend maps any non-zero exit to `upstream_error` and a missing executable to
-`cli_unavailable`.
+Classification, in order, keyed on Renault's error codes, not HTTP statuses (no source records
+the statuses that come with them). Rules exist only for observed responses (our captures or
+renault-api's fixtures). The tests are the spec: `RenaultErrorClassifierTests`,
+`GigyaJwtProviderTests`, `CredentialFileTests`.
 
-## Open probes (roadmap M1)
+| Response | Code |
+|---|---|
+| Credential file missing, unreadable, not JSON, or a setting missing | `renault_not_configured` |
+| No login token in the file; Gigya `errorCode` 403005 or 403013 | `auth_required` |
+| Any other Gigya `errorCode` ≠ 0, a non-JSON Gigya response, a JWT without usable `iat`/`exp` | `upstream_error` |
+| Kamereon `err.func.wired.unauthorized` on a non-2xx | fetch a new JWT and retry once; rejected again → `upstream_error` |
+| Kamereon `err.func.wired.overloaded` on a non-2xx | `rate_limited` |
+| Any other non-2xx (HTML 502s included), network failures | `upstream_error` |
+| The operation timeout exceeded | `upstream_timeout` |
+| A status read's 2xx that breaks [the parsing rule](#parsing) | `unexpected_response` |
 
-1. **Target temperature:** with `--log`, confirm `--temperature` is sent in the request body; check whether Renault rejects 17 and 26; run 18 vs 25 sessions and compare outside conditions/feel to see whether the car honours the target.
-2. **Command request bodies:** record the sanitized JSON bodies sent for `hvac start` and `hvac cancel` (needed for a future native client).
-3. **Error outputs:** as listed above.
+**Not yet captured from our car** (see [open probes](#open-probes)): the HTTP statuses of these
+errors, a wrong VIN, a missing `apikey`.
+
+## Open probes
+
+1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target.
+2. **Command responses:** sanitized start and stop response bodies, from the app's log on the first real use.
+3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
+4. **Timing:** real per-call durations from the operation log line on the Pi, to replace "one round trip" in the docs with figures.
 
 ## Fixtures
 
@@ -191,7 +220,7 @@ Fixtures are HTTP responses: a body plus a mandatory sibling `.meta.json` record
 from ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#fixtures)).
 `FixtureMetaTests` enforces the meta format and the layout; its failure messages say what to fix.
 
-- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated car prints the `kamereon/hvac-status` on/off and `kamereon/battery-status.unplugged` bodies verbatim.
+- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm).
 - **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. The current ones came through `renault-api http get --json`, which re-serializes Renault's body (one line, Python's float formatting), so they are not Renault's raw bytes.
 - **renault-api's fixtures:** only under `upstream/<service>/`, copied byte-for-byte with `git show v<version>:<path>` from the pinned version. Meta: `{ "source": "upstream", "status": null, "upstream": { "version": "…", "path": "…" } }`. They record no HTTP status, so whoever serves one passes it (`Fixtures.Response(name, status)`). Our own capture of the same case replaces the upstream one.
 - Never invent fields or values. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.

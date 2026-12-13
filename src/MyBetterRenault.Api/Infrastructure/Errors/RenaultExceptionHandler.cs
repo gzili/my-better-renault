@@ -6,7 +6,7 @@ namespace MyBetterRenault.Api.Infrastructure.Errors;
 /// <summary>
 /// <see cref="RenaultException"/> → ProblemDetails with its <c>code</c>. Written through
 /// <see cref="IProblemDetailsService"/> so <c>CustomizeProblemDetails</c> still runs. Never echoes
-/// the exception message or stderr; the client has already logged the details.
+/// the exception message; the client has already logged the details.
 /// </summary>
 internal sealed class RenaultExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
 {

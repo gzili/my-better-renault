@@ -15,7 +15,7 @@ internal static class HvacStatusMapping
             },
             LastUpdateTime: attributes.LastUpdateTime.UtcDateTime,
             // Renault's "internalTemperature" is the OUTSIDE temperature. Do not "fix" this; the
-            // evidence is in docs/renault-cli-contract.md#internaltemperature-is-outside-temperature.
+            // evidence is in docs/renault-contract.md#internaltemperature-is-outside-temperature.
             OutsideTemperature: attributes.InternalTemperature,
             SocThreshold: attributes.SocThreshold);
 }

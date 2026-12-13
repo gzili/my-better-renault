@@ -26,8 +26,8 @@ internal static class HvacEndpoints
         return endpoints;
     }
 
-    // The request's abort token: a status query is pointless once the client has gone, so the CLI
-    // process is killed (commands must not do this; see AGENTS.md "Cancellation").
+    // The request's abort token: a status query is pointless once the client has gone, so the
+    // Renault request is cancelled (commands must not do this; see IRenaultClient).
     private static async Task<Ok<HvacStatusResponse>> GetStatusAsync(
         IRenaultClient renault, CancellationToken cancellationToken) =>
         TypedResults.Ok(HvacStatusMapping.ToResponse(await renault.GetHvacStatusAsync(cancellationToken)));

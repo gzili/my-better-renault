@@ -20,7 +20,7 @@ import {
 import { server } from "@/test/msw-server";
 import { renderHookWithAppProviders } from "@/test/render-with-app-providers";
 
-/** Simulated CLI latency per request. */
+/** Simulated Renault latency per request, deliberately slow. */
 const LATENCY_MS = 3_000;
 
 /** Advances fake time and lets every promise and render it unblocks settle. */

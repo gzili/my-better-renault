@@ -8,7 +8,7 @@ describe("shouldRetryQuery", () => {
   });
 
   it.each([
-    "cli_unavailable",
+    "renault_not_configured",
     "auth_required",
     "rate_limited",
     "busy",
@@ -47,14 +47,14 @@ describe("createQueryClient", () => {
     return onBlocked;
   }
 
-  it.each(["cli_unavailable", "auth_required"] as const)(
+  it.each(["renault_not_configured", "auth_required"] as const)(
     "blocks the app when a query fails with %s",
     async (code) => {
       expect(await failQuery(new ApiError(503, code))).toHaveBeenCalledWith(code);
     },
   );
 
-  it.each(["cli_unavailable", "auth_required"] as const)(
+  it.each(["renault_not_configured", "auth_required"] as const)(
     "blocks the app when a mutation fails with %s",
     async (code) => {
       expect(await failMutation(new ApiError(503, code))).toHaveBeenCalledWith(code);

@@ -28,30 +28,6 @@
   </ItemGroup>
 
   <!--
-    The simulated car that Development runs against (ADR 0008): built with the API and copied into
-    $(OutDir)fake-renault-cli/, where appsettings.Development.json points Renault:CliPath.
-    Never shipped: ReferenceOutputAssembly=false keeps it out of the API's references and publish
-    output (don't flip it), and RID-specific builds (the Pi's linux-arm publish) skip it entirely.
-  -->
-  <PropertyGroup>
-    <IncludeFakeRenaultCli Condition="'$(RuntimeIdentifier)' == '' and '$(_IsPublishing)' != 'true'">true</IncludeFakeRenaultCli>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(IncludeFakeRenaultCli)' == 'true'">
-    <ProjectReference Include="../../tests/FakeRenaultCli/FakeRenaultCli.csproj" ReferenceOutputAssembly="false" />
-  </ItemGroup>
-
-  <Target Name="CopyFakeRenaultCli" AfterTargets="Build" Condition="'$(IncludeFakeRenaultCli)' == 'true'">
-    <MSBuild Projects="../../tests/FakeRenaultCli/FakeRenaultCli.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
-      <Output TaskParameter="TargetOutputs" ItemName="_FakeRenaultCliTargetPath" />
-    </MSBuild>
-    <ItemGroup>
-      <_FakeRenaultCliFile Include="%(_FakeRenaultCliTargetPath.RootDir)%(_FakeRenaultCliTargetPath.Directory)**" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_FakeRenaultCliFile)" DestinationFiles="@(_FakeRenaultCliFile->'$(OutDir)fake-renault-cli/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-  </Target>
-
-  <!--
     SPA build (ADR 0006). Runs on `dotnet publish` (or with -p:BuildSpa=true): installs and builds
     src/web, copies dist/ into wwwroot, and re-registers wwwroot as content *before* static web
     assets are discovered, so MapStaticAssets serves the fresh build.

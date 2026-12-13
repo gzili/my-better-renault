@@ -11,7 +11,7 @@ export function RefreshFab() {
       refreshing={refreshing}
       onRefresh={() => {
         // Every query on the page, so app/ needs no feature imports. cancelRefetch: false joins an
-        // in-flight fetch (a confirmation poll) instead of aborting it, which would kill its CLI process.
+        // in-flight fetch (a confirmation poll) instead of aborting it, which would waste its Renault request.
         void queryClient.refetchQueries({ type: "active" }, { cancelRefetch: false });
       }}
     />

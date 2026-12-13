@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <!-- Development's two processes (ADR 0010): the simulated Renault, then the API pointed at it. -->
+  <configuration default="false" name="FakeRenault + Api" type="CompoundRunConfigurationType">
+    <toRun name="FakeRenault" type="DotNetProject" />
+    <toRun name="Api (simulated car)" type="LaunchSettings" />
+    <method v="2" />
+  </configuration>
+</component>

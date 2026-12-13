@@ -2,7 +2,7 @@ using MyBetterRenault.Api.Infrastructure.Renault;
 
 namespace MyBetterRenault.Api.Tests.Renault;
 
-// Inputs are obviously fake. When M1 captures real error stderr, add sanitized cases here.
+// Inputs are obviously fake. When real Renault error bodies are captured, add sanitized cases here.
 public sealed class LogRedactorTests
 {
     [Theory]

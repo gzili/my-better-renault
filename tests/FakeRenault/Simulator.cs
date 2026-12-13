@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace FakeRenault;
@@ -98,7 +99,7 @@ public sealed partial class Simulator(
         var now = time.GetUtcNow();
         if (state.Pending is { } pending && pending.At <= now)
         {
-            state = state with { Hvac = pending.Hvac, Pending = null };
+            state = state with { Hvac = pending.Hvac, Pending = null, HvacChangedAt = pending.At };
         }
 
         var service = isGigya ? SimulatedFailure.Gigya : SimulatedFailure.Kamereon;
@@ -118,7 +119,7 @@ public sealed partial class Simulator(
                 reply = FetchJwt(state.JwtLifetimeSeconds);
                 break;
             case Operation.HvacStatus:
-                reply = Reply.Json(fixtures.Response($"kamereon/hvac-status.{state.Hvac}.json"));
+                reply = HvacStatus(state);
                 break;
             case Operation.BatteryStatus:
                 // Not state: always the unplugged capture.
@@ -130,7 +131,7 @@ public sealed partial class Simulator(
                 if (state.ConfirmCommands)
                 {
                     state = state.ConfirmAfterSeconds == 0
-                        ? state with { Hvac = target, Pending = null }
+                        ? state with { Hvac = target, Pending = null, HvacChangedAt = now }
                         : state with { Pending = new PendingChange(target, now.AddSeconds(state.ConfirmAfterSeconds)) };
                 }
 
@@ -145,6 +146,31 @@ public sealed partial class Simulator(
         stateFile.Save(state);
         return reply;
     }
+
+    // The capture of the current state; after a command took effect, with only its lastUpdateTime
+    // patched (as text, so every other byte stays the capture's) to when that happened.
+    private Reply HvacStatus(CarState state)
+    {
+        var capture = fixtures.Response($"kamereon/hvac-status.{state.Hvac}.json");
+        if (state.HvacChangedAt is not { } changedAt)
+        {
+            return Reply.Json(capture);
+        }
+
+        // The captures' format: UTC, whole seconds, "Z".
+        var timestamp = changedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var matches = LastUpdateTime().Matches(capture.Body);
+        if (matches.Count != 1)
+        {
+            throw new InvalidOperationException($"FakeRenault: the hvac-status.{state.Hvac} capture has {matches.Count} lastUpdateTime fields, not 1.");
+        }
+
+        var body = LastUpdateTime().Replace(capture.Body, $"${{prefix}}{timestamp}\"");
+        return Reply.Json(capture with { Body = body });
+    }
+
+    [GeneratedRegex("""(?<prefix>"lastUpdateTime":\s*")[^"]*"(?=\s*[,}])""")]
+    private static partial Regex LastUpdateTime();
 
     // renault-api's success fixture with this process's JWT patched in.
     private Reply FetchJwt(int lifetimeSeconds)

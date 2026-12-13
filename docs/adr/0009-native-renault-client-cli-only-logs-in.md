@@ -11,7 +11,7 @@ The app reaches Renault by running the `renault-api` CLI once per request, one p
 a call now spends 3.5–4 s in the CLI instead of the ~2.8 s first measured. The home page's two
 status reads are serialized behind the process semaphore, so a load or refresh takes 7–8 s.
 
-Most of that time is local: Python start-up, plus a Gigya JWT mint whenever the JWT cached in the
+Most of that time is local: Python start-up, plus a Gigya JWT fetch whenever the JWT cached in the
 CLI's credential file is older than its 15 minutes, which is nearly every first load. The requests
 themselves are simple:
 
@@ -20,7 +20,7 @@ themselves are simple:
 - **Kamereon** is plain HTTPS with an API key and that JWT in headers, returning the same JSON the
   CLI prints.
 
-renault-api serializes only JWT minting and runs Kamereon requests concurrently. The one-process
+renault-api serializes only JWT fetches and runs Kamereon requests concurrently. The one-process
 rule exists because of the CLI: every process rewrites the credential file (non-atomic,
 truncating `open("w")`) when it stores a fresh JWT, and the Pi has 1 GB of RAM.
 
@@ -75,13 +75,13 @@ Classification, in order. Rules exist only for observed responses: our own captu
 renault-api's fixtures.
 
 - Any other Gigya `errorCode` ≠ 0, or a non-JSON Gigya response → `upstream_error`.
-- Kamereon `err.func.wired.unauthorized` on a non-2xx → drop the JWT, mint, retry once (below).
+- Kamereon `err.func.wired.unauthorized` on a non-2xx → drop the JWT, fetch a new one, retry once (below).
   Rejected again with a fresh JWT → `upstream_error`: Gigya just accepted the token, so re-login
   is not the obvious fix, and a blocking code would trap a transient glitch.
 - Kamereon `err.func.wired.overloaded` on a non-2xx → `rate_limited`.
 - Any other non-2xx (including non-JSON bodies such as an HTML 502) and network failures →
   `upstream_error`.
-- The operation budget exceeded → `upstream_timeout`.
+- The operation timeout exceeded → `upstream_timeout`.
 - A read's 2xx without a Kamereon envelope, or with attributes that fail strict reading →
   `unexpected_response`. A command's 2xx is success; its body is logged, not parsed.
 
@@ -90,26 +90,26 @@ no source records the statuses that come with these codes.
 
 ### JWT
 
-- Minted with `accounts.getJWT` (`expiration=900`) and held in memory only.
-- Its lifetime is the token's `exp − iat`, measured from the mint on the app's monotonic clock
+- Fetched with `accounts.getJWT` (`expiration=900`) and held in memory only.
+- Its lifetime is the token's `exp − iat`, measured from the fetch on the app's monotonic clock
   (`TimeProvider`), and it is treated as stale 60 s early. Both claims come from Gigya's clock, so
   skew between Gigya and the Pi cancels out, and the Pi's clock jumping at boot doesn't matter. A
-  token without `iat` or `exp` is a failed mint (`upstream_error`).
-- Minting is single-flight. Concurrent callers await one shared mint, which no single caller's
+  token without `iat` or `exp` is a failed fetch (`upstream_error`).
+- Fetching is single-flight. Concurrent callers await one shared fetch, which no single caller's
   cancellation aborts.
 - `Invalidate(jwt)` drops the cached JWT only if it is still the rejected one, so two concurrent
-  401s cause one mint.
+  401s cause one fetch.
 - **The 401 retry** happens once, for reads and commands alike. A request rejected by the auth
   check never reached the car adapter, so retrying a command cannot send it twice. No other
   failure is retried in the backend; for a command, it may have reached the car.
 
 ### Concurrency and limits
 
-- Status reads run concurrently with no gate.
-- Commands go through one gate among themselves; waiting longer than 30 s → `busy`. A start and a
+- Status reads run concurrently with no queue.
+- Commands go through one command queue among themselves; waiting longer than 30 s → `busy`. A start and a
   stop never race.
-- Each operation gets **one 30 s budget**, covering the mint, the request and the retry →
-  `upstream_timeout`. `HttpClient.Timeout` is infinite, so the budget is the only timeout.
+- Each operation gets **one 30 s operation timeout**, covering the JWT fetch, the request and the retry →
+  `upstream_timeout`. `HttpClient.Timeout` is infinite, so the operation timeout is the only timeout.
 - Status reads cancel with the HTTP request. Commands never cancel: a half-sent command is the
   worst outcome.
 - No rate cap, status caching or request coalescing in the backend. The frontend's closed list of
@@ -135,7 +135,7 @@ no source records the statuses that come with these codes.
   account ID and VIN, and headers carry the API key and JWT.
 - **One `Information` line per operation:**
   - the operation;
-  - total, mint and Kamereon durations;
+  - total, JWT and Kamereon durations;
   - the number of attempts;
   - Kamereon's HTTP status and `errorCode`;
   - our error code;
@@ -144,12 +144,12 @@ no source records the statuses that come with these codes.
 
   The request body replaces the old `temperature` field, so each operation logs exactly its own
   arguments.
-- **One line per Gigya mint:** duration, outcome, and the granted lifetime.
+- **One line per Gigya JWT fetch:** duration, outcome, and the granted lifetime.
 - **A `Warning` on failure:** the redacted, truncated Kamereon error body. Gigya bodies are never
   logged, because success bodies are the token; Gigya's `errorCode` and `errorDetails` are logged
   as fields instead.
 - **Never logged:** URLs, headers, the credential file's values, the login token, the JWT. A test
-  enforces this across every log category during a full mint, 401 and retry sequence.
+  enforces this across every log category during a full JWT fetch, 401 and retry sequence.
 
 ### Health endpoint
 
@@ -200,7 +200,7 @@ forbidden. A test enforces the meta format.
 - **Hard-code Renault URLs and API keys in the app.** They are public constants in renault-api, but
   the CLI's file already holds them per locale. Keeping one source means a CLI upgrade, not an app
   change, handles a key rotation.
-- **Write the minted JWT back to the credential file** to share it with the CLI. Saves an
+- **Write the fetched JWT back to the credential file** to share it with the CLI. Saves an
   occasional Gigya call for manual CLI use, but reintroduces the write race with the CLI's own
   non-atomic writes.
 - **Re-read the file only after Gigya rejects the token.** Misses settings fixes, which Gigya never
@@ -217,7 +217,7 @@ forbidden. A test enforces the meta format.
 - **Treat a second 401 with a fresh JWT as `auth_required`.** Blocks the app over what is more
   likely a Kamereon glitch, with a fix that wouldn't help.
 - **A per-call timeout, or separate read and command timeouts.** A per-call 30 s lets one
-  operation take ~2 minutes across mint and retry. Separate values add tuning without a measured
+  operation take ~2 minutes across JWT fetch and retry. Separate values add tuning without a measured
   need.
 - **Keep a global semaphore for reads, or another backend rate cap.** The semaphore's reasons were
   the credential file and process RAM, and neither applies to in-memory HTTP calls. A cap would be

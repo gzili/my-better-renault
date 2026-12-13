@@ -13,7 +13,7 @@ export type DisplayErrorCode = Exclude<ApiErrorCode, BlockingErrorCode> | "unkno
 export function toDisplayErrorCode(error: unknown): DisplayErrorCode | null {
   if (!(error instanceof ApiError)) return "network";
   const { code } = error;
-  return code === "cli_unavailable" || code === "auth_required" ? null : code;
+  return code === "renault_not_configured" || code === "auth_required" ? null : code;
 }
 
 /** One statement per code, reused on every surface; the user decides what to do next. */

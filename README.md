@@ -22,10 +22,11 @@ which the official app does not offer.
 phone ──HTTPS (Tailscale)──▶ Raspberry Pi
                               └─ ASP.NET Core (127.0.0.1:5080)
                                   ├─ serves the React SPA
-                                  └─ /api/* ──spawns──▶ renault-api CLI ──▶ Renault cloud ──▶ car
+                                  └─ /api/* ──HTTPS──▶ Renault cloud (Gigya, Kamereon) ──▶ car
 ```
 
-- **Backend:** .NET 10 minimal APIs; runs the `renault-api` CLI one call at a time.
+- **Backend:** .NET 10 minimal APIs calling Renault's APIs directly. The community `renault-api`
+  CLI is only used, by hand, to log in; the backend reads the credential file it writes.
 - **Frontend:** React 19 + TypeScript, Vite, TanStack Query, Tailwind v4 + shadcn/ui; dark-only, mobile-first.
 - **Hosting:** Raspberry Pi 3B+ (32-bit DietPi), exposed only through `tailscale serve`. There is no
   login: whoever can reach the URL can control the car, so keep it on a private network.
@@ -34,7 +35,7 @@ phone ──HTTPS (Tailscale)──▶ Raspberry Pi
 
 - [Product](docs/product.md) — scope and UX
 - [Architecture](docs/architecture.md)
-- [Renault CLI contract](docs/renault-cli-contract.md)
+- [Renault contract](docs/renault-contract.md)
 - [Deployment](docs/deployment.md)
 - [Roadmap](docs/roadmap.md)
 - [Decision records](docs/adr/README.md)
@@ -43,9 +44,15 @@ This project is written by AI agents; [AGENTS.md](AGENTS.md) is their entry poin
 
 ## Development quick start
 
-Requires the .NET 10 SDK, Node 26 and pnpm. Development runs against a simulated car
-(`.fake-car/state.json`); to use the real `renault-api` on your PATH, launch the backend with the
-`real-car` profile ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)).
+Requires the .NET 10 SDK, Node 26 and pnpm. Development runs against a simulated Renault
+(`tests/FakeRenault`, state in `.fake-car/state.json`), started before the backend; in Rider, the
+`FakeRenault + Api` run configuration starts both. To reach the real car with the credential file
+`renault-api login` wrote, launch the backend with the `real-car` profile
+([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)).
+
+```powershell
+dotnet run --project tests/FakeRenault
+```
 
 ```powershell
 dotnet watch --project src/MyBetterRenault.Api

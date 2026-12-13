@@ -8,8 +8,8 @@ using MyBetterRenault.Api.Infrastructure.Renault;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Untracked per-developer overrides. Never a real CliPath: that would make every launch, an
-// agent's included, reach the car. The real CLI is opt-in per launch (real-car profile, ADR 0008).
+// Untracked per-developer overrides. Never a CredentialFile: that would make every launch, an
+// agent's included, reach the car. Real Renault is opt-in per launch (real-car profile, ADR 0010).
 builder.Configuration.AddJsonFile(
     $"appsettings.{builder.Environment.EnvironmentName}.local.json", optional: true, reloadOnChange: true);
 
@@ -27,11 +27,6 @@ if (!isGeneratingOpenApiDocument)
     renaultOptions.ValidateOnStart();
 }
 
-if (builder.Environment.IsDevelopment() && !isGeneratingOpenApiDocument)
-{
-    builder.ResetFakeCar();
-}
-
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
@@ -39,9 +34,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     // types) say `number | string`. Numbers are numbers.
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
-builder.Services.AddSingleton(CliRunnerLimits.Default);
-builder.Services.AddSingleton<ICliProcessRunner, ProcessCliRunner>();
-builder.Services.AddSingleton<IRenaultClient, CliRenaultClient>();
+builder.Services.AddRenaultClient();
 
 // Development defaults to throwing on binding failures (a 500-ish developer page); keep the
 // production behaviour everywhere so bad bodies are always our `validation` ProblemDetails.

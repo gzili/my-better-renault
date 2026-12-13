@@ -17,7 +17,7 @@
       "applicationUrl": "http://127.0.0.1:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "Renault__CliPath": "renault-api"
+        "Renault__CredentialFile": "%USERPROFILE%\\.credentials\\renault-api.json"
       }
     }
   }

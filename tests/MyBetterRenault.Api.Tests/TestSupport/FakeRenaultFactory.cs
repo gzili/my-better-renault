@@ -23,7 +23,8 @@ public sealed class FakeRenaultFactory : WebApplicationFactory<FakeRenault.Progr
 
     private readonly string _directory = Directory.CreateTempSubdirectory("fake-renault-").FullName;
 
-    public FakeTimeProvider Time { get; } = new();
+    // After the captures' own timestamps, as the real clock is: a state change is reported as later.
+    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 12, 8, 0, 0, TimeSpan.Zero));
 
     public string StateFile => Path.Combine(_directory, "state.json");
 

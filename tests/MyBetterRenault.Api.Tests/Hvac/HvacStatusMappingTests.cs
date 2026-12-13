@@ -48,7 +48,7 @@ public sealed class HvacStatusMappingTests
     [Fact]
     public void Status_maps_internal_temperature_to_outside_temperature()
     {
-        // Renault's internalTemperature is the outside temperature (docs/renault-cli-contract.md).
+        // Renault's internalTemperature is the outside temperature (docs/renault-contract.md).
         var response = HvacStatusMapping.ToResponse(
             new HvacStatusAttributes(-7.0, KamereonHvacStatus.Off, 15.0, LastUpdateTime));
 

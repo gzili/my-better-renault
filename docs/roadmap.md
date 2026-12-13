@@ -11,21 +11,19 @@ This doc set: `AGENTS.md` files, product, architecture, CLI contract, deployment
 ## M1 — Probes and fixtures (user-driven)
 
 The user runs the commands; an agent sanitizes outputs into `tests/fixtures/` and updates
-[renault-cli-contract.md](renault-cli-contract.md). Agents never send car commands themselves.
+[renault-contract.md](renault-contract.md). Agents never send car commands themselves.
 
-- [ ] Target temperature: `--log` shows `--temperature` in the request body; Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it.
-- [ ] Request bodies of `hvac start` and `hvac cancel` (sanitized, from `--log`).
+Since M10 the app sends the requests itself, so the CLI-era probes (`--log` request bodies, the
+broken-install stderr) are moot; the remaining ones are listed in
+[the contract's open probes](renault-contract.md#open-probes).
+
+- [ ] Target temperature: Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it.
 - [x] Battery timestamp: UTC.
-- [ ] Error fixtures: invalid/expired login, wrong VIN, Renault unavailable; rate limiting if it can be provoked safely.
-- [ ] Broken install stderr: e.g. a venv with `renault-api` but without the `[cli]` extra (needs no car). Decides whether a crashing install maps to `cli_unavailable`.
-- [ ] Success fixtures: `hvac start`/`cancel` (`{}`). (`hvac-status` on/off, `battery-status` unplugged: done.)
+- [ ] Error captures of our own (`curl`): a garbage JWT, a bogus login token, a wrong VIN, a missing `apikey`. Until then the error rules rest on renault-api's fixtures.
+- [ ] Success fixtures: start and stop response bodies, from the app's log on the first real use. (`hvac-status` on/off, `battery-status` unplugged: done.)
 
-**Done when:** fixtures exist for every success case and at least the auth error; the contract's
-"Errors" and "Open probes" sections are updated; the classifier rules for `auth_required` (and
-`rate_limited` if captured) are written into the contract.
-
-Not blocking M2–M3: they can start with success fixtures; the classifier is completed when error
-fixtures land.
+**Done when:** fixtures exist for every success case and at least the auth errors; the contract's
+"Errors" and "Open probes" sections are updated.
 
 ## M2 — Skeleton ✅
 
@@ -98,14 +96,14 @@ phone; a real start → confirmed → stop → confirmed cycle works.
 
 The backend calls Gigya and Kamereon over HTTP, and the CLI only logs in
 ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)). Development runs against an HTTP
-simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)). Both ADRs were
-accepted before the code: until slice 4 lands, the app still runs on the CLI, and the living docs
-and their hard rules (`Renault:CliPath`, `tests/FakeRenaultCli`) describe that running system.
+simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)). Since slice 4
+the app runs on the native client everywhere; the Pi's unit keeps `Renault__CliPath` until
+[it is removed](deployment.md#removing-renault__clipath).
 
 - [x] 1. Fixture migration: HTTP layout, mandatory `.meta.json`, upstream fixtures.
 - [x] 2. Native client, unit-tested, not yet wired into DI.
 - [x] 3. `tests/FakeRenault` HTTP simulator, not yet used by the API.
-- [ ] 4. Switch-over: wiring, `renault_not_configured`, CLI code removed, living docs updated.
+- [x] 4. Switch-over: wiring, `renault_not_configured`, CLI code removed, living docs updated.
 - [ ] 5. `/health` and the deploy smoke check.
 
 **Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both

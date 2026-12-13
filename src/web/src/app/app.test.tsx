@@ -10,7 +10,7 @@ import { renderWithAppProviders } from "@/test/render-with-app-providers";
 describe("App", () => {
   it.each<{ code: BlockingErrorCode; heading: string }>([
     { code: "auth_required", heading: "Not logged in to Renault" },
-    { code: "cli_unavailable", heading: "Renault CLI unavailable" },
+    { code: "renault_not_configured", heading: "Renault not configured" },
   ])("replaces the page with the blocked screen on $code", async ({ code, heading }) => {
     server.use(hvacStatusHandler(() => problem(code)));
 

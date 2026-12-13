@@ -19,7 +19,7 @@ src/web/storybook-static/
 artifacts/
 publish/
 
-# Logs (renault-api --log writes raw request/response bodies)
+# Logs (renault-api --log, run by hand, writes raw request/response bodies)
 *.log
 
 # Private local settings
@@ -37,5 +37,5 @@ appsettings.*.local.json
 Thumbs.db
 .DS_Store
 
-# Simulated car state for local E2E (ADR 0008)
+# Simulated car state for local E2E (ADR 0010)
 .fake-car/

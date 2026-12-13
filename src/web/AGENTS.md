@@ -40,7 +40,7 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 [product.md](../../docs/product.md#hvac-control-states). Implementation rules:
 
 - `command-machine.ts` is a **pure reducer** (no timers, no I/O) with an exhaustive discriminated-union state. Written test-first; its tests are the detailed spec once it exists.
-- `use-hvac-command.ts` hosts it with `useReducer` inside the HVAC control and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow CLI call jitters instead of being measured from the response.
+- `use-hvac-command.ts` hosts it with `useReducer` inside the HVAC control and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow Renault call jitters instead of being measured from the response.
 - Compare parsed instants, never timestamp strings.
 - Timing and temperature constants live in one file in `features/hvac/`; their values come from the docs above.
 - Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`, written by the HVAC shell when Start is tapped (not on stepper changes or Cancel); ignore values outside the allowed range.

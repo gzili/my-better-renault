@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace MyBetterRenault.Api.Infrastructure.Renault;
 
 /// <summary>
-/// Masks private data in CLI output before it is logged; logs are likely to be pasted into agent
+/// Masks private data in Renault responses and errors before they are logged; logs are likely to be pasted into agent
 /// chats. What is (and deliberately is not) masked is specified by LogRedactorTests.
 /// </summary>
 internal static partial class LogRedactor

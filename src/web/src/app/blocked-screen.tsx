@@ -46,12 +46,12 @@ function blockedCopy(code: BlockingErrorCode): { heading: string; message: React
           </>
         ),
       };
-    case "cli_unavailable":
+    case "renault_not_configured":
       return {
-        heading: "Renault CLI unavailable",
+        heading: "Renault not configured",
         message: (
           <>
-            The Renault CLI is not available on the server. Check the installation (see the{" "}
+            The server cannot read its Renault settings. The app&apos;s log on the Pi says why (see the{" "}
             <GuideLink anchor="troubleshooting" />
             ).
           </>

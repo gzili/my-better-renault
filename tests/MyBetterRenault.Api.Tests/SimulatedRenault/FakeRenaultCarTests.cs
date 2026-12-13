@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MyBetterRenault.Api.Tests.TestSupport;
 
 namespace MyBetterRenault.Api.Tests.SimulatedRenault;
@@ -77,7 +79,7 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         await AssertFixtureAsync(start, HttpStatusCode.OK, "upstream/kamereon/hvac-start.start.json");
         await AssertFixtureAsync(before, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
         await AssertFixtureAsync(stillBefore, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
-        await AssertFixtureAsync(after, HttpStatusCode.OK, "kamereon/hvac-status.on.json");
+        await AssertStatusAsync(after, "kamereon/hvac-status.on.json", changedAt: _renault.Time.GetUtcNow());
     }
 
     [Fact]
@@ -104,7 +106,58 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
 
         await AssertFixtureAsync(stop, HttpStatusCode.OK, "upstream/kamereon/hvac-start.stop.json");
-        await AssertFixtureAsync(status, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
+        await AssertStatusAsync(status, "kamereon/hvac-status.off.json", changedAt: _renault.Time.GetUtcNow());
+    }
+
+    // The captures' own timestamps are fixed (off's is older than on's), so without this a stop
+    // could never confirm: the frontend needs lastUpdateTime to move past the one before the command.
+    [Theory]
+    [InlineData("off", "on")]
+    [InlineData("on", "off")]
+    public async Task A_confirmed_command_moves_the_reported_last_update_time_past_the_one_before(string from, string to)
+    {
+        _renault.WriteState($$"""{ "hvac": "{{from}}", "latencyMs": 0, "confirmAfterSeconds": 15 }""");
+        var jwt = await FetchJwtAsync();
+        using var before = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+        var command = to == "on" ? _renault.HvacStartRequest(jwt) : _renault.HvacStopRequest(jwt);
+
+        using var accepted = await _client.SendAsync(command, Ct);
+        var takesEffectAt = _renault.Time.GetUtcNow().AddSeconds(15);
+        _renault.Time.Advance(TimeSpan.FromSeconds(20));
+        using var after = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(before, HttpStatusCode.OK, $"kamereon/hvac-status.{from}.json");
+        await AssertStatusAsync(after, $"kamereon/hvac-status.{to}.json", changedAt: takesEffectAt);
+        Assert.True(
+            await LastUpdateTimeAsync(after) > await LastUpdateTimeAsync(before),
+            "The confirmed command didn't move lastUpdateTime forward.");
+    }
+
+    [Fact]
+    public async Task The_change_time_survives_later_reads()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0 }""");
+        var jwt = await FetchJwtAsync();
+        using var start = await _client.SendAsync(_renault.HvacStartRequest(jwt), Ct);
+        var changedAt = _renault.Time.GetUtcNow();
+        _renault.Time.Advance(TimeSpan.FromMinutes(5));
+
+        using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertStatusAsync(status, "kamereon/hvac-status.on.json", changedAt);
+    }
+
+    [Theory]
+    [InlineData("on")]
+    [InlineData("off")]
+    public async Task Without_a_state_change_since_startup_the_capture_is_served_unchanged(string hvac)
+    {
+        _renault.WriteState($$"""{ "hvac": "{{hvac}}", "latencyMs": 0 }""");
+        var jwt = await FetchJwtAsync();
+
+        using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+
+        await AssertFixtureAsync(status, HttpStatusCode.OK, $"kamereon/hvac-status.{hvac}.json");
     }
 
     [Fact]
@@ -233,6 +286,22 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     }
 
     private Task<string> FetchJwtAsync() => _renault.FetchJwtAsync(_client, Ct);
+
+    /// <summary>The capture, byte for byte, except <c>lastUpdateTime</c> = <paramref name="changedAt"/> in the capture's format.</summary>
+    private static async Task AssertStatusAsync(HttpResponseMessage response, string fixture, DateTimeOffset changedAt)
+    {
+        var timestamp = changedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var expected = Regex.Replace(Fixtures.Read(fixture), "(\"lastUpdateTime\": \")[^\"]*(\")", $"${{1}}{timestamp}${{2}}");
+        Assert.NotEqual(Fixtures.Read(fixture), expected);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expected, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private static async Task<DateTimeOffset> LastUpdateTimeAsync(HttpResponseMessage response)
+    {
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return body.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("lastUpdateTime").GetDateTimeOffset();
+    }
 
     private static async Task AssertFixtureAsync(HttpResponseMessage response, HttpStatusCode status, string fixture)
     {

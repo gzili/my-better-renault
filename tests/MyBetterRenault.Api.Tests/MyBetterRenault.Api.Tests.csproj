@@ -19,9 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/MyBetterRenault.Api/MyBetterRenault.Api.csproj" />
-    <!-- Built first and copied (apphost + runtimeconfig) next to the tests; located by FakeCli. -->
-    <ProjectReference Include="../FakeRenaultCli/FakeRenaultCli.csproj" />
-    <!-- Hosted in-process by FakeRenaultFactory (WebApplicationFactory, content root tests/FakeRenault). -->
+    <!-- Hosted in-process by FakeRenaultFactory (WebApplicationFactory, content root tests/FakeRenault), also behind ApiFactory. -->
     <ProjectReference Include="../FakeRenault/FakeRenault.csproj" />
   </ItemGroup>
 

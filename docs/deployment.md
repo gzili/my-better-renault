@@ -7,7 +7,7 @@ Target: Raspberry Pi 3B+, DietPi 32-bit (Debian-based, `armv7l`), 1 GB RAM.
 | Item | Value |
 |---|---|
 | App binaries | `/opt/my-better-renault/releases/<timestamp>/`, `current` → active release |
-| App state (CLI config + token store) | `/var/lib/my-better-renault` (service user's home, mode 700) |
+| App state (the CLI's credential file with the login token) | `/var/lib/my-better-renault` (service user's home, mode 700) |
 | Service user | `my-better-renault` (system user, no login shell) |
 | Deploy user | `deploy` (SSH from the dev machine with its own key; may only restart the service as root) |
 | Listen address | `http://127.0.0.1:5080` (never `0.0.0.0`) |
@@ -146,6 +146,8 @@ apt install gcc python3-dev
 
 ### 5. renault-api CLI
 
+The app never runs the CLI: it is the login tool. It writes the credential file
+(`~/.credentials/renault-api.json`) the app reads ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)).
 Install as the service user, against the system Python, with the `[cli]` extra, pinned:
 
 ```sh
@@ -160,19 +162,25 @@ Expect a few minutes of compiling `regex`. Then log in and select the account an
 runuser -u my-better-renault -- /var/lib/my-better-renault/.local/bin/renault-api login
 ```
 
-Then configure the account and VIN with the CLI's settings commands, the same way as on the dev
-machine, each prefixed with `runuser -u my-better-renault --`.
+Then save the account and VIN:
+
+```sh
+runuser -u my-better-renault -- /var/lib/my-better-renault/.local/bin/renault-api settings
+```
+
+**Gotcha:** the CLI saves the account and VIN only when you answer **yes** to its "save?" prompt
+(the default is no). Without them the app answers every call with `renault_not_configured`.
 
 **Gotcha:** the login must be done as `my-better-renault`. Logging in as root or `deploy` puts the
-token in the wrong home, and the service fails every call with `auth_required`.
+credential file in the wrong home, and the service fails every call with `renault_not_configured`.
 
-Verify the full chain (read-only):
+Optionally verify the login with a read-only call (the app itself never needs the CLI to work):
 
 ```sh
 time runuser -u my-better-renault -- /var/lib/my-better-renault/.local/bin/renault-api --json http get "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status"
 ```
 
-Expected: the Kamereon JSON in ~3 s.
+Expected: the Kamereon JSON within a few seconds.
 
 ### 6. systemd unit
 
@@ -192,6 +200,9 @@ WorkingDirectory=/opt/my-better-renault/current
 ExecStart=/opt/my-better-renault/current/MyBetterRenault.Api
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+Environment=Renault__CredentialFile=/var/lib/my-better-renault/.credentials/renault-api.json
+# Transition: only CLI releases read this; it keeps a rollback to one starting. Remove it once the
+# native release has proven itself (see "Removing Renault__CliPath" below).
 Environment=Renault__CliPath=/var/lib/my-better-renault/.local/bin/renault-api
 StateDirectory=my-better-renault
 StateDirectoryMode=0700
@@ -213,9 +224,9 @@ systemctl enable my-better-renault
 
 Notes:
 
-- systemd sets `HOME` from `User=`, so the CLI finds its config in `/var/lib/my-better-renault`.
-- `ProtectSystem=strict` makes the filesystem read-only except the `StateDirectory`; the CLI only writes under its home. If the CLI ever fails with read-only filesystem errors, relax this first.
-- `MemoryMax` is a guard: .NET (~60–80 MB) plus one Python process (~50 MB) fits comfortably.
+- `Renault__CredentialFile` is the app's only Renault setting and has no default: without it the service fails at startup. The app reads the file and never writes it, and picks up a re-login or settings change on the next call.
+- `ProtectSystem=strict` makes the filesystem read-only except the `StateDirectory`; the app writes nothing at all.
+- `MemoryMax` is a guard: .NET alone (~60–80 MB) fits comfortably; no Python process runs at runtime.
 
 ### 7. Tailscale
 
@@ -283,39 +294,49 @@ review before pasting them anywhere public.
 <!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->
 ### Re-login (token expired)
 
-The app shows the blocked screen with `auth_required`. On the Pi:
+The app shows the blocked screen with `auth_required` (no login token, or Gigya rejected it). On
+the Pi:
 
 ```sh
 runuser -u my-better-renault -- /var/lib/my-better-renault/.local/bin/renault-api login
 ```
 
-No restart needed.
+No restart needed: the app notices the changed file on the next call.
 
 ### Upgrading renault-api
 
-Deliberate only — our parsers depend on its output. Read the upstream changelog, then:
+Deliberate only. The app depends on the credential file's keys, and copies the CLI's Gigya and
+Kamereon requests: read the upstream changelog for changes to either, then:
 
 ```sh
 runuser -u my-better-renault -- uv tool install --reinstall --python /usr/bin/python3 "renault-api[cli]==<new version>"
 ```
 
-Re-run the read-only verification call, compare its output with `tests/fixtures/`, and update the
-pinned version in [renault-cli-contract.md](renault-cli-contract.md#installation-and-version).
+Re-run the read-only verification call, compare its output with `tests/fixtures/`, check the
+app still loads (a changed credential file shows `renault_not_configured`), and update the pinned
+version in [renault-contract.md](renault-contract.md#installation-and-version).
 
 ### After an OS upgrade (new system Python)
 
-A Debian release upgrade (e.g. Python 3.13 → 3.14) breaks the tool's virtual environment.
-Reinstall with the command above (same version).
+A Debian release upgrade (e.g. Python 3.13 → 3.14) breaks the tool's virtual environment. The app
+keeps working (it doesn't run the CLI), but the next login won't: reinstall with the command above
+(same version).
+
+### Removing `Renault__CliPath`
+
+**Due around 2027-01-01** (planned when M10 slice 4 landed, 2026-12-12): once a native-client
+release has run on the Pi for about two weeks without a rollback, delete the `Renault__CliPath` line from the unit, then
+`systemctl daemon-reload` and restart. After that, a rollback to a CLI release won't start.
 
 <!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->
 ## Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
-| Every call → `auth_required` | Logged in as the wrong user, or token expired → re-login as `my-better-renault` |
-| Every call → `cli_unavailable` | Wrong `Renault__CliPath`, tool not installed for the service user, or venv broken after an OS upgrade |
+| Every call → `auth_required` | Login token missing, expired or revoked → [re-login](#re-login-token-expired) as `my-better-renault` |
+| Every call → `renault_not_configured` | The journal names the cause: wrong `Renault__CredentialFile` path, the login done as another user (file in the wrong home), account and VIN never saved (`renault-api settings`, answer yes), or a CLI upgrade that changed what the file holds (needs a code change) |
 | Service won't start, journal shows a permission error on the binary | Executable bit lost → `chmod +x /opt/my-better-renault/current/MyBetterRenault.Api` |
 | `ssh mbr-pi` asks for a password or is refused | Public key missing from `/home/deploy/.ssh/authorized_keys`, wrong owner/mode on `.ssh` (700) or `authorized_keys` (600), or the account is still locked (`usermod -p '*' deploy`) |
 | Deploy fails with `sudo: a password is required` | The restart command differs from the sudo rule (path, `.service` suffix), or the drop-in file is skipped (name with `.`, syntax error: `visudo -c`) |
 | Page unreachable from the phone | Tailscale off on the phone, or `tailscale serve` not configured (`tailscale serve status`) |
-| Calls take far longer than ~3 s | Pi under load or SD card slow; check `top` while calling |
+| Calls take far longer than a few seconds | Renault slow (the operation log line splits JWT and Kamereon time), or the Pi under load; check `top` while calling |

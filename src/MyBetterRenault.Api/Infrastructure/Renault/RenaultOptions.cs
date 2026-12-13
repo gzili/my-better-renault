@@ -3,17 +3,18 @@ using System.ComponentModel.DataAnnotations;
 namespace MyBetterRenault.Api.Infrastructure.Renault;
 
 /// <summary>
-/// The app's only Renault setting. The CLI owns locale, account, VIN and auth (ADR 0002).
+/// The app's only Renault setting. Everything else (URLs, API keys, account, VIN, login token) is
+/// read from the CLI's credential file (ADR 0009).
 /// </summary>
 internal sealed class RenaultOptions
 {
     public const string SectionName = "Renault";
 
     /// <summary>
-    /// The renault-api executable: a command name (PATH lookup), an absolute path, or a path
-    /// relative to the app's base directory (<see cref="CliExecutable"/>). No default: Development
-    /// sets the fake, production sets the real CLI (ADR 0008).
+    /// The renault-api CLI's credential file, absolute or relative to the content root. No default
+    /// on purpose: a dev machine must never silently pick up the real file from the user's home.
+    /// Development sets the simulator's fake file, production the real one (ADR 0010).
     /// </summary>
     [Required(AllowEmptyStrings = false)]
-    public string CliPath { get; set; } = "";
+    public string CredentialFile { get; set; } = "";
 }

@@ -14,7 +14,7 @@ function renderScreen(code: BlockingErrorCode) {
 }
 
 describe("BlockedScreen", () => {
-  it.each<BlockingErrorCode>(["auth_required", "cli_unavailable"])(
+  it.each<BlockingErrorCode>(["auth_required", "renault_not_configured"])(
     "renders %s without accessibility violations",
     async (code) => {
       const { container } = renderScreen(code);
@@ -31,10 +31,10 @@ describe("BlockedScreen", () => {
       anchor: "re-login-token-expired",
     },
     {
-      code: "cli_unavailable",
-      heading: "Renault CLI unavailable",
+      code: "renault_not_configured",
+      heading: "Renault not configured",
       message:
-        "The Renault CLI is not available on the server. Check the installation (see the deployment guide).",
+        "The server cannot read its Renault settings. The app's log on the Pi says why (see the deployment guide).",
       anchor: "troubleshooting",
     },
   ])(

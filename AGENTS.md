@@ -12,20 +12,20 @@ Scoped rules live next to the code — read the one for the area you touch:
 (HVAC) of one Renault 5 E-Tech and shows its battery level, replacing the official app whose
 remote commands time out with "no vehicle response" even when the car obeys.
 
-- ASP.NET Core backend that shells out to the community [`renault-api`](https://github.com/hacf-fr/renault-api) Python CLI.
+- ASP.NET Core backend that calls Renault's Gigya and Kamereon APIs over HTTP. The community [`renault-api`](https://github.com/hacf-fr/renault-api) Python CLI is only the login tool: it writes the credential file the backend reads.
 - React SPA served by the same process.
 - Runs on a Raspberry Pi 3B+ (32-bit DietPi, 1 GB RAM), reached through Tailscale.
 - Single user, single car, no app-level auth — access is controlled by network exposure.
 
 ## Status
 
-M0 and M2–M9 done, M1 probes still open: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status through the CLI; the home page shows the
+M0 and M2–M9 done, M1 probes still open: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status; the home page shows the
 battery card and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
-**M10 (native Renault client) is in progress.** ADRs 0009 and 0010 are accepted, but until its
-switch-over slice lands, the app runs on the CLI and the rules below that mention `CliPath` and
-`tests/FakeRenaultCli` still apply ([roadmap](docs/roadmap.md#m10--native-renault-client-in-progress)).
+M10 (native Renault client) slices 1–4 are done: the app runs on the native client everywhere,
+and Development on the HTTP simulator. Slice 5 (`/health` and the deploy smoke check) is open
+([roadmap](docs/roadmap.md#m10--native-renault-client-in-progress)).
 
 ## Map
 
@@ -33,15 +33,14 @@ switch-over slice lands, the app runs on the CLI and the rules below that mentio
 |---|---|
 | [docs/product.md](docs/product.md) | Problem, v1 scope, UX states, copy, non-goals |
 | [docs/architecture.md](docs/architecture.md) | Components, flows, HTTP API, error contract, fetch rules |
-| [docs/renault-cli-contract.md](docs/renault-cli-contract.md) | Everything about Renault and the CLI: commands, payloads, quirks, fixtures |
+| [docs/renault-contract.md](docs/renault-contract.md) | Everything about Renault: the credential file, Gigya and Kamereon requests, payloads, quirks, error rules, fixtures |
 | [docs/deployment.md](docs/deployment.md) | Pi provisioning, Tailscale, systemd, deploy and rollback |
 | [docs/roadmap.md](docs/roadmap.md) | Milestones, open probes, later ideas, rejected ideas |
 | [docs/adr/README.md](docs/adr/README.md) | Index of architecture decision records |
 | `src/MyBetterRenault.Api/` | Backend; also serves the built SPA |
 | `src/web/` | Frontend (Vite + React) |
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
-| `tests/FakeRenault/` | Simulated Renault over HTTP ([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)), with the committed fake credential file; not used by the API until M10 slice 4 |
-| `tests/FakeRenaultCli/` | Fake CLI: replay mode for process-runner tests, simulated car for Development ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)) |
+| `tests/FakeRenault/` | Simulated Renault over HTTP for Development and the endpoint tests ([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)), with the committed fake credential file |
 | `tests/fixtures/` | HTTP response fixtures with provenance metas (our car's captures, renault-api's under `upstream/`), shared by backend and frontend tests and the simulated car |
 | `scripts/` | `check.ps1`, `deploy.ps1` (and its `deploy.example.json` template) |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
@@ -61,6 +60,7 @@ All commands run from the repository root in PowerShell.
 |---|---|
 | Full check (definition of done) | `./scripts/check.ps1` |
 | Scoped check while iterating | `./scripts/check.ps1 -Scope backend` / `-Scope frontend` |
+| Run the simulated Renault (dev, start first) | `dotnet run --project tests/FakeRenault` (agents: `preview_start` `fake-renault`) |
 | Run backend (dev, simulated car) | `dotnet watch --project src/MyBetterRenault.Api` (agents: `preview_start` `api`, see below) |
 | Run frontend (dev, proxies `/api`) | `pnpm --dir src/web dev` (agents: `preview_start` `web`) |
 | Run Storybook (component workbench) | `pnpm --dir src/web storybook` |
@@ -82,10 +82,10 @@ All commands run from the repository root in PowerShell.
 
 - **Never run a `renault-api` command that acts on the car** (`hvac start`, `hvac cancel`, `charge …`, `http post …`, anything not read-only) unless the user asked for it in the current conversation. `.claude/settings.json` denies the common forms; the rule applies to every form (`uv run renault-api …`, full paths, scripts).
 - Read-only `renault-api` calls only when the user asks (e.g. fixture capture). They are never pre-approved. Only the endpoints the app uses: `hvac-status` and `battery-status` via `http get`. **Never** `renault-api status`, location endpoints, or anything that returns GPS coordinates.
-- Tests never invoke the real CLI. The test host always overrides `Renault:CliPath`.
-- **The app you run is always the simulated car.** Never launch the backend with the `real-car` launch profile, never set `Renault:CliPath` (or `Renault__CliPath`) to the real CLI, and never put `CliPath` in `appsettings.*.local.json`. Only the user runs against the real CLI ([ADR 0008](docs/adr/0008-development-runs-against-a-simulated-car.md)).
+- The app never runs the CLI; only the user does, by hand, to log in.
+- Tests never use the real credential file or reach Renault. The test host always points `Renault:CredentialFile` at the simulator's fake file and plugs the simulator into both HTTP clients.
+- **The app you run is always the simulated car.** Never launch the backend with the `real-car` launch profile, and never set `Renault:CredentialFile` (or `Renault__CredentialFile`) anywhere: not in config files, `appsettings.*.local.json`, the environment or a command line. Only the `real-car` profile, run by the user, points it at the real file ([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)).
 - Start the backend only through `preview_start` `api`. If it reports port 5080 taken by a process it didn't start, stop and tell the user: the frontend would proxy to a backend that may be on the real car. Never verify against a backend you didn't launch that way.
-- App code never passes `--log` to the CLI (it writes raw request and response bodies to disk).
 
 ### Private data — this repository is public
 
@@ -121,25 +121,27 @@ Private deploy settings live in the gitignored `scripts/deploy.local.json`.
 
 ## Verifying against the simulated car
 
-Optional. Use it for what the tests cannot see: the Vite proxy, real JSON over the wire, real CLI
-latency, polling over real seconds. Smoke the path you changed (the happy path, plus at most the
-scenario the change is about); don't replay the state matrix the tests already cover.
+Optional. Use it for what the tests cannot see: the Vite proxy, real JSON over the wire, real HTTP
+between the backend and the simulator, polling over real seconds. Smoke the path you changed (the
+happy path, plus at most the scenario the change is about); don't replay the state matrix the
+tests already cover.
 
-- `preview_start` `api`, then `web`, then drive the app in the browser pane.
-- The car's state is `.fake-car/state.json` (gitignored). Every backend start resets it to the
-  defaults (HVAC off), and so does a `dotnet watch` restart after a rude edit.
-- Steer scenarios by editing that file; each CLI call re-reads it. The knobs (state, confirmation
-  delay, a car that ignores commands, latency, queued failures) are documented in
-  [`tests/FakeRenaultCli/Simulator.cs`](tests/FakeRenaultCli/Simulator.cs).
-- Calls take a realistic ~2.8 s. Set `"latencyMs": 0` for faster loops; keep it realistic when
-  checking loading states or polling timing.
+- `preview_start` `fake-renault`, then `api`, then `web`, then drive the app in the browser pane.
+  Without the simulator every call fails with `upstream_error`.
+- The car's state is `.fake-car/state.json` (gitignored). Starting the simulator resets it to the
+  defaults (HVAC off); API restarts (`dotnet watch` rebuilds included) keep it.
+- Steer scenarios by editing that file; each request re-reads it. The knobs (state, confirmation
+  delay, a car that ignores commands, latency, JWT lifetime, queued failures per service) are
+  documented on [`CarState`](tests/FakeRenault/CarState.cs).
+- Requests take a guessed 500 ms. Set `"latencyMs": 0` for faster loops.
 - The frontend retries a failed status query once: queue two `failNext` entries to see the error.
-- The simulator rejects arguments outside the CLI contract (exit 2, `upstream_error` in the UI); if
-  that happens, the backend is sending something the real CLI wouldn't get.
+- The simulator answers anything outside the Renault contract with 400 and the reason (logged by
+  the simulator, `upstream_error` in the UI); if that happens, the backend is sending something
+  real Renault wouldn't get.
 
 ## Testing rules
 
-- **Test-first for logic:** Kamereon → API mapping, CLI error classification, log redaction, request validation, and the frontend command state machine. Write the failing test from the spec in these docs, then implement. UI layout and wiring are exempt.
+- **Test-first for logic:** Kamereon → API mapping, Renault error classification, credential-file reading, JWT caching, log redaction, request validation, and the frontend command state machine. Write the failing test from the spec in these docs, then implement. UI layout and wiring are exempt.
 - **Never change an existing test's expected values to make it pass** without calling it out explicitly, with the reason, in your summary.
 - Fixtures are sanitized captures from our car, or renault-api's own fixtures under `tests/fixtures/upstream/`; never invent fields or values. If a fixture you need does not exist, ask the user to capture it.
 - No end-to-end (Playwright) tests in v1.

@@ -26,7 +26,7 @@ export function useHvacCommand(): HvacCommandControls {
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(commandReducer, INITIAL_COMMAND_STATE);
   const { mutateAsync } = useMutation(hvacCommandMutationOptions());
-  /** When the last CLI call of this command started: the command itself, then each poll. */
+  /** When the last Renault call of this command started: the command itself, then each poll. */
   const lastCallStartedAt = useRef(0);
 
   // Every successful status fetch feeds the machine, whoever triggered it (poll, refresh FAB, Retry).
@@ -41,7 +41,7 @@ export function useHvacCommand(): HvacCommandControls {
   }, [queryClient]);
 
   // Once per command: both end states are terminal (docs/architecture.md#frontend-data-fetching).
-  // cancelRefetch: false joins a battery fetch already in flight instead of killing its CLI call.
+  // cancelRefetch: false joins a battery fetch already in flight instead of aborting it, which would waste its Renault request.
   const ended = state.phase === "confirmed" || state.phase === "unconfirmed";
   useEffect(() => {
     if (!ended) return;
@@ -57,15 +57,15 @@ export function useHvacCommand(): HvacCommandControls {
     let stopped = false;
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
     // A setTimeout chain, not an interval: each wait is computed from the previous call's timing.
-    // Renault is asked at the end of a CLI call, so the floor after a response keeps Renault requests
-    // apart after a slow call, and the period keeps a fast machine (or a faster client) from polling
+    // A slow call is mostly time spent waiting on Renault, so the floor after a response keeps Renault
+    // requests apart after a slow call, and the period keeps a fast machine (or a faster client) from polling
     // more often. No catch-up: a slow call just means one fewer poll in the window.
     const schedulePoll = () => {
       const sinceStart = Date.now() - lastCallStartedAt.current;
       const wait = Math.max(MIN_POLL_GAP_MS, POLL_PERIOD_MS - sinceStart);
       pollTimer = setTimeout(() => {
         lastCallStartedAt.current = Date.now();
-        // cancelRefetch: false joins a refresh already in flight; cancelling it would kill its CLI call.
+        // cancelRefetch: false joins a refresh already in flight; an abort would waste its Renault request.
         void queryClient
           .refetchQueries(
             { queryKey: hvacStatusQueryOptions().queryKey, exact: true },

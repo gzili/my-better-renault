@@ -58,7 +58,7 @@ What made 0008 work still holds:
     restarts (a `dotnet watch` rebuild keeps the scenario), and restarting the simulator resets
     it.
 - **It issues JWTs with real `iat` and `exp` claims** and a configurable lifetime, so expiry,
-  re-minting and the 401 retry can be exercised in Development.
+  re-fetching and the 401 retry can be exercised in Development.
 - **The simulator is strict.** It accepts exactly the requests of the Renault contract and answers
   anything else with a 400 naming the reason, which reaches the UI as `upstream_error`. It checks:
   - paths and API versions;

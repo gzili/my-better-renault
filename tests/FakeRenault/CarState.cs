@@ -8,6 +8,8 @@ namespace FakeRenault;
 /// {
 ///   "hvac": "off",               // "on" | "off": what hvac-status reports
 ///   "pending": null,             // set by commands: { "hvac": "on", "at": "2026-12-06T10:00:15+00:00" }
+///   "hvacChangedAt": null,       // set when a command takes effect; hvac-status reports it as
+///                                //   lastUpdateTime (null = the capture's own timestamp)
 ///   "confirmAfterSeconds": 15,   // delay before a command's change is reported; 0 = immediately
 ///   "confirmCommands": true,     // false = commands are accepted but the car never changes state
 ///   "latencyMs": 500,            // per request. A guess at one Renault round trip until the M10 timing
@@ -38,6 +40,13 @@ public sealed record CarState
     public string Hvac { get; init; } = "off";
 
     public PendingChange? Pending { get; init; }
+
+    /// <summary>
+    /// When a command last took effect. The car reports a change with a newer <c>lastUpdateTime</c>,
+    /// and the frontend confirms a command by it, so the captures' fixed timestamps alone (off's is
+    /// older than on's) would never confirm a stop.
+    /// </summary>
+    public DateTimeOffset? HvacChangedAt { get; init; }
 
     public int ConfirmAfterSeconds { get; init; } = 15;
 

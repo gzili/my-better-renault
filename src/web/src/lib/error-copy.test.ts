@@ -16,7 +16,7 @@ describe("toDisplayErrorCode", () => {
     expect(toDisplayErrorCode(new ApiError(503, code))).toBe(code);
   });
 
-  it.each(["cli_unavailable", "auth_required"] as const)("never shows blocking %s", (code) => {
+  it.each(["renault_not_configured", "auth_required"] as const)("never shows blocking %s", (code) => {
     expect(toDisplayErrorCode(new ApiError(503, code))).toBeNull();
   });
 
