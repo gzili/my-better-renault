@@ -17,7 +17,7 @@ Since M10 the app sends the requests itself, so the CLI-era probes (`--log` requ
 broken-install stderr) are moot; the remaining ones are listed in
 [the contract's open probes](renault-contract.md#open-probes).
 
-- [ ] Target temperature: Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it.
+- [ ] Target temperature: Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it. Feature flags say it most likely doesn't ([capabilities](renault-contract.md#vehicle-capabilities)).
 - [ ] `internalTemperature`: cabin or outside, and which events refresh it ([contract](renault-contract.md#internaltemperature-meaning-unsettled)). Decides the [product question](product.md#open-questions) on the card's label.
 - [x] Battery timestamp: UTC.
 - [ ] Error captures of our own (`curl`): a garbage JWT, a bogus login token, a wrong VIN, a missing `apikey`. Until then the error rules rest on renault-api's fixtures.
@@ -124,6 +124,7 @@ cards loading in parallel. The same cycle on the Pi is the open check above.
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |
 | E2E tests (Playwright) | When there is more than one screen |
 | More features (charging state, schedules) | New slices under `Features/` |
+| Gentler "start in N minutes" through a one-off EV programme | Instant HVAC seems to run at full power, and `startDateTime` is no way around it ([contract](renault-contract.md#kamereon-requests)). Idea: add a one-off `PRECONDITIONING` programme to `ev/settings` (GET, modify, POST, as renault-api's R5 charge-start does), then remove it. Unknowns: whether the car picks up a programme at short notice, whether programmes really draw less power, and that it rewrites the user's own weekly programmes |
 | Cloudflare Tunnel + Access instead of Tailscale | If VPN-on-phone becomes annoying |
 
 ## Rejected (with reasons — do not reintroduce without a new ADR)

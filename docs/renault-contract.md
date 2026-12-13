@@ -69,6 +69,14 @@ Notes:
 
 - **API versions differ per endpoint** (`v1` for HVAC, `v2` for battery): one path constant per endpoint.
 - `targetTemperature` is an integer, like the CLI sends it. The app always sends one (18–25).
+  **The car most likely ignores it:** flag 806 is absent ([capabilities](#vehicle-capabilities)).
+- The renault-api CLI's `hvac start --at` sends `startDateTime` (a "ready by" time). Never sent
+  by the app: flag 723 is off, so it would be ignored or rejected, and nothing suggests it changes
+  heating power.
+- On this car the temperature that does exist is `preconditioningTemperature` in the KCM
+  `ev/settings` document, which also holds the weekly programmes (`PRECONDITIONING`,
+  `CHARGE_AND_PRECONDITIONING`). Shape known only from renault-api's fixtures
+  (`vehicle_kcm_data/ev-settings.*.json`); not used by the app.
 - Stop is the `stop` action on the `hvac-start` endpoint: what renault-api 0.6.3 sends for this car's model (`R5E1VE`, `kca-stop` mode), verified with the CLI in M9. Hard-coded: there is one car.
 - A 2xx on a command means Renault **accepted** it, not that the car executed it. Commands are **idempotent** in practice: stopping twice succeeded both times.
 - No capture of our own command responses yet; the simulator serves renault-api's (`upstream/kamereon/hvac-start.*.json`).
@@ -193,6 +201,49 @@ The unplugged capture, pretty-printed:
 **Rule:** never compare timestamps across endpoints, and never compare Renault timestamps with
 the Pi's clock for logic.
 
+## Vehicle capabilities
+
+What Renault's backend enables for our car, as the official app sees it. Read 2026-12-13 from
+the MyRenault app gateway, which the app never calls:
+`GET https://apis.renault.com/myr/api/v1/accounts/{accound-id}/connected-vehicles?country={country}&vin={vin}`,
+with the same `apikey` and `x-gigya-id_token` as Kamereon. The flags are in
+`vehicleLinks[].connectedStatus`. Re-read them after a car software update or before building a
+new feature. The response also holds vehicle details: never commit it.
+
+Ids are decoded in renault-api's
+[`docs/myr-gateway.rst`](https://github.com/hacf-fr/renault-api/blob/main/docs/myr-gateway.rst)
+(from the app's APK); meanings below are theirs. A flag says the official app offers the
+feature, not that a Kamereon endpoint works: the endpoints per model are renault-api's
+`kamereon/models.py`.
+
+- **`remoteSecurityProtocol: JWT`.** On `SRP` cars Renault refuses direct Kamereon commands; on
+  ours they work (start and stop are verified). Any future command relies on this.
+- **Activated** (`services`, 34 ids): 4, 12, 21, 97, 107, 200, 202, 315, 323, 344, 345, 362,
+  366, 419, 724, 729, 730, 740, 748, 815, 818, 830, 847, 920, 927, 954, 955, 956, 957, 2852,
+  3001, 3002, 3204, 3302. Every other id in `applicableFeatures` is deactivated.
+
+Decoded flags relevant to possible features:
+
+| Id | Meaning | Our car |
+|---|---|---|
+| 366 | Instant HVAC (`actions/hvac-start`) | on |
+| 806 | Instant HVAC with adjustable temperature (needs 366) | **absent**: the official app shows no temperature |
+| 723 | Delayed HVAC | off |
+| 308 | HVAC schedule (old style) | absent |
+| 954 / 955 | Preconditioning inside the EV programmes / scheduled charge programmes | on |
+| 97 | Horn and lights | on |
+| 12 | Find my car (location: never used by this app) | on |
+| 362 | Battery status, range on the map | on |
+| 202 | Mileage | on |
+| 344 | Charge history | on |
+| 345 | Battery health (SOH) | on |
+| 740 | V2L (vehicle-to-load) | on |
+| 725 | Charge schedule | off |
+| 833 | Pause/resume instant charging | off |
+| 2021 | Remote lock/unlock | off |
+| 820 | Connected maintenance / alerts | off |
+| 801 | Virtual key pairing | off |
+
 ## Observed behaviour
 
 | Scenario | Observation |
@@ -228,7 +279,8 @@ errors, a wrong VIN, a missing `apikey`.
 
 ## Open probes
 
-1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target. The API can't settle it ([`internalTemperature` is unsettled](#internaltemperature-meaning-unsettled)), so judge the cabin by feel or a thermometer.
+1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target. The flags predict it doesn't. The API can't settle it ([`internalTemperature` is unsettled](#internaltemperature-meaning-unsettled)), so judge the cabin by feel or a thermometer.
+   If it is ignored: set an extreme `preconditioningTemperature` in the official app's programme screen and do an instant start, to see whether instant HVAC uses that value instead.
 2. **Command responses:** sanitized start and stop response bodies, from the app's log on the first real use.
 3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
 4. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.
