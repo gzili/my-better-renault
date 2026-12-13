@@ -92,13 +92,11 @@ refetched once at the end of each command.
 `scripts/deploy.ps1` (+ `-Rollback`), web manifest + app icon, first deployment. Installed on the
 phone; a real start → confirmed → stop → confirmed cycle works.
 
-## M10 — Native Renault client (code complete)
+## M10 — Native Renault client
 
 The backend calls Gigya and Kamereon over HTTP, and the CLI only logs in
 ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)). Development runs against an HTTP
-simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)). Since slice 4
-the app runs on the native client everywhere; the Pi's unit keeps `Renault__CliPath` until
-[it is removed](deployment.md#removing-renault__clipath).
+simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)).
 
 - [x] 1. Fixture migration: HTTP layout, mandatory `.meta.json`, upstream fixtures.
 - [x] 2. Native client, unit-tested, not yet wired into DI.
@@ -110,10 +108,11 @@ the app runs on the native client everywhere; the Pi's unit keeps `Renault__CliP
 once), measured on the Pi on 2026-12-13 ([figures](renault-contract.md#observed-behaviour)).
 
 Open: deployed and reading the real car since 2026-12-13; the real start → confirmed → stop →
-confirmed cycle waits until the car is back from the repair shop.
+confirmed cycle waits until the car is back from the repair shop. The CLI rollback path
+(`Renault__CliPath` in the Pi's unit) was retired without waiting for it, on 2026-12-13.
 
 **Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both
-cards loading in parallel, and the user has run the same cycle on the Pi.
+cards loading in parallel. The same cycle on the Pi is the open check above.
 
 ## Later (not scheduled)
 

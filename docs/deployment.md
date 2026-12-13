@@ -201,9 +201,6 @@ ExecStart=/opt/my-better-renault/current/MyBetterRenault.Api
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
 Environment=Renault__CredentialFile=/var/lib/my-better-renault/.credentials/renault-api.json
-# Transition: only CLI releases read this; it keeps a rollback to one starting. Remove it once the
-# native release has proven itself (see "Removing Renault__CliPath" below).
-Environment=Renault__CliPath=/var/lib/my-better-renault/.local/bin/renault-api
 StateDirectory=my-better-renault
 StateDirectoryMode=0700
 Restart=on-failure
@@ -277,12 +274,12 @@ After every restart, deploy and rollback alike. It never calls `/api`, which wou
    - **Unhealthy:** fails and prints the reason. There is no automatic rollback: the credential
      file lives outside the release, so an older release would fail the same way. Fix it per
      [Troubleshooting](#troubleshooting); no redeploy or restart needed.
-   - **404 or not JSON:** a release from before `/health` (the SPA answers with HTML). Passes
-     with a notice, so a rollback to such a release still succeeds.
 
 ### Rollback
 
-`./scripts/deploy.ps1 -Rollback` points `current` at the release before it and restarts. Manually:
+`./scripts/deploy.ps1 -Rollback` points `current` at the release before it and restarts. Releases
+from before M10 (2026-12-12) need `Renault__CliPath`, which the unit no longer sets: they don't
+start. Manually:
 
 ```sh
 ln -sfn /opt/my-better-renault/releases/<previous> /opt/my-better-renault/current && sudo -n systemctl restart my-better-renault
@@ -371,14 +368,6 @@ version in [renault-contract.md](renault-contract.md#installation-and-version).
 A Debian release upgrade (e.g. Python 3.13 → 3.14) breaks the tool's virtual environment. The app
 keeps working (it doesn't run the CLI), but the next login won't: reinstall with the command above
 (same version).
-
-### Removing `Renault__CliPath`
-
-**Due around 2027-01-01** (planned when M10 slice 4 landed, 2026-12-12): once a native-client
-release has run on the Pi for about two weeks without a rollback **and** a real start → confirmed →
-stop → confirmed cycle has passed (commands are the part a rollback would rescue), delete the
-`Renault__CliPath` line from the unit, then
-`systemctl daemon-reload` and restart. After that, a rollback to a CLI release won't start.
 
 <!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->
 ## Troubleshooting

@@ -56,20 +56,11 @@ for i in $(seq 1 30); do
   sleep 1
 done
 release=$(readlink "$base/current")
-# No -f: Unhealthy is a 503 with a body. Releases from before /health answer 404 or the SPA's HTML
-# (a rollback target during the M10 transition): those pass with a notice.
-response=$(curl -sS --max-time 60 -w '\n%{http_code} %{content_type}' http://127.0.0.1:5080/health) || {
+# No -f: Unhealthy is a 503 with a body.
+body=$(curl -sS --max-time 60 http://127.0.0.1:5080/health) || {
   echo "Smoke check failed: http://127.0.0.1:5080/health did not answer." >&2
   exit 1
 }
-body=$(printf '%s\n' "$response" | sed '$d')
-meta=$(printf '%s\n' "$response" | tail -n 1)
-code=${meta%% *}
-content_type=${meta#* }
-if [ "$code" = 404 ] || [ "${content_type%%;*}" != application/json ]; then
-  echo "Smoke check passed: $release (it has no /health: the Renault login was not checked)"
-  exit 0
-fi
 status=$(printf '%s' "$body" | sed -n 's/^{"status":"\([A-Za-z]*\)".*/\1/p')
 reason=$(printf '%s' "$body" | sed -n 's/.*"reason":"\(.*\)"}$/\1/p')
 case "$status" in

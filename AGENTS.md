@@ -19,14 +19,14 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M0 and M2–M9 done, M1 probes still open: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status; the home page shows the
+M0 and M2–M10 done, M1 probes still open: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status; the home page shows the
 battery card and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
-M10 (native Renault client) is code-complete and deployed (2026-12-13): the app runs on the
-native client everywhere, Development on the HTTP simulator, and `/health` backs the deploy smoke
-check. Status reads work against the real car; the user's real start/stop cycle on the Pi is open
-([roadmap](docs/roadmap.md#m10--native-renault-client-code-complete)).
+M10 (native Renault client) is deployed (2026-12-13): the app runs on the native client
+everywhere, Development on the HTTP simulator, and `/health` backs the deploy smoke check. Status
+reads work against the real car; the user's real start/stop cycle on the Pi is still open
+([roadmap](docs/roadmap.md#m10--native-renault-client)).
 
 ## Map
 
