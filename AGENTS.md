@@ -47,6 +47,13 @@ reads work against the real car; the user's real start/stop cycle on the Pi is s
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
 | `.claude/` | Shared Claude Code permissions (car commands denied), the Prettier hook, preview launch configs |
 
+**Upstream knowledge:** [renault-api](https://github.com/hacf-fr/renault-api)'s source is the
+reference for anything Renault: endpoints and quirks per model (`kamereon/models.py`), payloads,
+fixtures, the official app's gateway (`docs/myr-gateway.rst`). If a clone is among your working
+directories (the user adds it through the gitignored `.claude/settings.local.json`), read it before
+planning a feature or checking an assumption, and name the commit or version you relied on.
+Otherwise ask the user for it.
+
 ## Stack (settled — do not swap without asking)
 
 - **Backend:** .NET 10, ASP.NET Core minimal APIs, built-in minimal-API validation (`AddValidation()` + Data Annotations), `ProblemDetails`, `Microsoft.AspNetCore.OpenApi` with build-time document generation, xUnit v3 with plain `Assert`, `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`) for log assertions.

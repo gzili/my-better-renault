@@ -352,8 +352,8 @@ No restart needed: the app notices the changed file on the next call.
 
 ### Upgrading renault-api
 
-Deliberate only. The app depends on the credential file's keys, and copies the CLI's Gigya and
-Kamereon requests: read the upstream changelog for changes to either, then:
+Deliberate only. The app reads the credential file the CLI writes: read the upstream changelog
+for changes to its keys (and for Renault API changes the app's own requests may need), then:
 
 ```sh
 runuser -u my-better-renault -- uv tool install --reinstall --python /usr/bin/python3 "renault-api[cli]==<new version>"

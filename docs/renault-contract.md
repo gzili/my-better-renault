@@ -12,7 +12,7 @@ All samples are sanitized: VIN → `VF1AAAAA000000000`, account ID → `ACCOUNT_
 | Item | Value |
 |---|---|
 | Package | `renault-api[cli]` (the `[cli]` extra is required — without it `click` is missing) |
-| Pinned version | `0.6.3` — upgrades are deliberate (`uv tool upgrade`): the app depends on the credential file's keys and copies the CLI's requests |
+| Pinned version | `0.6.3` — upgrades are deliberate (`uv tool upgrade`): the app reads the credential file the CLI writes, so check its keys after an upgrade. The pin doesn't limit which upstream version agents read for knowledge |
 | Python | system Python 3.13 on the Pi (`--python /usr/bin/python3`) |
 | Install-time prerequisites on the Pi | `gcc`, `python3-dev` (`regex` has no 32-bit ARM wheel and compiles from source) |
 | Used for | `renault-api login` and `renault-api settings`, by hand, as the service user. The app never runs it |
