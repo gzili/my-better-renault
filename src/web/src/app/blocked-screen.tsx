@@ -51,8 +51,17 @@ function blockedCopy(code: BlockingErrorCode): { heading: string; message: React
         heading: "Renault not configured",
         message: (
           <>
-            The server cannot read its Renault settings. The app&apos;s log on the Pi says why (see the{" "}
-            <GuideLink anchor="troubleshooting" />
+            The server cannot read its Renault settings.{" "}
+            {/* New tab, like the guide: the app stays here, ready for Reload. */}
+            <a
+              href="/health"
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono underline underline-offset-3"
+            >
+              /health
+            </a>{" "}
+            says why (see the <GuideLink anchor="troubleshooting" />
             ).
           </>
         ),

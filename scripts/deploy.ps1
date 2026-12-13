@@ -43,18 +43,47 @@ function Invoke-Remote {
 }
 
 # Shared by deploy and rollback. Restarting with Type=notify returns once the app reports ready;
-# the loop only covers a slow first request. Never calls /api, which would hit Renault.
+# the loop only covers a slow first request. Never calls /api, which would hit Renault; /health
+# fetches at most a Gigya JWT and never reaches the car (docs/architecture.md#health).
 $restartAndSmoke = @'
 sudo -n systemctl restart my-better-renault
 for i in $(seq 1 30); do
-  if curl -fsS -o /dev/null http://127.0.0.1:5080/; then
-    echo "Smoke check passed: $(readlink "$base/current")"
-    exit 0
+  if curl -fsS -o /dev/null http://127.0.0.1:5080/; then break; fi
+  if [ "$i" -eq 30 ]; then
+    echo "Smoke check failed: http://127.0.0.1:5080/ did not answer. As root: journalctl -u my-better-renault -n 50" >&2
+    exit 1
   fi
   sleep 1
 done
-echo "Smoke check failed: http://127.0.0.1:5080/ did not answer. As root: journalctl -u my-better-renault -n 50" >&2
-exit 1
+release=$(readlink "$base/current")
+# No -f: Unhealthy is a 503 with a body. Releases from before /health answer 404 or the SPA's HTML
+# (a rollback target during the M10 transition): those pass with a notice.
+response=$(curl -sS --max-time 60 -w '\n%{http_code} %{content_type}' http://127.0.0.1:5080/health) || {
+  echo "Smoke check failed: http://127.0.0.1:5080/health did not answer." >&2
+  exit 1
+}
+body=$(printf '%s\n' "$response" | sed '$d')
+meta=$(printf '%s\n' "$response" | tail -n 1)
+code=${meta%% *}
+content_type=${meta#* }
+if [ "$code" = 404 ] || [ "${content_type%%;*}" != application/json ]; then
+  echo "Smoke check passed: $release (it has no /health: the Renault login was not checked)"
+  exit 0
+fi
+status=$(printf '%s' "$body" | sed -n 's/^{"status":"\([A-Za-z]*\)".*/\1/p')
+reason=$(printf '%s' "$body" | sed -n 's/.*"reason":"\(.*\)"}$/\1/p')
+case "$status" in
+  Healthy)
+    echo "Smoke check passed: $release ($body)" ;;
+  Degraded)
+    echo "WARNING: Gigya did not give a JWT, so the Renault login was not checked: $reason"
+    echo "Smoke check passed with a warning: $release. Renault may be down; recheck later: curl -s http://127.0.0.1:5080/health" ;;
+  *)
+    echo "Smoke check failed: $release is ${status:-unreadable}: $reason" >&2
+    echo "Not rolled back: the credential file lives outside the release. Fix it (docs/deployment.md#troubleshooting), then: curl -s http://127.0.0.1:5080/health" >&2
+    exit 1 ;;
+esac
+exit 0
 '@
 
 if ($Rollback) {

@@ -35,6 +35,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
 builder.Services.AddRenaultClient();
+builder.Services.AddRenaultHealthCheck();
 
 // Development defaults to throwing on binding failures (a 500-ish developer page); keep the
 // production behaviour everywhere so bad bodies are always our `validation` ProblemDetails.
@@ -56,6 +57,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHvacEndpoints();
 app.MapBatteryEndpoints();
+app.MapRenaultHealthCheck();
 
 app.MapStaticAssets();
 app.MapSpaFallback();

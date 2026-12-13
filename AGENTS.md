@@ -23,9 +23,9 @@ M0 and M2–M9 done, M1 probes still open: the app runs on the Pi and is install
 battery card and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
-M10 (native Renault client) slices 1–4 are done: the app runs on the native client everywhere,
-and Development on the HTTP simulator. Slice 5 (`/health` and the deploy smoke check) is open
-([roadmap](docs/roadmap.md#m10--native-renault-client-in-progress)).
+M10 (native Renault client) is code-complete: the app runs on the native client everywhere,
+Development on the HTTP simulator, and `/health` backs the deploy smoke check. The user's
+real-car cycle on the Pi is open ([roadmap](docs/roadmap.md#m10--native-renault-client-code-complete)).
 
 ## Map
 
@@ -85,6 +85,7 @@ All commands run from the repository root in PowerShell.
 - The app never runs the CLI; only the user does, by hand, to log in.
 - Tests never use the real credential file or reach Renault. The test host always points `Renault:CredentialFile` at the simulator's fake file and plugs the simulator into both HTTP clients.
 - **The app you run is always the simulated car.** Never launch the backend with the `real-car` launch profile, and never set `Renault:CredentialFile` (or `Renault__CredentialFile`) anywhere: not in config files, `appsettings.*.local.json`, the environment or a command line. Only the `real-car` profile, run by the user, points it at the real file ([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)).
+- **`/health` is free to call** (curl or the browser): it reads the credential file and at most fetches a Gigya JWT, never Kamereon, so it never reaches the car. `deploy.ps1`'s smoke check uses it too.
 - Start the backend only through `preview_start` `api`. If it reports port 5080 taken by a process it didn't start, stop and tell the user: the frontend would proxy to a backend that may be on the real car. Never verify against a backend you didn't launch that way.
 
 ### Private data — this repository is public
@@ -128,6 +129,8 @@ tests already cover.
 
 - `preview_start` `fake-renault`, then `api`, then `web`, then drive the app in the browser pane.
   Without the simulator every call fails with `upstream_error`.
+- Before driving the app, `http://127.0.0.1:5080/health` must say `"target":"simulated"`. Anything
+  else: stop and tell the user.
 - The car's state is `.fake-car/state.json` (gitignored). Starting the simulator resets it to the
   defaults (HVAC off); API restarts (`dotnet watch` rebuilds included) keep it.
 - Steer scenarios by editing that file; each request re-reads it. The knobs (state, confirmation

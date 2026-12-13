@@ -41,12 +41,13 @@ Key properties:
 | `CredentialFile` | Reads the CLI's credential file, re-reading it whenever it changes |
 | `RenaultErrorClassifier` | Kamereon HTTP status and `errorCode` → error code |
 | `KamereonAttributesReader` | Strict reading of a status response's `data.attributes` |
+| `RenaultHealthCheck` | `/health`: the credential file, a Gigya JWT and the target, never Kamereon ([below](#health)) |
 | `LogRedactor` | Masks VIN, account/car path segments and tokens before anything is logged |
 | `ProblemDetailsSetup`, `RenaultExceptionHandler` | Map exceptions and binding failures to `ProblemDetails` with `code` |
 
 ## HTTP API
 
-All routes under `/api`. JSON is camelCase; enum values are camelCase strings.
+All routes under `/api` (except [`/health`](#health)). JSON is camelCase; enum values are camelCase strings.
 `openapi.json` (generated at build) is the authoritative contract.
 
 ### `GET /api/hvac/status` → 200
@@ -82,7 +83,7 @@ the values are mirrored in `ApiErrorCodes.cs` and `api-error.ts`.
 
 | `code` | HTTP | Raised when | Frontend behaviour |
 |---|---|---|---|
-| `renault_not_configured` | 503 | The credential file is missing, unreadable or not JSON, or lacks a setting other than the login token | **Block** the app (blocked screen pointing to the logs); never retried |
+| `renault_not_configured` | 503 | The credential file is missing, unreadable or not JSON, or lacks a setting other than the login token | **Block** the app (blocked screen pointing to `/health`); never retried |
 | `auth_required` | 503 | The credential file has no login token, or Gigya rejects it (needs `renault-api login`) | **Block** the app with the SSH recovery hint; never retried |
 | `busy` | 503 | A command waited longer than the command queue timeout for the previous one | Inline message; no retry |
 | `rate_limited` | 429 | Kamereon reports its quota (`err.func.wired.overloaded`) | Inline message; no retry |
@@ -97,6 +98,25 @@ Statuses only a frontend bug can cause (405 wrong method, 415 non-JSON body) car
 
 Which Renault responses map to which code: [renault-contract.md](renault-contract.md#errors). A
 Kamereon rejection of the JWT is retried once, invisibly, with a freshly fetched one.
+
+## `/health`
+
+For `deploy.ps1`'s smoke check, for agents, and for the user when the app is blocked. ASP.NET
+Core health checks, outside `/api` and `openapi.json`: the SPA never calls it. Behaviour pinned by
+`HealthEndpointTests`.
+
+- **It never calls Kamereon**, so it never reaches the car and anyone may call it at any time. It
+  reads the credential file and gets a Gigya JWT through the shared provider, which costs nothing
+  while one is cached. A file-only check would miss the likeliest post-deploy failure, a rejected
+  login token ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#health-endpoint)).
+- **Unhealthy (503)** is the app's own problem, fixed on the Pi: `renault_not_configured` or
+  `auth_required`. **Degraded (200)** is Gigya unreachable, timing out or failing otherwise:
+  Renault's problem, which must not fail a deploy.
+- **`target`** is `simulated` when both root URLs in the credential file are loopback (the
+  simulator, [ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)), otherwise
+  `real`; `null` when the file can't be read.
+- **`reason`** is the same message the journal gets: it names keys and the file's path, never
+  values. `code` is an [error code](#errors).
 
 ## Request flows
 

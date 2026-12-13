@@ -258,13 +258,27 @@ The real host name, user and key live in the dev machine's `~/.ssh/config`
 
 It publishes a self-contained `linux-arm` build (no trimming, no ReadyToRun: untested savings
 against a reflection-heavy host), streams it to the Pi over plain `ssh`, installs it as a new
-release, switches `current` atomically, restarts, keeps the newest 3 releases, and smoke-checks
-`http://127.0.0.1:5080/` (never `/api`, which would hit Renault). The script's comments explain
-each workaround.
+release, switches `current` atomically, restarts, keeps the newest 3 releases, and runs the
+[smoke check](#smoke-check). The script's comments explain each workaround.
 
 The Pi's SSH server (Dropbear) has no SFTP server and no `scp` binary, so `scp` cannot be used;
 and without D-Bus, `systemctl` only works as root (`sudo`), so as `deploy` even
 `systemctl status` fails with "Failed to connect to system scope bus".
+
+### Smoke check
+
+After every restart, deploy and rollback alike. It never calls `/api`, which would hit the car.
+
+1. `http://127.0.0.1:5080/` must answer within 30 s.
+2. [`/health`](architecture.md#health) (a Gigya JWT at most, never the car):
+   - **Healthy:** passes.
+   - **Degraded:** passes with a warning. Gigya is down or slow, which is Renault's problem, not the
+     release's.
+   - **Unhealthy:** fails and prints the reason. There is no automatic rollback: the credential
+     file lives outside the release, so an older release would fail the same way. Fix it per
+     [Troubleshooting](#troubleshooting); no redeploy or restart needed.
+   - **404 or not JSON:** a release from before `/health` (the SPA answers with HTML). Passes
+     with a notice, so a rollback to such a release still succeeds.
 
 ### Rollback
 
@@ -331,10 +345,15 @@ release has run on the Pi for about two weeks without a rollback, delete the `Re
 <!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->
 ## Troubleshooting
 
+Start with `curl -s http://127.0.0.1:5080/health` on the Pi (or `/health` on the app's address from
+the phone). It never reaches the car. Its `code` and `reason` say which row applies; `target` must
+be `real`.
+
 | Symptom | Likely cause |
 |---|---|
+| Smoke check or `/health` Degraded | Gigya unreachable, slow or failing: Renault's side or the Pi's network. The app works again once Gigya does; recheck `/health` later |
 | Every call → `auth_required` | Login token missing, expired or revoked → [re-login](#re-login-token-expired) as `my-better-renault` |
-| Every call → `renault_not_configured` | The journal names the cause: wrong `Renault__CredentialFile` path, the login done as another user (file in the wrong home), account and VIN never saved (`renault-api settings`, answer yes), or a CLI upgrade that changed what the file holds (needs a code change) |
+| Every call → `renault_not_configured` | `reason` in `curl -s http://127.0.0.1:5080/health` (or the journal) names the cause: wrong `Renault__CredentialFile` path, the login done as another user (file in the wrong home), account and VIN never saved (`renault-api settings`, answer yes), or a CLI upgrade that changed what the file holds (needs a code change) |
 | Service won't start, journal shows a permission error on the binary | Executable bit lost → `chmod +x /opt/my-better-renault/current/MyBetterRenault.Api` |
 | `ssh mbr-pi` asks for a password or is refused | Public key missing from `/home/deploy/.ssh/authorized_keys`, wrong owner/mode on `.ssh` (700) or `authorized_keys` (600), or the account is still locked (`usermod -p '*' deploy`) |
 | Deploy fails with `sudo: a password is required` | The restart command differs from the sudo rule (path, `.service` suffix), or the drop-in file is skipped (name with `.`, syntax error: `visudo -c`) |

@@ -14,6 +14,8 @@ export default defineConfig({
     // The backend (dotnet watch) listens here; see src/MyBetterRenault.Api/Properties/launchSettings.json.
     proxy: {
       "/api": "http://127.0.0.1:5080",
+      // The blocked screen links to it.
+      "/health": "http://127.0.0.1:5080",
     },
   },
   test: {

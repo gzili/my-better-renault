@@ -8,7 +8,7 @@ and [docs/renault-contract.md](../../docs/renault-contract.md).
 
 - `Program.cs` is the composition root only: services, middleware, endpoint mapping.
 - `Features/<Feature>/` holds a feature's endpoints (`MapGroup("/api/<feature>")`), request and response records, and its Kamereon → response mapping (`*Mapping.cs`). A new feature is a new folder.
-- `Infrastructure/Renault/` holds everything that knows Renault exists: the `IRenaultClient` seam and `HttpRenaultClient`, the Gigya JWT source, the credential file, error classification, log redaction, Kamereon DTOs (`Kamereon/`), `RenaultOptions` and the DI registration (`RenaultSetup`). Nothing else talks to Renault.
+- `Infrastructure/Renault/` holds everything that knows Renault exists: the `IRenaultClient` seam and `HttpRenaultClient`, the Gigya JWT source, the credential file, the `/health` check (`RenaultHealthCheck`), error classification, log redaction, Kamereon DTOs (`Kamereon/`), `RenaultOptions` and the DI registration (`RenaultSetup`). Nothing else talks to Renault.
 - `Infrastructure/Errors/` holds the error codes (with their HTTP status) and the ProblemDetails setup, including the `RenaultException` handler.
 - No layer projects, no repositories, no MediatR-style handlers.
 - Don't extract for symmetry: an options instance, helper or record stays in the class that uses it until a second class needs it. A similar extracted type elsewhere (`KamereonJson`) is not a reason.

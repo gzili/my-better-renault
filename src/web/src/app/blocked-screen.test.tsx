@@ -33,8 +33,7 @@ describe("BlockedScreen", () => {
     {
       code: "renault_not_configured",
       heading: "Renault not configured",
-      message:
-        "The server cannot read its Renault settings. The app's log on the Pi says why (see the deployment guide).",
+      message: "The server cannot read its Renault settings. /health says why (see the deployment guide).",
       anchor: "troubleshooting",
     },
   ])(
@@ -53,6 +52,15 @@ describe("BlockedScreen", () => {
       expect(link).toHaveAttribute("target", "_blank");
     },
   );
+
+  it("renault_not_configured: links to /health, which names the reason", () => {
+    renderScreen("renault_not_configured");
+
+    const link = screen.getByRole("link", { name: "/health" });
+    // Same origin: it is the server that cannot read its settings.
+    expect(link).toHaveAttribute("href", "/health");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
 
   it("Reload reloads", async () => {
     const { onReload } = renderScreen("auth_required");

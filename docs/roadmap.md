@@ -92,7 +92,7 @@ refetched once at the end of each command.
 `scripts/deploy.ps1` (+ `-Rollback`), web manifest + app icon, first deployment. Installed on the
 phone; a real start → confirmed → stop → confirmed cycle works.
 
-## M10 — Native Renault client (in progress)
+## M10 — Native Renault client (code complete)
 
 The backend calls Gigya and Kamereon over HTTP, and the CLI only logs in
 ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)). Development runs against an HTTP
@@ -104,7 +104,9 @@ the app runs on the native client everywhere; the Pi's unit keeps `Renault__CliP
 - [x] 2. Native client, unit-tested, not yet wired into DI.
 - [x] 3. `tests/FakeRenault` HTTP simulator, not yet used by the API.
 - [x] 4. Switch-over: wiring, `renault_not_configured`, CLI code removed, living docs updated.
-- [ ] 5. `/health` and the deploy smoke check.
+- [x] 5. `/health` and the deploy smoke check.
+
+Open: the user's step, a deploy and a real start → confirmed → stop → confirmed cycle on the Pi.
 
 **Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both
 cards loading in parallel, and the user has run the same cycle on the Pi.
