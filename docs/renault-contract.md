@@ -239,10 +239,32 @@ Decoded flags relevant to possible features:
 | 345 | Battery health (SOH) | on |
 | 740 | V2L (vehicle-to-load) | on |
 | 725 | Charge schedule | off |
-| 833 | Pause/resume instant charging | off |
+| 833 | Pause/resume instant charging (`kcm/.../charge/pause-resume`) | off: see [Charge now](#charge-now) |
 | 2021 | Remote lock/unlock | off |
 | 820 | Connected maintenance / alerts | off |
 | 801 | Virtual key pairing | off |
+
+### Charge now
+
+The official app's "Charge now" on this car is most likely not a charge command but a settings
+write. Not used by the app; not verified on our car.
+
+- **Mechanism**, captured from the official app on a Scenic E-Tech (same generation)
+  ([renault-api#1348](https://github.com/hacf-fr/renault-api/issues/1348)): `GET
+  {kamereon-root-url}/commerce/v1/accounts/{accound-id}/kamereon/kcm/v1/vehicles/{vin}/ev/settings`,
+  set every `programs[].programActivationStatus` to `false`, POST the whole document back. That
+  woke the car and started charging when plugged in. The dedicated `kcm/.../charge/start` in the
+  APK returned 403 there.
+- renault-api 0.6.3's `charge start` does the same for `R5E1VE` (`charge-start-via-settings`).
+  The dedicated `charge/pause-resume` endpoint is mapped only for the older Dacia Spring, which
+  fits flag 833 being off.
+- **Side effect:** it switches off every weekly programme, `PRECONDITIONING` ones included. Cheap
+  check without a probe: after a "Charge now" in the official app, see whether the schedules are
+  off.
+- **Unknown:** with no programme active, the POST equals the stored document; whether Renault
+  still pushes it to the car (and wakes it) or drops it as unchanged.
+- The official app's timeout on a sleeping car proves nothing, as with HVAC: check
+  `battery-status` a few minutes later.
 
 ## Observed behaviour
 
