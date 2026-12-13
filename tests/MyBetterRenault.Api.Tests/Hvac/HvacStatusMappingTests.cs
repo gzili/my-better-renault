@@ -26,7 +26,7 @@ public sealed class HvacStatusMappingTests
             new HvacStatusResponse(
                 HvacState.On,
                 new DateTime(2026, 12, 1, 6, 24, 22, DateTimeKind.Utc),
-                OutsideTemperature: -5.0,
+                InternalTemperature: -5.0,
                 SocThreshold: 15.0),
             response);
     }
@@ -40,19 +40,18 @@ public sealed class HvacStatusMappingTests
             new HvacStatusResponse(
                 HvacState.Off,
                 new DateTime(2026, 11, 30, 14, 6, 31, DateTimeKind.Utc),
-                OutsideTemperature: -4.0,
+                InternalTemperature: -4.0,
                 SocThreshold: 15.0),
             response);
     }
 
     [Fact]
-    public void Status_maps_internal_temperature_to_outside_temperature()
+    public void Status_passes_internal_temperature_through()
     {
-        // Renault's internalTemperature is the outside temperature (docs/renault-contract.md).
         var response = HvacStatusMapping.ToResponse(
             new HvacStatusAttributes(-7.0, KamereonHvacStatus.Off, 15.0, LastUpdateTime));
 
-        Assert.Equal(-7.0, response.OutsideTemperature);
+        Assert.Equal(-7.0, response.InternalTemperature);
     }
 
     [Fact]

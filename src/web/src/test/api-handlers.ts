@@ -8,7 +8,7 @@ import type { HvacStatus } from "@/features/hvac/hvac-control-view";
 export const HVAC_STATUS_ON: HvacStatus = {
   state: "on",
   lastUpdateTime: "2026-12-01T06:24:22Z",
-  outsideTemperature: -5,
+  internalTemperature: -5,
   socThreshold: 15,
 };
 
@@ -16,7 +16,7 @@ export const HVAC_STATUS_ON: HvacStatus = {
 export const HVAC_STATUS_OFF: HvacStatus = {
   state: "off",
   lastUpdateTime: "2026-11-30T14:06:31Z",
-  outsideTemperature: -4,
+  internalTemperature: -4,
   socThreshold: 15,
 };
 

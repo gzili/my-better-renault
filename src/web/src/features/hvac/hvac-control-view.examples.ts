@@ -7,7 +7,7 @@ const secondsAgo = (seconds: number) => new Date(EXAMPLE_NOW.getTime() - seconds
 const off: HvacStatus = {
   state: "off",
   lastUpdateTime: secondsAgo(4 * 60).toISOString(),
-  outsideTemperature: -5,
+  internalTemperature: -5,
   socThreshold: 15,
 };
 const on: HvacStatus = { ...off, state: "on" };

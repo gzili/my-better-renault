@@ -57,7 +57,6 @@ tests (`HttpRenaultClientTests`, `GigyaJwtProviderTests`, `CredentialFileTests`)
 - JSON from Renault is read into records, not walked with `JsonDocument`/`TryGetProperty` chains. Exception: when the raw JSON itself is needed, e.g. logging attributes exactly as received (`KamereonAttributesReader`).
 - Strict reading (`RespectRequiredConstructorParameters`) requires every constructor parameter without a default, nullable ones included: an optional field needs `= null`.
 - No interpretation in DTOs. All interpretation lives in the feature's `*Mapping.cs`; the mapping tests (e.g. `HvacStatusMappingTests`) are the spec.
-  - `internalTemperature` is **actually outside temperature** → exposed as `outsideTemperature`. Do not "fix" this mapping back; the evidence is in the contract doc.
 - `IRenaultClient` returns the unwrapped, non-null Kamereon attributes for queries and `Task` for commands, and throws `RenaultException` with an `ApiErrorCodes` value on failure. `data.id` (the VIN) is never deserialized.
 
 ## Logging
@@ -95,4 +94,4 @@ xUnit v3, plain `Assert` — no FluentAssertions, no Shouldly.
 
 - `ApiFactory` runs the app in the `Testing` environment (no Development or local settings) with the simulator's fake credential file; no test may use the real file or reach Renault.
 - Every wait on a signal or on a fake-clock outcome has a real-time limit (`WaitAsync(Guard, Ct)`), so a regression fails the test instead of hanging the run.
-- Test names describe behaviour (`Status_maps_internal_temperature_to_outside_temperature`), never contain real data.
+- Test names describe behaviour (`Status_passes_internal_temperature_through`), never contain real data.

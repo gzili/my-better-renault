@@ -58,7 +58,7 @@ export function HvacControlView({ status, command, now, onOpen, onRetry }: HvacC
                 <div className="flex flex-col gap-1">
                   <StateLine status={status} />
                   <p className="text-base">
-                    {`Outside ${formatTemperature(status.kind === "loaded" ? status.status.outsideTemperature : null)}`}
+                    {`Internal temperature ${formatTemperature(status.kind === "loaded" ? status.status.internalTemperature : null)}`}
                   </p>
                 </div>
                 <ActionSlot status={status} command={command} onOpen={onOpen} onRetry={onRetry} />

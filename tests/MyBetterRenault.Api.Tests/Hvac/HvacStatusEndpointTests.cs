@@ -25,8 +25,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     [Theory]
-    [InlineData("on", """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","outsideTemperature":-5,"socThreshold":15}""")]
-    [InlineData("off", """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","outsideTemperature":-4,"socThreshold":15}""")]
+    [InlineData("on", """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","internalTemperature":-5,"socThreshold":15}""")]
+    [InlineData("off", """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","internalTemperature":-4,"socThreshold":15}""")]
     public async Task Status_returns_the_mapped_capture_of_the_car_state(string hvac, string expectedJson)
     {
         _factory.WriteRenaultState($$"""{ "hvac": "{{hvac}}", "latencyMs": 0 }""");

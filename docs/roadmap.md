@@ -18,6 +18,7 @@ broken-install stderr) are moot; the remaining ones are listed in
 [the contract's open probes](renault-contract.md#open-probes).
 
 - [ ] Target temperature: Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it.
+- [ ] `internalTemperature`: cabin or outside, and which events refresh it ([contract](renault-contract.md#internaltemperature-meaning-unsettled)). Decides the [product question](product.md#open-questions) on the card's label.
 - [x] Battery timestamp: UTC.
 - [ ] Error captures of our own (`curl`): a garbage JWT, a bogus login token, a wrong VIN, a missing `apikey`. Until then the error rules rest on renault-api's fixtures.
 - [ ] Success fixtures: start and stop response bodies, from the app's log on the first real use. (`hvac-status` on/off, `battery-status` unplugged: done.)

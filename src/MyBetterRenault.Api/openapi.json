@@ -371,7 +371,7 @@
         "required": [
           "state",
           "lastUpdateTime",
-          "outsideTemperature",
+          "internalTemperature",
           "socThreshold"
         ],
         "type": "object",
@@ -383,7 +383,7 @@
             "type": "string",
             "format": "date-time"
           },
-          "outsideTemperature": {
+          "internalTemperature": {
             "type": "number",
             "format": "double"
           },

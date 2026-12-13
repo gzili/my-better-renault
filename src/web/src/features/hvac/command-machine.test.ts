@@ -12,7 +12,7 @@ const LATER = "2026-12-01T06:00:20Z";
 const EARLIER = "2026-12-01T05:59:00Z";
 
 function status(state: HvacStatus["state"], lastUpdateTime: string): HvacStatus {
-  return { state, lastUpdateTime, outsideTemperature: -5, socThreshold: 15 };
+  return { state, lastUpdateTime, internalTemperature: -5, socThreshold: 15 };
 }
 
 function run(...events: CommandEvent[]): CommandState {

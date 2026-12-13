@@ -47,12 +47,12 @@ describe("HvacControlView", () => {
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("shows off with the outside temperature and both times, and Start opens the drawer", async () => {
+    it("shows off with the internal temperature and both times, and Start opens the drawer", async () => {
       const { onOpen } = renderExample("off");
 
       expect(section()).not.toHaveAttribute("aria-busy");
       expect(screen.getByText("Off")).toBeInTheDocument();
-      expect(screen.getByText("Outside -5 °C")).toBeInTheDocument();
+      expect(screen.getByText("Internal temperature -5 °C")).toBeInTheDocument();
       expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
       expect(screen.getByText("Checked less than a minute ago")).toBeInTheDocument();
 
@@ -72,7 +72,7 @@ describe("HvacControlView", () => {
       const { onRetry } = renderExample("noStatus");
 
       expect(screen.getByText("N/A")).toBeInTheDocument();
-      expect(screen.getByText("Outside —")).toBeInTheDocument();
+      expect(screen.getByText("Internal temperature —")).toBeInTheDocument();
       expectAlert("Last check failed", "Couldn't reach the car through Renault.");
       expect(screen.queryByText(/Checked/)).not.toBeInTheDocument();
 

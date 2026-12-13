@@ -34,7 +34,7 @@ describe("HvacControl", () => {
     expect(section()).toHaveAttribute("aria-busy", "true");
     expect(await screen.findByRole("button", { name: "Stop" })).toBeEnabled();
     expect(screen.getByText("On")).toBeInTheDocument();
-    expect(screen.getByText("Outside -5 °C")).toBeInTheDocument();
+    expect(screen.getByText("Internal temperature -5 °C")).toBeInTheDocument();
     expect(requests).toBe(1);
   });
 

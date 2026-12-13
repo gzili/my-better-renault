@@ -113,18 +113,35 @@ Response (the Kamereon envelope, as captured through the CLI's `http get`):
 |---|---|---|
 | `data.id` | VIN | not exposed |
 | `hvacStatus` | `"on"` / `"off"`. No intermediate values observed (no "pending") | `state`; any other value is `unexpected_response` |
-| `internalTemperature` | **Actually the outside temperature** (see below) | `outsideTemperature` |
+| `internalTemperature` | **Unsettled:** cabin or outside, and not re-measured on every report (see below) | `internalTemperature`, verbatim |
 | `socThreshold` | Battery % threshold, sent as a float (`15.0`) | `socThreshold` |
 | `lastUpdateTime` | UTC, whole seconds. When the car last reported a change (see below) | `lastUpdateTime` |
 
-### `internalTemperature` is outside temperature
+### `internalTemperature`: meaning unsettled
 
-Evidence:
+The early evidence pointed to the outside temperature; later observations contradict it, and
+show that the value is not re-measured on every report. So the app passes it through under
+Renault's name and labels it "Internal temperature", claiming no meaning it doesn't know. Once
+[the probe](#open-probes) settles it, rename the field and its label together
+([product question](product.md#open-questions)).
+
+Points to the outside temperature:
 
 - After a drive, the value last reported at the moment of parking (when the cabin was warm) was -5.0 °C, matching the outside temperature.
 - During a 7+ minute HVAC session the value did not change by even one degree, which cabin air would.
+- On a cold morning, the report sent when a ~26 min HVAC session ended said -4.0.
 
-Do not "correct" the mapping back to cabin temperature.
+Points to the cabin, or to a sensor warmed by the car:
+
+- About an hour after a drive, a high value while it was near 0 °C outside.
+- 12.0 in every report from 2026-12-06 to 12-12: an evening parked on the street, then several moves into and inside a repair shop. Each move advanced `lastUpdateTime`; the value never changed. A shop at exactly the street evening's temperature is possible, but a coincidence.
+- The name. Older ZOEs send a separate `externalTemperature` (renault-api fixtures), and a Scenic E-Tech reported `internalTemperature: 41` at rest through the MyRenault app gateway (renault-api `docs/myr-gateway.rst`).
+
+Not re-measured on every report:
+
+- The report for an HVAC start repeated 4.0 from two days earlier.
+- The 2026-12-06 → 12-12 reports above, if the real temperature moved.
+- It does change sometimes ([`lastUpdateTime`](#lastupdatetime-is-change-driven) table), so some events refresh it, but drives apparently don't. A fresh `lastUpdateTime` therefore does not mean a fresh temperature.
 
 ### `lastUpdateTime` is change-driven
 
@@ -211,9 +228,10 @@ errors, a wrong VIN, a missing `apikey`.
 
 ## Open probes
 
-1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target.
+1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target. The API can't settle it ([`internalTemperature` is unsettled](#internaltemperature-meaning-unsettled)), so judge the cabin by feel or a thermometer.
 2. **Command responses:** sanitized start and stop response bodies, from the app's log on the first real use.
 3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
+4. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.
 
 ## Fixtures
 

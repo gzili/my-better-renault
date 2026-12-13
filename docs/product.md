@@ -41,7 +41,7 @@ Technical, comfortable with SSH for rare maintenance.
 A single page, single centred column, dark-only, under a small "My Better Renault" heading:
 
 1. **Battery card** — battery level (%), estimated range (km), "last reported X ago" (the car's battery timestamp) and "checked X ago", like the HVAC control. A failed first load offers Retry and a failed refresh the same "Last check failed" alert. The right side of its row is reserved for future battery actions. Spec: [`battery-card-view.test.tsx`](../src/web/src/features/battery/battery-card-view.test.tsx).
-2. **HVAC control** — the current state (on / off), the outside temperature as secondary info, "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). One action button (Start / Stop) opens the matching drawer; the card itself is not clickable, so the button never needs a "tap to …" hint.
+2. **HVAC control** — the current state (on / off), the internal temperature as secondary info (Renault's name, labelled verbatim: [why](#open-questions)), "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). One action button (Start / Stop) opens the matching drawer; the card itself is not clickable, so the button never needs a "tap to …" hint.
 3. **Refresh FAB** — bottom-right, refetches battery and HVAC status. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the HVAC control carries the steady progress line), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
 
 Each section loads independently with its own skeleton.
@@ -92,3 +92,7 @@ spec for content and copy. Intent behind them:
 - Starting HVAC from a sleeping car shows *confirmed* within ~40 s in the typical case.
 - The app never claims success or failure it doesn't know.
 - No fetches happen beyond the explicit triggers in [architecture.md](architecture.md#frontend-data-fetching).
+
+## Open questions
+
+- **The HVAC control's "Internal temperature".** Renault's value may be the cabin or the outside temperature, and it can be days older than the "last reported" time next to it ([evidence](renault-contract.md#internaltemperature-meaning-unsettled)). Until the [probe](roadmap.md#m1--probes-and-fixtures-user-driven) settles it, the card shows it under Renault's name. Then: name it for what it is, mark it as possibly old, or drop it from the card.

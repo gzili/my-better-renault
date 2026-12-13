@@ -98,7 +98,7 @@ export interface components {
             /** Format: date-time */
             lastUpdateTime: string;
             /** Format: double */
-            outsideTemperature: number;
+            internalTemperature: number;
             /** Format: double */
             socThreshold: number;
         };

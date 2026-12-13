@@ -14,8 +14,6 @@ internal static class HvacStatusMapping
                 _ => throw new ArgumentOutOfRangeException(nameof(attributes), attributes.HvacStatus, null),
             },
             LastUpdateTime: attributes.LastUpdateTime.UtcDateTime,
-            // Renault's "internalTemperature" is the OUTSIDE temperature. Do not "fix" this; the
-            // evidence is in docs/renault-contract.md#internaltemperature-is-outside-temperature.
-            OutsideTemperature: attributes.InternalTemperature,
+            InternalTemperature: attributes.InternalTemperature,
             SocThreshold: attributes.SocThreshold);
 }

@@ -56,7 +56,7 @@ Schema in `openapi.json`; behaviour pinned by `HvacStatusMappingTests` and
 `HvacStatusEndpointTests`. What neither says:
 
 - `lastUpdateTime` is Renault's change-driven timestamp, passed through: only compare it with other values of this same field ([why](renault-contract.md#lastupdatetime-is-change-driven)).
-- `outsideTemperature` comes from Renault's misnamed `internalTemperature`.
+- `internalTemperature` is Renault's field, passed through under its name on purpose: its meaning is [unsettled](renault-contract.md#internaltemperature-meaning-unsettled).
 - `socThreshold`: battery % at or below which the car likely refuses HVAC.
 
 ### `POST /api/hvac/start`, `POST /api/hvac/stop` → 202 (no body)
