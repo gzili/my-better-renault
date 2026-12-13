@@ -111,7 +111,7 @@ $archive = Join-Path $root "artifacts/deploy/$archiveName"
 if (Test-Path $publishDir) { Remove-Item -Recurse -Force $publishDir }
 New-Item -ItemType Directory -Force (Split-Path $archive) | Out-Null
 
-# No trimming or ReadyToRun: docs/deployment.md#deploying-scriptsdeployps1.
+# ReadyToRun comes from the csproj; no trimming: docs/adr/0011-single-process-hosting-readytorun-deploy.md.
 Invoke-Native 'publish linux-arm (builds the SPA)' {
     dotnet publish (Join-Path $root 'src/MyBetterRenault.Api') -c Release -r linux-arm --self-contained -o $publishDir --nologo
 }

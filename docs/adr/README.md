@@ -24,8 +24,9 @@ Consequences.
 | [0003](0003-network-level-access-control.md) | Network-level access control, no app authentication | Accepted |
 | [0004](0004-stateless-backend-client-side-confirmation.md) | Stateless backend with client-driven command confirmation | Accepted |
 | [0005](0005-frontend-stack.md) | Frontend stack | Accepted |
-| [0006](0006-single-process-hosting-self-contained-deploy.md) | Single-process hosting and self-contained deployment | Accepted |
+| [0006](0006-single-process-hosting-self-contained-deploy.md) | Single-process hosting and self-contained deployment | Superseded by 0011 |
 | [0007](0007-storybook-workbench-and-pure-views.md) | Storybook workbench and pure feature views | Accepted |
 | [0008](0008-development-runs-against-a-simulated-car.md) | Development runs against a simulated car | Superseded by 0010 |
 | [0009](0009-native-renault-client-cli-only-logs-in.md) | Native .NET Renault client; the CLI only logs in | Accepted |
 | [0010](0010-development-runs-against-a-simulated-renault.md) | Development runs against a simulated Renault over HTTP | Accepted |
+| [0011](0011-single-process-hosting-readytorun-deploy.md) | Single-process hosting and self-contained ReadyToRun deployment | Accepted |

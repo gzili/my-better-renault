@@ -185,8 +185,8 @@ the Pi's clock for logic.
 | HVAC left running | switched itself off within ~26 min (exact duration unknown) |
 | Official app used in parallel | state changes appear in our status; the app must not assume it is the only controller |
 | Remote HVAC running, driver enters car | cockpit shows climate as inactive; expected for remote preconditioning |
-| Status read from the Pi (2026-12-13) | ~0.2 s on a reused connection; ~0.5–0.9 s when a new one is needed. .NET drops idle pooled connections after 1 minute, so opening the app after a pause is slow and confirmation polling (every ~5 s) is fast. The app adds ~1 ms, or ~0.4–0.5 s on the first requests after a restart (.NET compiling on first use) |
-| Gigya JWT fetch from the Pi (2026-12-13) | ~0.4 s on a new connection, ~1.6 s as the first request after a restart |
+| Status read from the Pi (2026-12-13) | ~0.2 s on a reused connection; ~0.5–0.9 s when a new one is needed. .NET drops idle pooled connections after 1 minute, so opening the app after a pause is slow and confirmation polling (every ~5 s) is fast. The app adds ~1 ms, or ~0.15–0.35 s on the first requests after a restart (first-use setup; ~0.4–0.5 s before ReadyToRun, [ADR 0011](adr/0011-single-process-hosting-readytorun-deploy.md)) |
+| Gigya JWT fetch from the Pi (2026-12-13) | ~0.4 s on a new connection, ~1.6–1.7 s as the process's first HTTPS request after a restart, with or without ReadyToRun (probably one-time TLS setup). A deploy pays it in the smoke check's `/health`; a plain restart or reboot leaves it to the first page load |
 
 ## Errors
 

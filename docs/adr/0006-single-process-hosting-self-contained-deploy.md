@@ -1,6 +1,6 @@
 # 0006 — Single-process hosting and self-contained deployment
 
-- **Status:** Accepted
+- **Status:** Superseded by [0011](0011-single-process-hosting-readytorun-deploy.md)
 - **Date:** 2026-12-02
 
 ## Context

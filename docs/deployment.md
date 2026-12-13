@@ -256,8 +256,8 @@ The real host name, user and key live in the dev machine's `~/.ssh/config`
 ([step 2](#2-deploy-user-and-ssh-access)), so the script passes only the alias to `ssh`/`scp`.
 (`scripts/deploy.example.json` is the committed template.)
 
-It publishes a self-contained `linux-arm` build (no trimming, no ReadyToRun: untested savings
-against a reflection-heavy host), streams it to the Pi over plain `ssh`, installs it as a new
+It publishes a self-contained `linux-arm` ReadyToRun build ([ADR 0011](adr/0011-single-process-hosting-readytorun-deploy.md)),
+streams it to the Pi over plain `ssh`, installs it as a new
 release, switches `current` atomically, restarts, keeps the newest 3 releases, and runs the
 [smoke check](#smoke-check). The script's comments explain each workaround.
 

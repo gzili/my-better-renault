@@ -6,6 +6,8 @@
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <!-- No culture-specific formatting is needed; avoids a libicu dependency on the Pi. -->
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Precompiled for the Pi's slow first requests after a restart (ADR 0011). -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
 
     <!-- Build-time OpenAPI document: ./openapi.json (committed, never hand-edited). -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)</OpenApiDocumentsDirectory>
@@ -28,7 +30,7 @@
   </ItemGroup>
 
   <!--
-    SPA build (ADR 0006). Runs on `dotnet publish` (or with -p:BuildSpa=true): installs and builds
+    SPA build (ADR 0011). Runs on `dotnet publish` (or with -p:BuildSpa=true): installs and builds
     src/web, copies dist/ into wwwroot, and re-registers wwwroot as content *before* static web
     assets are discovered, so MapStaticAssets serves the fresh build.
   -->
