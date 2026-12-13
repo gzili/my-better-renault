@@ -6,12 +6,12 @@ useDefault = true
 
 [[rules]]
 id = "renault-vin"
-description = "Renault VIN (WMI VF1). Only the placeholder VF1AAAAA000000000 is allowed."
+description = "Renault VIN (WMI VF1). Only the placeholders VF1AAAAA000000000 and VF1BBBBB000000000 (a second, different car in tests) are allowed."
 regex = '''\bVF1[A-HJ-NPR-Z0-9]{14}\b'''
 keywords = ["vf1"]
 
 [[rules.allowlists]]
-regexes = ['''^VF1AAAAA000000000$''']
+regexes = ['''^VF1(AAAAA|BBBBB)000000000$''']
 
 [[rules]]
 id = "gps-coordinate"
