@@ -106,7 +106,11 @@ the app runs on the native client everywhere; the Pi's unit keeps `Renault__CliP
 - [x] 4. Switch-over: wiring, `renault_not_configured`, CLI code removed, living docs updated.
 - [x] 5. `/health` and the deploy smoke check.
 
-Open: the user's step, a deploy and a real start → confirmed → stop → confirmed cycle on the Pi.
+**Result:** opening the app went from 7–8 s (two CLI calls in a row) to 0.2–0.9 s (both cards at
+once), measured on the Pi on 2026-12-13 ([figures](renault-contract.md#observed-behaviour)).
+
+Open: deployed and reading the real car since 2026-12-13; the real start → confirmed → stop →
+confirmed cycle waits until the car is back from the repair shop.
 
 **Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both
 cards loading in parallel, and the user has run the same cycle on the Pi.

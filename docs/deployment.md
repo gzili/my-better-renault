@@ -290,13 +290,49 @@ ln -sfn /opt/my-better-renault/releases/<previous> /opt/my-better-renault/curren
 
 ## Logs
 
+As root on the Pi. `journalctl` shows only the service's logs, as many lines as asked for, where
+`systemctl status` shows the unit's state plus its last ~10 lines.
+
+Follow new lines live (Ctrl+C to stop), e.g. while using the app on the phone. Each Renault
+operation is one line with its timings:
+
 ```sh
 journalctl -u my-better-renault -f
 ```
 
+The last 50 lines:
+
 ```sh
-journalctl -u my-better-renault -p warning --since today
+journalctl -u my-better-renault -n 50 --no-pager
 ```
+
+A recent time window:
+
+```sh
+journalctl -u my-better-renault --since "15 min ago" --no-pager
+```
+
+Lines matching a pattern, e.g. the commands:
+
+```sh
+journalctl -u my-better-renault --since today -g hvac-start --no-pager
+```
+
+Warnings and errors only:
+
+```sh
+journalctl -u my-better-renault -p warning --since today --no-pager
+```
+
+| Flag | Effect |
+|---|---|
+| `-u <unit>` | Only this service |
+| `-n <N>` | Only the last N lines |
+| `--since` / `--until` | `"10 min ago"`, `today`, `"2026-12-13 14:00"` |
+| `-g <regex>` | Only messages matching the pattern |
+| `-p warning` | Only Warning and above |
+| `--no-pager` | Print directly instead of opening `less` |
+| `-o cat` | Only the message text, without timestamp, host and process; handy for copying a line out |
 
 DietPi uses **RAM-based logging** by default (DietPi-RAMlog) to save SD card wear: logs are lost
 on reboot and may be cleared periodically. That is accepted; check the mode in `dietpi-software`
@@ -339,7 +375,9 @@ keeps working (it doesn't run the CLI), but the next login won't: reinstall with
 ### Removing `Renault__CliPath`
 
 **Due around 2027-01-01** (planned when M10 slice 4 landed, 2026-12-12): once a native-client
-release has run on the Pi for about two weeks without a rollback, delete the `Renault__CliPath` line from the unit, then
+release has run on the Pi for about two weeks without a rollback **and** a real start → confirmed →
+stop → confirmed cycle has passed (commands are the part a rollback would rescue), delete the
+`Renault__CliPath` line from the unit, then
 `systemctl daemon-reload` and restart. After that, a rollback to a CLI release won't start.
 
 <!-- The app's blocked screen links to this heading's anchor (src/web/src/app/blocked-screen.tsx); rename both together. -->

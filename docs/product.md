@@ -83,7 +83,7 @@ spec for content and copy. Intent behind them:
 
 ## Timing expectations
 
-- Status and battery appear after one Renault round trip per card, in parallel (plus a login-token exchange about every 15 minutes).
+- Status and battery appear within ~1 s, both cards at once ([measured](renault-contract.md#observed-behaviour)). The first load after a restart, or one that needs a new login token (about every 15 minutes), takes up to ~2 s more.
 - A command is sent within one Renault round trip.
 - Confirmation typically arrives 10–30 s after sending; the app gives up waiting after 60 s and says so honestly.
 

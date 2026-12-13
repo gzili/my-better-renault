@@ -23,9 +23,10 @@ M0 and M2–M9 done, M1 probes still open: the app runs on the Pi and is install
 battery card and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
-M10 (native Renault client) is code-complete: the app runs on the native client everywhere,
-Development on the HTTP simulator, and `/health` backs the deploy smoke check. The user's
-real-car cycle on the Pi is open ([roadmap](docs/roadmap.md#m10--native-renault-client-code-complete)).
+M10 (native Renault client) is code-complete and deployed (2026-12-13): the app runs on the
+native client everywhere, Development on the HTTP simulator, and `/health` backs the deploy smoke
+check. Status reads work against the real car; the user's real start/stop cycle on the Pi is open
+([roadmap](docs/roadmap.md#m10--native-renault-client-code-complete)).
 
 ## Map
 
@@ -136,7 +137,7 @@ tests already cover.
 - Steer scenarios by editing that file; each request re-reads it. The knobs (state, confirmation
   delay, a car that ignores commands, latency, JWT lifetime, queued failures per service) are
   documented on [`CarState`](tests/FakeRenault/CarState.cs).
-- Requests take a guessed 500 ms. Set `"latencyMs": 0` for faster loops.
+- Requests take 500 ms, between real Kamereon's fast and slow cases. Set `"latencyMs": 0` for faster loops.
 - The frontend retries a failed status query once: queue two `failNext` entries to see the error.
 - The simulator answers anything outside the Renault contract with 400 and the reason (logged by
   the simulator, `upstream_error` in the UI); if that happens, the backend is sending something

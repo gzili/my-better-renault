@@ -5,8 +5,9 @@ Renault 5 E-Tech, and to see its battery level — fast, and honest about what t
 reported.
 
 > **Unofficial personal project.** Not affiliated with, endorsed by, or supported by Renault.
-> It uses the community [`renault-api`](https://github.com/hacf-fr/renault-api) library to talk to
-> Renault's private APIs, which may change or break at any time. Use at your own risk.
+> It talks to Renault's private APIs the way the community
+> [`renault-api`](https://github.com/hacf-fr/renault-api) project does, and uses its CLI to log in.
+> Those APIs may change or break at any time. Use at your own risk.
 
 ## Why
 

@@ -12,8 +12,8 @@ namespace FakeRenault;
 ///                                //   lastUpdateTime (null = the capture's own timestamp)
 ///   "confirmAfterSeconds": 15,   // delay before a command's change is reported; 0 = immediately
 ///   "confirmCommands": true,     // false = commands are accepted but the car never changes state
-///   "latencyMs": 500,            // per request. A guess at one Renault round trip until the M10 timing
-///                                //   probe (the CLI's 2.8 s included starting Python on the Pi).
+///   "latencyMs": 500,            // per request, between Kamereon's ~0.2 s (reused connection) and
+///                                //   ~0.5–0.9 s (new connection) measured from the Pi.
 ///                                //   0 for fast loops; above the backend's 30 s operation timeout it
 ///                                //   gives upstream_timeout.
 ///   "jwtLifetimeSeconds": 900,   // exp − iat of the JWTs the Gigya fetch issues (900 like real Gigya).

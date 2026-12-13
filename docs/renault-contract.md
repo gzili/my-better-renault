@@ -185,6 +185,8 @@ the Pi's clock for logic.
 | HVAC left running | switched itself off within ~26 min (exact duration unknown) |
 | Official app used in parallel | state changes appear in our status; the app must not assume it is the only controller |
 | Remote HVAC running, driver enters car | cockpit shows climate as inactive; expected for remote preconditioning |
+| Status read from the Pi (2026-12-13) | ~0.2 s on a reused connection; ~0.5–0.9 s when a new one is needed. .NET drops idle pooled connections after 1 minute, so opening the app after a pause is slow and confirmation polling (every ~5 s) is fast. The app adds ~1 ms, or ~0.4–0.5 s on the first requests after a restart (.NET compiling on first use) |
+| Gigya JWT fetch from the Pi (2026-12-13) | ~0.4 s on a new connection, ~1.6 s as the first request after a restart |
 
 ## Errors
 
@@ -212,7 +214,6 @@ errors, a wrong VIN, a missing `apikey`.
 1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target.
 2. **Command responses:** sanitized start and stop response bodies, from the app's log on the first real use.
 3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
-4. **Timing:** real per-call durations from the operation log line on the Pi, to replace "one round trip" in the docs with figures.
 
 ## Fixtures
 
