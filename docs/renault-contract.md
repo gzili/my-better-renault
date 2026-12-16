@@ -91,13 +91,25 @@ and `hvacStatus` is `on` or `off`. A status read's 2xx that breaks this (not JSO
 `unexpected_response`. Attributes the app doesn't read are ignored, and logged like the rest.
 
 Why: Renault's contract is stable in practice (car and app updates are rare). The only change
-seen during the project was a field tied to a state (`chargingStatusLastUpdateDateTime`, present
-only while plugged in), which the app doesn't read. Handling `null` for fields never seen missing
-cost UI states, stories and tests for nothing. A real break should fail loudly on its card, not
-be retried, and leave its evidence in the log (the redacted attributes and the reason).
+seen during the project was `chargingRemainingTimeLastUpdateDateTime`, absent from renault-api's
+2025 Renault 5 fixture and present in its 2026 one and in our captures. Handling `null` for fields
+never seen missing cost UI states, stories and tests for nothing. A real break should fail loudly
+on its card, not be retried, and leave its evidence in the log (the redacted attributes and the
+reason).
 
 A field becomes optional only with evidence: a real capture where it is absent, added to the
 fixtures.
+
+**The exception: battery-status's charge fields degrade instead.** `plugStatus`, `chargingStatus`,
+`chargingRemainingTime` and `chargingRemainingTimeLastUpdateDateTime` may be missing or null, and
+any code may be unknown: the read still succeeds, with the charge state `unknown`
+or no remaining time ([charge state](#charge-state)), and a `Warning` with the raw values. The battery's
+own fields (`timestamp`, `batteryLevel`, `batteryAutonomy`) stay strict, and so does every field's
+type: a charge field of another type is `unexpected_response` (a changed type is not a realistic
+risk; a missing field or a new code is). Why: the charge state is
+secondary to the level and range, and the full set of values is not known for this car (several
+are known only from other models, some are deliberately unmapped), so an unexpected one must not
+take the battery level down with it. The warning is the prompt to capture and map it.
 
 ## HVAC status
 
@@ -196,10 +208,47 @@ The unplugged capture, pretty-printed:
 | `batteryLevel` | Battery % | `batteryLevel` |
 | `batteryAutonomy` | Estimated range, km | `rangeKm` |
 | `timestamp` | UTC, whole seconds. When the car last reported a battery or charging change (plugging, charge end); change-driven like HVAC's `lastUpdateTime` | `lastUpdateTime` |
-| `plugStatus`, `chargingStatus`, … | Enum-like values, sometimes floats (`chargingStatus: 0.2` = charge ended). Which fields are present varies with state (e.g. `chargingStatusLastUpdateDateTime` appeared only while plugged in) | not used |
+| `plugStatus`, `chargingStatus` | Enum-like codes, `chargingStatus` as floats | `chargeState` ([below](#charge-state)) |
+| `chargingRemainingTime` | Minutes left, as of `chargingRemainingTimeLastUpdateDateTime`. **Outlives the charge:** the unplugged capture, hours later, still says 2 (from the morning's charge) | `chargeTimeRemaining.minutes`, only while charging |
+| `chargingRemainingTimeLastUpdateDateTime` | UTC, when the remaining time was reported. Missing from renault-api's 2025 Renault 5 fixture | `chargeTimeRemaining.reportedAt`; `timestamp` when missing |
+| `V2L_SystemStatusDisplay` | Only ever `0`; meaning unknown (maybe this car's V2L reporting) | not used |
+
+`chargingInstantaneousPower`, `batteryTemperature`, `batteryAvailableEnergy` and
+`batteryCapacity` appear in renault-api's fixtures of older models, never in a Renault 5 body.
 
 **Rule:** never compare timestamps across endpoints, and never compare Renault timestamps with
 the Pi's clock for logic.
+
+### Charge state
+
+`plugStatus` and `chargingStatus` become one `chargeState`; the codes' meanings come from
+renault-api's `PlugState` and `ChargeState` enums (v0.6.4-7-ga143645, `kamereon/enums.py`), whose
+V2L/V2G values its maintainer checked against the official app's APK. Spec:
+`BatteryStatusMappingTests`.
+
+| Car reports | `chargeState` | Evidence on this car |
+|---|---|---|
+| `plugStatus` 0, whatever `chargingStatus` says | `unplugged` | captured |
+| `plugStatus` −1 (plug error) | `problem` | none |
+| plugged, `chargingStatus` 1.0 | `charging` | none (another model's body only) |
+| plugged, 0.2 | `complete` | captured |
+| plugged, 0.1 (waiting for a planned charge) | `scheduled` | none |
+| plugged, 0.0 | `notCharging` | none |
+| plugged, −1.0 (renault-api: "error" on the ZE50, "not charging" on older cars) | `problem` | none |
+| anything else, or missing | `unknown` | — |
+
+Deliberately `unknown` until captured:
+
+- **0.3 (waiting for current)** might be how a tripped home charger or a pending programme
+  reports; neither "problem" nor "fine" can be claimed without seeing it.
+- **0.4 (charge flap open)** is not a fault; unplugged with the flap open is already `unplugged`.
+- **−1.4 (V2L connected)**, seen on a Dacia Spring; this car might report V2L through
+  `V2L_SystemStatusDisplay` instead.
+- −1.1 (unavailable), the V2G codes (this car has no V2G), `plugStatus` −2147483648 (unknown).
+
+**Unknown on this car:** whether a charge in progress reports 1.0 and a remaining time that moves,
+and whether a charge programme (flags 954/955) reports 0.1. Captures to take are in the
+[open probes](#open-probes).
 
 ## Vehicle capabilities
 
@@ -305,7 +354,8 @@ errors, a wrong VIN, a missing `apikey`.
    If it is ignored: set an extreme `preconditioningTemperature` in the official app's programme screen and do an instant start, to see whether instant HVAC uses that value instead.
 2. **Command responses:** sanitized start and stop response bodies, from the app's log on the first real use.
 3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
-4. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.
+4. **Charge states** (car back from the shop): `battery-status` during a charge (twice, minutes apart: does `chargingRemainingTime` move?), with a charge programme pending, after the home charger tripped mid-charge, and with a V2L adapter if one is used.
+5. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.
 
 ## Fixtures
 
@@ -313,11 +363,11 @@ Fixtures are HTTP responses: a body plus a mandatory sibling `.meta.json` record
 from ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#fixtures)).
 `FixtureMetaTests` enforces the meta format and the layout; its failure messages say what to fix.
 
-- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm).
+- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm), and its `charge` knob patches the charge fields over the unplugged capture (only two charge states are captured).
 - **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. The current ones came through `renault-api http get --json`, which re-serializes Renault's body (one line, Python's float formatting), so they are not Renault's raw bytes.
 - **renault-api's fixtures:** only under `upstream/<service>/`, copied byte-for-byte with `git show v<version>:<path>` from the pinned version. Meta: `{ "source": "upstream", "status": null, "upstream": { "version": "…", "path": "…" } }`. They record no HTTP status, so whoever serves one passes it (`Fixtures.Response(name, status)`). Our own capture of the same case replaces the upstream one.
 - Never invent fields or values. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
-- Present so far: `hvac-status` on/off and `battery-status` unplugged from our car (the samples above, pretty-printed); upstream Kamereon `unauthorized`, `quota-limit` and the `hvac-start` start/stop responses (the HTTP simulator serves them as command successes), Gigya `get-jwt` success and 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
+- Present so far: `hvac-status` on/off and `battery-status` unplugged and charge ended from our car (the samples above, pretty-printed; charge ended's attributes came from the CLI's `status --json`, inside the unplugged capture's envelope); upstream `battery-status` charging (another model's, VIN replaced); upstream Kamereon `unauthorized`, `quota-limit` and the `hvac-start` start/stop responses (the HTTP simulator serves them as command successes), Gigya `get-jwt` success and 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
 
 ### Capture and sanitization procedure
 

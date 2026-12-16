@@ -25,6 +25,8 @@ export const BATTERY_STATUS: BatteryStatus = {
   batteryLevel: 85,
   rangeKm: 241,
   lastUpdateTime: "2026-11-30T14:42:22Z",
+  chargeState: "unplugged",
+  chargeTimeRemaining: null,
 };
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {

@@ -1,13 +1,76 @@
+using System.Globalization;
 using MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 
 namespace MyBetterRenault.Api.Features.Battery;
 
-/// <summary>Kamereon battery-status → our response. Spec: BatteryStatusMappingTests.</summary>
-internal static class BatteryStatusMapping
+/// <summary>
+/// Kamereon battery-status → our response. Spec: BatteryStatusMappingTests; which codes are mapped
+/// and why: docs/renault-contract.md#charge-state.
+/// </summary>
+internal static partial class BatteryStatusMapping
 {
-    public static BatteryStatusResponse ToResponse(BatteryStatusAttributes attributes) =>
-        new(
+    public static BatteryStatusResponse ToResponse(BatteryStatusAttributes attributes, ILogger logger)
+    {
+        var chargeState = ChargeStateOf(attributes.PlugStatus, attributes.ChargingStatus);
+        if (chargeState == ChargeState.Unknown)
+        {
+            LogUnmappedChargeState(logger, Logged(attributes.PlugStatus), Logged(attributes.ChargingStatus));
+        }
+
+        BatteryStatusResponse.ChargeTimeRemainingObject? chargeTimeRemaining = null;
+        if (chargeState == ChargeState.Charging)
+        {
+            chargeTimeRemaining = ChargeTimeRemainingOf(attributes);
+            if (chargeTimeRemaining is null)
+            {
+                LogMissingRemainingTime(logger);
+            }
+        }
+
+        return new(
             BatteryLevel: attributes.BatteryLevel,
             RangeKm: attributes.BatteryAutonomy,
-            LastUpdateTime: attributes.Timestamp.UtcDateTime);
+            LastUpdateTime: attributes.Timestamp.UtcDateTime,
+            ChargeState: chargeState,
+            ChargeTimeRemaining: chargeTimeRemaining);
+    }
+
+    private static ChargeState ChargeStateOf(double? plugStatus, double? chargingStatus) =>
+        plugStatus switch
+        {
+            // Unplugged wins: a leftover charging code must not show a charge on an unplugged car.
+            0 => ChargeState.Unplugged,
+            -1 => ChargeState.Problem,
+            1 => chargingStatus switch
+            {
+                1.0 => ChargeState.Charging,
+                0.2 => ChargeState.Complete,
+                0.1 => ChargeState.Scheduled,
+                0.0 => ChargeState.NotCharging,
+                -1.0 => ChargeState.Problem,
+                _ => ChargeState.Unknown,
+            },
+            _ => ChargeState.Unknown,
+        };
+
+    // Only while charging: the remaining time outlives the charge it belongs to. The timestamp stands
+    // in for its own update time when the car doesn't send one.
+    private static BatteryStatusResponse.ChargeTimeRemainingObject? ChargeTimeRemainingOf(BatteryStatusAttributes attributes) =>
+        attributes.ChargingRemainingTime is { } minutes
+            ? new BatteryStatusResponse.ChargeTimeRemainingObject(
+                minutes,
+                (attributes.ChargingRemainingTimeLastUpdateDateTime ?? attributes.Timestamp).UtcDateTime)
+            : null;
+
+    private static string Logged(double? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "missing";
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Battery status has a charge state the app doesn't map (plugStatus {PlugStatus}, chargingStatus {ChargingStatus}); showing it as unknown.")]
+    private static partial void LogUnmappedChargeState(ILogger logger, string plugStatus, string chargingStatus);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Battery status reports charging without a chargingRemainingTime; no remaining time.")]
+    private static partial void LogMissingRemainingTime(ILogger logger);
 }

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using MyBetterRenault.Api.Features.Battery;
 using MyBetterRenault.Api.Infrastructure.Errors;
 using MyBetterRenault.Api.Infrastructure.Renault;
 using MyBetterRenault.Api.Tests.TestSupport;
@@ -30,8 +32,40 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(
-            """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-11-30T14:42:22Z"}""",
+            """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-11-30T14:42:22Z","chargeState":"unplugged","chargeTimeRemaining":null}""",
             await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Status_returns_the_charge_state_and_remaining_time_of_a_charging_car()
+    {
+        _factory.WriteRenaultState(
+            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "reportedAt": "2026-12-12T08:00:00+00:00" } }""");
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(StatusUri, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-12-12T08:00:00Z","chargeState":"charging","chargeTimeRemaining":{"minutes":85,"reportedAt":"2026-12-12T08:00:00Z"}}""",
+            await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_unmapped_charge_state_is_unknown_and_logged_as_a_warning()
+    {
+        _factory.WriteRenaultState(
+            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": -1.4, "chargingRemainingTime": 0 } }""");
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(StatusUri, Ct);
+
+        var body = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("unknown", body.GetProperty("chargeState").GetString());
+        Assert.Equal(85, body.GetProperty("batteryLevel").GetInt32());
+        var warning = Assert.Single(_factory.Logs.GetSnapshot(), record => record.Category == typeof(BatteryStatusMapping).FullName);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Equal("-1.4", warning.GetStructuredStateValue("ChargingStatus"));
     }
 
     [Fact]

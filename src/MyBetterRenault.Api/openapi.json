@@ -298,7 +298,9 @@
         "required": [
           "batteryLevel",
           "rangeKm",
-          "lastUpdateTime"
+          "lastUpdateTime",
+          "chargeState",
+          "chargeTimeRemaining"
         ],
         "type": "object",
         "properties": {
@@ -311,6 +313,47 @@
             "format": "double"
           },
           "lastUpdateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chargeState": {
+            "$ref": "#/components/schemas/ChargeState"
+          },
+          "chargeTimeRemaining": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChargeTimeRemainingObject"
+              }
+            ]
+          }
+        }
+      },
+      "ChargeState": {
+        "enum": [
+          "unplugged",
+          "notCharging",
+          "scheduled",
+          "charging",
+          "complete",
+          "problem",
+          "unknown"
+        ]
+      },
+      "ChargeTimeRemainingObject": {
+        "required": [
+          "minutes",
+          "reportedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "reportedAt": {
             "type": "string",
             "format": "date-time"
           }

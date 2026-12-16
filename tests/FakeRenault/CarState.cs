@@ -18,9 +18,19 @@ namespace FakeRenault;
 ///                                //   gives upstream_timeout.
 ///   "jwtLifetimeSeconds": 900,   // exp − iat of the JWTs the Gigya fetch issues (900 like real Gigya).
 ///                                //   Lower it to see expiry, the re-fetch and the 401 retry.
+///   "charge": null,              // battery-status's charge fields, see below (null = the unplugged capture)
 ///   "failNext": []               // queued failures, see below
 /// }
 /// </code>
+/// <c>charge</c> patches its values over the unplugged capture's; any code, so codes the app doesn't
+/// map can be served too, and a null remaining time. Only unplugged and charge ended are captured
+/// from our car; the codes are in docs/renault-contract.md#charge-state.
+/// <code>
+/// { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "reportedAt": null }
+/// </code>
+/// <c>reportedAt</c> is served as both <c>timestamp</c> and <c>chargingRemainingTimeLastUpdateDateTime</c>;
+/// null = stamped with the time of the next battery read (and saved), so the report time stays put.
+/// Set it back to null to report a new remaining time.
 /// A <c>failNext</c> entry is popped by the next request to its service that passes the contract
 /// checks, which answers with the entry's fixture body and status instead:
 /// <code>
@@ -55,6 +65,8 @@ public sealed record CarState
     public int LatencyMs { get; init; } = 500;
 
     public int JwtLifetimeSeconds { get; init; } = 900;
+
+    public SimulatedCharge? Charge { get; init; }
 
     public IReadOnlyList<SimulatedFailure> FailNext { get; init; } = [];
 
@@ -109,6 +121,12 @@ public sealed record CarState
 
     private static bool IsHvacValue(string value) => value is "on" or "off";
 }
+
+public sealed record SimulatedCharge(
+    double PlugStatus,
+    double ChargingStatus,
+    double? ChargingRemainingTime,
+    DateTimeOffset? ReportedAt = null);
 
 public sealed record PendingChange(string Hvac, DateTimeOffset At);
 

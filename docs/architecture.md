@@ -74,6 +74,8 @@ Schema in `openapi.json`; behaviour pinned by `BatteryStatusMappingTests` and
 
 - `lastUpdateTime` is Renault's change-driven battery timestamp, passed through: only compare it with other values of this same field, never with HVAC's.
 - Values are passed through unrounded; the view formats them.
+- `chargeState` and `chargeTimeRemaining` never fail the read: Renault's charge fields degrade to `unknown` or a null remaining time ([why](renault-contract.md#parsing)).
+- `chargeTimeRemaining` is the car's figure with the time it was reported, not an end time, so the frontend can later count it down or show an end time without an API change.
 
 ### Errors
 

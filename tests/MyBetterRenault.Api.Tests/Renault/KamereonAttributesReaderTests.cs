@@ -34,6 +34,18 @@ public sealed class KamereonAttributesReaderTests
         Assert.Equal(-5.0, attributes.InternalTemperature);
     }
 
+    [Theory]
+    [InlineData(""", "plugStatus": null, "chargingStatus": null, "chargingRemainingTime": null, "chargingRemainingTimeLastUpdateDateTime": null""")]
+    [InlineData("")]
+    public void Battery_status_reads_missing_or_null_charge_fields(string chargeMembers)
+    {
+        // The mapping turns them into an unknown charge state; the battery values must survive.
+        var (attributes, _) = Read<BatteryStatusAttributes>(
+            Envelope($$"""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241{{chargeMembers}}}"""));
+
+        Assert.Equal(85, attributes.BatteryLevel);
+    }
+
     public static TheoryData<string, string> UnexpectedOutputs => new()
     {
         // The envelope
@@ -56,6 +68,12 @@ public sealed class KamereonAttributesReaderTests
         { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": null}""") },
         { "battery-status", Envelope("""{"timestamp": 1, "batteryLevel": 85, "batteryAutonomy": 241}""") },
         { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": "full", "batteryAutonomy": 241}""") },
+
+        // A charge field may be missing or null, but not of another type
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "plugStatus": "plugged"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingStatus": "1.0"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTime": "85"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTimeLastUpdateDateTime": 5}""") },
 
         // hvacStatus is "on" or "off", nothing else
         { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "pending", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },

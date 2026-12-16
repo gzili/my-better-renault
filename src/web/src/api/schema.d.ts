@@ -79,6 +79,16 @@ export interface components {
             rangeKm: number;
             /** Format: date-time */
             lastUpdateTime: string;
+            chargeState: components["schemas"]["ChargeState"];
+            chargeTimeRemaining: null | components["schemas"]["ChargeTimeRemainingObject"];
+        };
+        /** @enum {unknown} */
+        ChargeState: "unplugged" | "notCharging" | "scheduled" | "charging" | "complete" | "problem" | "unknown";
+        ChargeTimeRemainingObject: {
+            /** Format: double */
+            minutes: number;
+            /** Format: date-time */
+            reportedAt: string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;

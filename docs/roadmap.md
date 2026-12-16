@@ -115,6 +115,20 @@ confirmed cycle waits until the car is back from the repair shop. The CLI rollba
 **Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both
 cards loading in parallel. The same cycle on the Pi is the open check above.
 
+## M11 — Charge state
+
+The battery card says whether the car is plugged in and charging, and how long a charge has left:
+`chargeState` and `chargeTimeRemaining` on `GET /api/battery/status`, and a charge line with a
+state icon under the range, only while plugged in. Built while the car is at the
+repair shop, so only unplugged and charge ended are captured from our car
+([mapping and evidence](renault-contract.md#charge-state)).
+
+Open, once the car is back: the charge-state captures in
+[the contract's open probes](renault-contract.md#open-probes), then mapping what they show.
+
+**Done when:** the simulated car shows every charge state on the card, and the mapping, the
+degrading charge fields and the remaining time are covered by tests.
+
 ## Later (not scheduled)
 
 | Idea | Trigger / notes |
@@ -123,7 +137,8 @@ cards loading in parallel. The same cycle on the Pi is the open check above.
 | Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |
 | E2E tests (Playwright) | When there is more than one screen |
-| More features (charging state, schedules) | New slices under `Features/` |
+| More features (schedules) | New slices under `Features/` |
+| Charge limit: show and adjust it | renault-api's `soc-levels` endpoint; the battery card's action slot is kept free for it |
 | Gentler "start in N minutes" through a one-off EV programme | Instant HVAC seems to run at full power, and `startDateTime` is no way around it ([contract](renault-contract.md#kamereon-requests)). Idea: add a one-off `PRECONDITIONING` programme to `ev/settings` (GET, modify, POST, as renault-api's R5 charge-start does), then remove it. Unknowns: whether the car picks up a programme at short notice, whether programmes really draw less power, and that it rewrites the user's own weekly programmes |
 | Charge now, to recover after the home charger cuts off | When the house load trips the charger, the car falls asleep and ignores the charger's later restart; the official app's "Charge now" times out on a sleeping car. Idea: a Charge now button doing the official app's settings write ([contract](renault-contract.md#charge-now)). First: read `ev/settings` once (read-only, outside today's allowance) and confirm the mechanism and the side effect. Unknowns: whether an unchanged write still wakes the car, and how to keep the user's weekly programmes (restore them after charging starts?) |
 | Cloudflare Tunnel + Access instead of Tailscale | If VPN-on-phone becomes annoying |

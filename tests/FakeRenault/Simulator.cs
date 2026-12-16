@@ -122,8 +122,12 @@ public sealed partial class Simulator(
                 reply = HvacStatus(state);
                 break;
             case Operation.BatteryStatus:
-                // Not state: always the unplugged capture.
-                reply = Reply.Json(fixtures.Response("kamereon/battery-status.unplugged.json"));
+                if (state.Charge is { ReportedAt: null } charge)
+                {
+                    state = state with { Charge = charge with { ReportedAt = now } };
+                }
+
+                reply = BatteryStatus(state.Charge);
                 break;
             default:
                 var start = valid == Operation.HvacStart;
@@ -167,6 +171,27 @@ public sealed partial class Simulator(
 
         var body = LastUpdateTime().Replace(capture.Body, $"${{prefix}}{timestamp}\"");
         return Reply.Json(capture with { Body = body });
+    }
+
+    // The unplugged capture, with the charge knob's fields patched in (re-serialized: 1.0 becomes 1,
+    // which reads the same).
+    private Reply BatteryStatus(SimulatedCharge? charge)
+    {
+        var capture = fixtures.Response("kamereon/battery-status.unplugged.json");
+        if (charge is null)
+        {
+            return Reply.Json(capture);
+        }
+
+        var body = JsonNode.Parse(capture.Body)!;
+        var attributes = body["data"]!["attributes"]!.AsObject();
+        var reportedAt = charge.ReportedAt!.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        attributes["timestamp"] = reportedAt;
+        attributes["plugStatus"] = charge.PlugStatus;
+        attributes["chargingStatus"] = charge.ChargingStatus;
+        attributes["chargingRemainingTime"] = charge.ChargingRemainingTime;
+        attributes["chargingRemainingTimeLastUpdateDateTime"] = reportedAt;
+        return Reply.Json(capture with { Body = body.ToJsonString() });
     }
 
     [GeneratedRegex("""(?<prefix>"lastUpdateTime":\s*")[^"]*"(?=\s*[,}])""")]

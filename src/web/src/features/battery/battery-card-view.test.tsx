@@ -44,6 +44,51 @@ describe("BatteryCardView", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("shows no charge state while unplugged", () => {
+    renderExample("loaded");
+
+    expect(screen.queryByText(/charg|plugged/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["charging", "Charging · 1 h 25 min left"],
+    ["chargingNoTimeLeft", "Charging"],
+    ["scheduled", "Waiting for scheduled charge"],
+    ["notCharging", "Plugged in, not charging"],
+    ["complete", "Charge complete"],
+    ["problem", "Charging problem"],
+    ["unknown", "Charging state unknown"],
+  ] satisfies [Example, string][])("shows the %s line under the values", (name, line) => {
+    renderExample(name);
+
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.getByText("85%")).toBeInTheDocument();
+    expect(screen.getByText("241 km")).toBeInTheDocument();
+  });
+
+  it("shows the time left as reported, not counted down on the phone's clock", () => {
+    const example = batteryCardExamples.charging;
+    render(
+      <BatteryCardView {...example} now={new Date(example.now.getTime() + 60 * 60_000)} onRetry={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Charging · 1 h 25 min left")).toBeInTheDocument();
+  });
+
+  it("keeps the last charge state when a refresh fails", () => {
+    const example = batteryCardExamples.charging;
+    render(
+      <BatteryCardView
+        status={{ ...example.status, refreshError: "upstream_timeout" }}
+        now={example.now}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Charging · 1 h 25 min left")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Last check failed");
+  });
+
   it("shows the failed first load with Retry, which refetches", async () => {
     const { onRetry } = renderExample("noStatus");
 
