@@ -13,7 +13,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 - `src/api/` holds the `openapi-fetch` client, `unwrap()`, `ApiError` and the generated `schema.d.ts`.
 - `src/components/ui/` is shadcn-generated (our code now; edit sparingly); `src/components/` holds shared app components.
 - `src/lib/` holds small helpers (`cn()`, time and number formatting); `src/test/` holds test setup and MSW.
-- `public/` holds the web manifest and app icons, the only hand-made SVG/PNG assets.
+- `public/` holds the web manifest and app icons, the only hand-made SVG/PNG assets, plus Renault's images in the gitignored `renault/` ([why](../../docs/deployment.md#car-illustration)).
 
 ## Conventions
 
@@ -67,7 +67,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - Refresh FAB: view and shell in `app/` (it refetches both features, so it belongs to neither). Shows the shared busy icon (`Loader2`, as the HVAC buttons) while `useIsFetching() > 0`; never disabled.
 - Skeletons for initial loads; never a blank screen.
 - Times and numbers are formatted with the `"en"` locale, not the browser's: the copy is hard-coded English, and a browser locale would mix languages in one line. Relative times come from `lib/format-time-ago.ts`; a ticking hook re-renders them (it never fetches). Temperatures in °C.
-- Icons: **`lucide-react` only.** Size with Tailwind (`size-5`), colour via `currentColor`.
+- Icons: **`lucide-react` only.** Size with Tailwind (`size-5`), colour via `currentColor`. The battery meter is not an icon: it is built from `div`s because it fills to the level, which Lucide's stepped batteries can't.
 - PWA: `manifest.webmanifest` + icons only. **No service worker, no offline caching.**
 
 ## Accessibility baseline

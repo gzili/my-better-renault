@@ -22,6 +22,9 @@ publish/
 # Logs (renault-api --log, run by hand, writes raw request/response bodies)
 *.log
 
+# Renault's images: their copyright, not ours to publish (docs/deployment.md#car-illustration)
+src/web/public/renault/
+
 # Private local settings
 scripts/deploy.local.json
 appsettings.*.local.json

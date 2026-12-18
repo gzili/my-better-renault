@@ -23,3 +23,5 @@ type Story = StoryObj<typeof meta>;
 
 export const Loaded: Story = {};
 export const Loading: Story = { args: { status: { kind: "loading" } } };
+export const Inline: Story = { args: { layout: "inline" } };
+export const InlineLoading: Story = { args: { layout: "inline", status: { kind: "loading" } } };

@@ -1,4 +1,4 @@
-import type { BatteryCardViewProps, BatteryStatus } from "@/features/battery/battery-card-view";
+import type { BatteryOverviewViewProps, BatteryStatus } from "@/features/battery/battery-overview-view";
 
 export const EXAMPLE_NOW = new Date("2026-12-01T07:00:00Z");
 
@@ -14,7 +14,7 @@ const reported: BatteryStatus = {
 
 const checkedAt = secondsAgo(30);
 
-type Example = Omit<BatteryCardViewProps, "onRetry">;
+type Example = Omit<BatteryOverviewViewProps, "onRetry">;
 
 const loadedWith = (charge: Pick<BatteryStatus, "chargeState" | "chargeTimeRemaining">) =>
   ({
@@ -23,7 +23,7 @@ const loadedWith = (charge: Pick<BatteryStatus, "chargeState" | "chargeTimeRemai
   }) satisfies Example;
 
 /** One entry per UX state; shared by the stories and the view tests. */
-export const batteryCardExamples = {
+export const batteryOverviewExamples = {
   loading: { status: { kind: "loading" }, now: EXAMPLE_NOW },
   loaded: { status: { kind: "loaded", status: reported, checkedAt }, now: EXAMPLE_NOW },
   charging: loadedWith({

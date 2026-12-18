@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { toStatusView } from "@/components/status-view";
-import { BatteryCardView } from "@/features/battery/battery-card-view";
+import { BatteryOverviewView } from "@/features/battery/battery-overview-view";
 import { batteryStatusQueryOptions } from "@/features/battery/queries";
 import { useNow } from "@/lib/use-now";
 
-export function BatteryCard() {
+export function BatteryOverview() {
   const query = useQuery(batteryStatusQueryOptions());
   const now = useNow();
 
   return (
-    <BatteryCardView
+    <BatteryOverviewView
       status={toStatusView(query)}
       now={now}
       onRetry={() => {

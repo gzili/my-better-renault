@@ -54,7 +54,7 @@ describe("HvacControlView", () => {
       expect(screen.getByText("Off")).toBeInTheDocument();
       expect(screen.getByText("Internal temperature -5 °C")).toBeInTheDocument();
       expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
-      expect(screen.getByText("Checked less than a minute ago")).toBeInTheDocument();
+      expect(screen.getByText("Checked just now")).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Start" }));
       expect(onOpen).toHaveBeenCalledOnce();

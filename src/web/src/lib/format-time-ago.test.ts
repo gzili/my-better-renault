@@ -5,8 +5,8 @@ const secondsBefore = (seconds: number) => new Date(NOW.getTime() - seconds * 10
 
 describe("formatTimeAgo", () => {
   it.each([
-    [0, "less than a minute ago"],
-    [59, "less than a minute ago"],
+    [0, "just now"],
+    [59, "just now"],
     [60, "1 minute ago"],
     [4 * 60 + 59, "4 minutes ago"],
     [59 * 60 + 59, "59 minutes ago"],
@@ -21,7 +21,7 @@ describe("formatTimeAgo", () => {
     expect(formatTimeAgo(secondsBefore(seconds), NOW)).toBe(expected);
   });
 
-  it("treats times ahead of now (clock skew) as less than a minute ago", () => {
-    expect(formatTimeAgo(secondsBefore(-300), NOW)).toBe("less than a minute ago");
+  it("treats times ahead of now (clock skew) as just now", () => {
+    expect(formatTimeAgo(secondsBefore(-300), NOW)).toBe("just now");
   });
 });

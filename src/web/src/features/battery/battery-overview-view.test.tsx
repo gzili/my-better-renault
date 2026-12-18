@@ -2,21 +2,23 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 
-import { BatteryCardView } from "@/features/battery/battery-card-view";
-import { batteryCardExamples } from "@/features/battery/battery-card-view.examples";
+import { BatteryOverviewView } from "@/features/battery/battery-overview-view";
+import { batteryOverviewExamples } from "@/features/battery/battery-overview-view.examples";
 
-type Example = keyof typeof batteryCardExamples;
+type Example = keyof typeof batteryOverviewExamples;
 
 function renderExample(name: Example) {
   const onRetry = vi.fn();
-  const result = render(<BatteryCardView {...batteryCardExamples[name]} onRetry={onRetry} />);
+  const result = render(<BatteryOverviewView {...batteryOverviewExamples[name]} onRetry={onRetry} />);
   return { ...result, onRetry };
 }
 
 const section = () => screen.getByRole("region", { name: "Battery" });
+// The caption's halves are separate nowrap spans; the whole line is their paragraph.
+const caption = () => screen.getByText(/^Reported/).parentElement;
 
-describe("BatteryCardView", () => {
-  it.each(Object.keys(batteryCardExamples) as Example[])(
+describe("BatteryOverviewView", () => {
+  it.each(Object.keys(batteryOverviewExamples) as Example[])(
     "renders %s without accessibility violations",
     async (name) => {
       const { container } = renderExample(name);
@@ -24,11 +26,11 @@ describe("BatteryCardView", () => {
     },
   );
 
-  it("shows a busy skeleton with the real heading while loading", () => {
-    renderExample("loading");
+  it("shows a busy skeleton with the car illustration while loading", () => {
+    const { container } = renderExample("loading");
 
     expect(section()).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("heading", { name: "Battery" })).toBeInTheDocument();
+    expect(container.querySelector('img[src="/renault/car.webp"]')).toBeInTheDocument();
     expect(screen.queryByText(/Checked/)).not.toBeInTheDocument();
   });
 
@@ -36,18 +38,16 @@ describe("BatteryCardView", () => {
     renderExample("loaded");
 
     expect(section()).not.toHaveAttribute("aria-busy");
-    expect(screen.getByText("85%")).toBeInTheDocument();
-    expect(screen.getByText("241 km")).toBeInTheDocument();
-    expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
-    expect(screen.getByText("Checked less than a minute ago")).toBeInTheDocument();
+    expect(screen.getByText("85% (241 km)")).toBeInTheDocument();
+    expect(caption()).toHaveTextContent("Reported 4 minutes ago · Checked just now");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("shows no charge state while unplugged", () => {
+  it("says the car is unplugged", () => {
     renderExample("loaded");
 
-    expect(screen.queryByText(/charg|plugged/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Unplugged")).toBeInTheDocument();
   });
 
   it.each([
@@ -62,23 +62,26 @@ describe("BatteryCardView", () => {
     renderExample(name);
 
     expect(screen.getByText(line)).toBeInTheDocument();
-    expect(screen.getByText("85%")).toBeInTheDocument();
-    expect(screen.getByText("241 km")).toBeInTheDocument();
+    expect(screen.getByText("85% (241 km)")).toBeInTheDocument();
   });
 
   it("shows the time left as reported, not counted down on the phone's clock", () => {
-    const example = batteryCardExamples.charging;
+    const example = batteryOverviewExamples.charging;
     render(
-      <BatteryCardView {...example} now={new Date(example.now.getTime() + 60 * 60_000)} onRetry={vi.fn()} />,
+      <BatteryOverviewView
+        {...example}
+        now={new Date(example.now.getTime() + 60 * 60_000)}
+        onRetry={vi.fn()}
+      />,
     );
 
     expect(screen.getByText("Charging · 1 h 25 min left")).toBeInTheDocument();
   });
 
   it("keeps the last charge state when a refresh fails", () => {
-    const example = batteryCardExamples.charging;
+    const example = batteryOverviewExamples.charging;
     render(
-      <BatteryCardView
+      <BatteryOverviewView
         status={{ ...example.status, refreshError: "upstream_timeout" }}
         now={example.now}
         onRetry={vi.fn()}
@@ -89,9 +92,10 @@ describe("BatteryCardView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Last check failed");
   });
 
-  it("shows the failed first load with Retry, which refetches", async () => {
-    const { onRetry } = renderExample("noStatus");
+  it("shows the failed first load with Retry, which refetches, and keeps the car illustration", async () => {
+    const { onRetry, container } = renderExample("noStatus");
 
+    expect(container.querySelector('img[src="/renault/car.webp"]')).toBeInTheDocument();
     expect(screen.getByText("N/A")).toBeInTheDocument();
     expect(screen.queryByText(/km/)).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Last check failed");
@@ -111,8 +115,8 @@ describe("BatteryCardView", () => {
   it("keeps the values and the last successful check time when a refresh fails", () => {
     renderExample("lastCheckFailed");
 
-    expect(screen.getByText("85%")).toBeInTheDocument();
-    expect(screen.getByText("Checked 6 minutes ago")).toBeInTheDocument();
+    expect(screen.getByText("85% (241 km)")).toBeInTheDocument();
+    expect(caption()).toHaveTextContent("Reported 4 minutes ago · Checked 6 minutes ago");
     expect(screen.getByRole("alert")).toHaveTextContent("Last check failed");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

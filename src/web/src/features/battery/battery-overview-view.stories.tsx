@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { BatteryCardView } from "@/features/battery/battery-card-view";
-import { batteryCardExamples as examples } from "@/features/battery/battery-card-view.examples";
+import { BatteryOverviewView } from "@/features/battery/battery-overview-view";
+import { batteryOverviewExamples as examples } from "@/features/battery/battery-overview-view.examples";
 
 const meta = {
-  title: "Battery/Card",
-  component: BatteryCardView,
+  title: "Battery/Overview",
+  component: BatteryOverviewView,
   args: { ...examples.loaded, onRetry: fn() },
-} satisfies Meta<typeof BatteryCardView>;
+} satisfies Meta<typeof BatteryOverviewView>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

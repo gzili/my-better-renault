@@ -1,7 +1,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 
 import type { ApiErrorCode } from "@/api/api-error";
-import type { BatteryStatus } from "@/features/battery/battery-card-view";
+import type { BatteryStatus } from "@/features/battery/battery-overview-view";
 import type { HvacStatus } from "@/features/hvac/hvac-control-view";
 
 /** What the backend returns for tests/fixtures/kamereon/hvac-status.on.json (HvacStatusMappingTests). */

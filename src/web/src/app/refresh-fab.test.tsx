@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
 import { RefreshFab } from "@/app/refresh-fab";
-import { BatteryCard } from "@/features/battery/battery-card";
+import { BatteryOverview } from "@/features/battery/battery-overview";
 import { HvacControl } from "@/features/hvac/hvac-control";
 import {
   BATTERY_STATUS,
@@ -23,7 +23,7 @@ const spinning = () => fab().querySelector("[class*='animate-spin']") !== null;
 function renderPage() {
   return renderWithAppProviders(
     <>
-      <BatteryCard />
+      <BatteryOverview />
       <HvacControl />
       <RefreshFab />
     </>,
@@ -40,12 +40,12 @@ describe("RefreshFab", () => {
     );
     renderPage();
     await screen.findByRole("button", { name: "Start" });
-    await screen.findByText("85%");
+    await screen.findByText("85% (241 km)");
 
     await userEvent.click(fab());
 
     expect(await screen.findByRole("button", { name: "Stop" })).toBeEnabled();
-    expect(await screen.findByText("84%")).toBeInTheDocument();
+    expect(await screen.findByText("84% (241 km)")).toBeInTheDocument();
   });
 
   it("is busy while a fetch is in flight, and a tap joins it instead of restarting it", async () => {

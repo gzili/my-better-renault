@@ -23,6 +23,15 @@ describe("StatusFooter", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it("shows both times on one line in the inline layout", async () => {
+    const { container } = render(
+      <StatusFooter status={loaded(secondsAgo(4 * 60).toISOString())} now={NOW} layout="inline" />,
+    );
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent("Reported 4 minutes ago · Checked 6 minutes ago");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it("shows no times while loading", () => {
     const { container } = render(<StatusFooter status={{ kind: "loading" }} now={NOW} />);
 

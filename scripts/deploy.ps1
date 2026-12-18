@@ -102,6 +102,11 @@ $archive = Join-Path $root "artifacts/deploy/$archiveName"
 if (Test-Path $publishDir) { Remove-Item -Recurse -Force $publishDir }
 New-Item -ItemType Directory -Force (Split-Path $archive) | Out-Null
 
+# Warn, don't fail: the app works without the illustration (docs/deployment.md#car-illustration).
+if (-not (Test-Path (Join-Path $root 'src/web/public/renault/car.webp'))) {
+    Write-Warning 'src/web/public/renault/car.webp is missing; the battery overview will show no car. See docs/deployment.md#car-illustration.'
+}
+
 # ReadyToRun comes from the csproj; no trimming: docs/adr/0011-single-process-hosting-readytorun-deploy.md.
 Invoke-Native 'publish linux-arm (builds the SPA)' {
     dotnet publish (Join-Path $root 'src/MyBetterRenault.Api') -c Release -r linux-arm --self-contained -o $publishDir --nologo

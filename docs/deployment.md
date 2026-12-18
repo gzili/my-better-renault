@@ -258,6 +258,21 @@ streams it to the Pi over plain `ssh`, installs it as a new
 release, switches `current` atomically, restarts, keeps the newest 3 releases, and runs the
 [smoke check](#smoke-check). The script's comments explain each workaround.
 
+### Car illustration
+
+The battery overview shows `src/web/public/renault/car.webp`. The `renault/` folder is
+**gitignored**: its images are Renault's, and this repository is public. It ships with the SPA
+build like any `public/` file, so deploying needs no extra step, as long as the file is in the
+working copy you deploy from. Without it the app works and the car's space stays empty;
+`deploy.ps1` warns.
+
+To get it again: Kamereon's vehicle details for the car carry `assets[]`; take the
+`assetType: "PICTURE"` asset's rendition with `resolutionType: "ONE_MYRENAULT_LARGE"` (the
+largest; renault-api's `get_picture`) and save it untrimmed as lossy WebP. Its transparent
+margins space the car; trimming them pulls it off-centre, because the shadow extends to one side.
+If its pixel size changes, update `width`, `height` and the aspect ratio in
+`battery-overview-view.tsx`.
+
 The Pi's SSH server (Dropbear) has no SFTP server and no `scp` binary, so `scp` cannot be used;
 and without D-Bus, `systemctl` only works as root (`sudo`), so as `deploy` even
 `systemctl status` fails with "Failed to connect to system scope bus".
