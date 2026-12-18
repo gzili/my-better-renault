@@ -42,13 +42,18 @@
   <Target Name="BuildSpa" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(BuildSpa)' == 'true'">
     <Exec Command="pnpm install --frozen-lockfile" WorkingDirectory="$(SpaRoot)" />
     <Exec Command="pnpm build" WorkingDirectory="$(SpaRoot)" />
+    <!-- Before RemoveDir: inside a target a Remove glob expands against the disk, so once the old
+         bundle is deleted its Content items no longer match, stay behind, and static web asset
+         discovery fails on the missing file (first publish after every SPA change). -->
+    <ItemGroup>
+      <Content Remove="wwwroot/**" />
+    </ItemGroup>
     <RemoveDir Directories="$(MSBuildProjectDirectory)/wwwroot" />
     <ItemGroup>
       <_SpaDistFile Include="$(SpaRoot)dist/**" />
     </ItemGroup>
     <Copy SourceFiles="@(_SpaDistFile)" DestinationFiles="@(_SpaDistFile->'$(MSBuildProjectDirectory)/wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" />
     <ItemGroup>
-      <Content Remove="wwwroot/**" />
       <Content Include="wwwroot/**" />
     </ItemGroup>
   </Target>
