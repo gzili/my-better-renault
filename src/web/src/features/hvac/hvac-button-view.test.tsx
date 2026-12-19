@@ -2,9 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 
-import type { CommandPhase } from "@/features/hvac/command-phase";
+import type { CommandPhase } from "@/commands/command-phase";
 import { HvacButtonView, type HvacButtonViewProps } from "@/features/hvac/hvac-button-view";
 import { hvacButtonExamples } from "@/features/hvac/hvac-button-view.examples";
+import type { HvacCommand } from "@/features/hvac/queries";
 
 type Example = keyof typeof hvacButtonExamples;
 
@@ -52,19 +53,19 @@ describe("HvacButtonView", () => {
 
   it.each(["sending", "confirming"] as const)(
     "is disabled while %s and named by the command, not by the reported state",
-    (phase) => {
-      renderExample("active", { command: { phase, action: "start" } });
+    (kind) => {
+      renderExample("active", { phase: { kind, command: { action: "start", temperature: 21 } } });
 
       expect(screen.getByRole("button", { name: "Start climate" })).toBeDisabled();
     },
   );
 
-  it.each<CommandPhase>([
-    { phase: "confirmed", action: "start" },
-    { phase: "unconfirmed", action: "stop" },
-    { phase: "failed", action: "stop", code: "busy" },
-  ])("offers the reported state's action again once the command is $phase", (command) => {
-    renderExample("active", { command });
+  it.each<CommandPhase<HvacCommand>>([
+    { kind: "confirmed", command: { action: "start", temperature: 21 } },
+    { kind: "unconfirmed", command: { action: "stop" } },
+    { kind: "failed", command: { action: "stop" }, code: "busy" },
+  ])("offers the reported state's action again once the command is $kind", (phase) => {
+    renderExample("active", { phase });
 
     expect(screen.getByRole("button", { name: "Stop climate" })).toBeEnabled();
   });

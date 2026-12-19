@@ -1,28 +1,27 @@
-import { CircleAlert, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 
+import { CommandAlert } from "@/commands/command-alert";
+import type { CommandPhase } from "@/commands/command-phase";
+import { commandProgress } from "@/commands/command-progress";
 import { CheckFailedAlert } from "@/components/check-failed-alert";
 import { ModeFan2 } from "@/components/icons/mode-fan-2";
 import { RetryButton } from "@/components/retry-button";
 import { StatusFooter } from "@/components/status-footer";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { CommandPhase } from "@/features/hvac/command-phase";
-import { CONFIRMATION_WINDOW_MS } from "@/features/hvac/hvac-constants";
 import type { HvacStatus, HvacStatusView } from "@/features/hvac/hvac-status";
-import { errorCopy } from "@/lib/error-copy";
+import type { HvacCommand } from "@/features/hvac/queries";
 import { formatPercent } from "@/lib/format-percent";
 import { formatTemperature } from "@/lib/format-temperature";
 
 export interface HvacCardViewProps {
   status: HvacStatusView;
-  command: CommandPhase;
+  phase: CommandPhase<HvacCommand>;
   now: Date;
   onRetry: () => void;
 }
 
-export function HvacCardView({ status, command, now, onRetry }: HvacCardViewProps) {
+export function HvacCardView({ status, phase, now, onRetry }: HvacCardViewProps) {
   const headingId = useId();
   const loading = status.kind === "loading";
 
@@ -41,14 +40,14 @@ export function HvacCardView({ status, command, now, onRetry }: HvacCardViewProp
                 <Skeleton className="h-5 w-40" />
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {status.kind === "error" ? "N/A" : <StatusLine status={status.status} command={command} />}
+                  {status.kind === "error" ? "N/A" : <StatusLine status={status.status} phase={phase} />}
                 </p>
               )}
             </div>
             {status.kind === "error" ? <RetryButton retrying={status.retrying} onRetry={onRetry} /> : null}
           </div>
 
-          <CommandAlert command={command} status={status} />
+          <CommandAlert phase={phase} failedTitle={failedTitle} unconfirmedHint={refusalHint(status)} />
           <CheckFailedAlert status={status} />
           <StatusFooter status={status} now={now} />
         </CardContent>
@@ -58,7 +57,7 @@ export function HvacCardView({ status, command, now, onRetry }: HvacCardViewProp
 }
 
 /** The last reported state, also while a command is in flight: only the detail after it gives way to progress. */
-function StatusLine({ status, command }: { status: HvacStatus; command: CommandPhase }) {
+function StatusLine({ status, phase }: { status: HvacStatus; phase: CommandPhase<HvacCommand> }) {
   return (
     <>
       {status.state === "on" ? (
@@ -67,54 +66,17 @@ function StatusLine({ status, command }: { status: HvacStatus; command: CommandP
         <span>Inactive</span>
       )}
       {" · "}
-      <span>{commandProgress(command) ?? `Internal ${formatTemperature(status.internalTemperature)}`}</span>
+      <span>{commandProgress(phase) ?? `Internal ${formatTemperature(status.internalTemperature)}`}</span>
     </>
   );
 }
 
-function commandProgress(command: CommandPhase): string | null {
-  switch (command.phase) {
-    case "sending":
-      return "Sending command…";
-    case "confirming":
-      return "Waiting for the car…";
-    case "idle":
-    case "confirmed":
-    case "unconfirmed":
-    case "failed":
-      return null;
-  }
+function failedTitle(command: HvacCommand): string {
+  return command.action === "start" ? "Start failed" : "Stop failed";
 }
 
-function CommandAlert({ command, status }: { command: CommandPhase; status: HvacStatusView }) {
-  switch (command.phase) {
-    case "idle":
-    case "sending":
-    case "confirming":
-    case "confirmed":
-      return null;
-    case "unconfirmed":
-      return (
-        <Alert variant="warning">
-          <TriangleAlert aria-hidden />
-          <AlertTitle>Not confirmed by the car</AlertTitle>
-          <AlertDescription>{unconfirmedCopy(status)}</AlertDescription>
-        </Alert>
-      );
-    case "failed":
-      return (
-        <Alert variant="destructive">
-          <CircleAlert aria-hidden />
-          <AlertTitle>{command.action === "start" ? "Start failed" : "Stop failed"}</AlertTitle>
-          <AlertDescription>{errorCopy(command.code)}</AlertDescription>
-        </Alert>
-      );
-  }
-}
-
-function unconfirmedCopy(status: HvacStatusView): string {
-  const base = `Renault accepted the command, but the car hasn't reported back within ${CONFIRMATION_WINDOW_MS / 1000} s. The status shown may be out of date — refresh to check.`;
+function refusalHint(status: HvacStatusView): string | undefined {
   // A command needs a loaded status, so an unconfirmed one always has it.
-  if (status.kind !== "loaded") return base;
-  return `${base} If the battery is at or below ${formatPercent(status.status.socThreshold)}, the car may refuse climate control.`;
+  if (status.kind !== "loaded") return undefined;
+  return `If the battery is at or below ${formatPercent(status.status.socThreshold)}, the car may refuse climate control.`;
 }

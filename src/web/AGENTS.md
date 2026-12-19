@@ -10,6 +10,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 - `src/app/` holds app-wide concerns: routes, the query client, the blocked state and blocked screen, the refresh FAB.
 - `src/pages/` composes features into screens: no logic of its own. A page may call a feature's hook to share its state between that feature's components (`useHvacCommand`).
 - `src/features/<feature>/` holds a feature's components, hooks and logic. Its `queries.ts` (query options and mutations) is the only file other features may import. Feature components are split into shell and view (see [Views and stories](#views-and-stories)).
+- `src/commands/` holds what every "send, then wait for the car" command shares: the state machine, the polling hook, the outcome alert and the progress copy. Features depend on it, never the reverse (its tests borrow climate's queries).
 - `src/api/` holds the `openapi-fetch` client, `unwrap()`, `ApiError` and the generated `schema.d.ts`.
 - `src/components/ui/` is shadcn-generated (our code now; edit sparingly); `src/components/` holds shared app components.
 - `src/lib/` holds small helpers (`cn()`, time and number formatting); `src/test/` holds test setup and MSW.
@@ -33,16 +34,18 @@ is specified in [docs/product.md](../../docs/product.md) and
 - No load ordering between the two queries; each component shows its own skeleton.
 - **Global blocking errors:** `QueryCache`/`MutationCache` `onError` set the blocked state (`app/blocked-state.ts`, one instance per app, created in `main.tsx`) for blocking codes; `app.tsx` then renders the blocked screen instead of the page. Shells never show blocking codes (`toDisplayErrorCode` returns `null`).
 
-## HVAC command state machine
+## Command state machine
 
 The behaviour (states, confirmation rule, cadence, window) is specified in
 [architecture.md](../../docs/architecture.md#command-confirmation) and
 [product.md](../../docs/product.md#climate-states). Implementation rules:
 
 - `command-machine.ts` is a **pure reducer** (no timers, no I/O) with an exhaustive discriminated-union state. Written test-first; its tests are the detailed spec once it exists.
-- `use-hvac-command.ts` hosts it with `useReducer` and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow Renault call jitters instead of being measured from the response.
+- `use-command.ts` hosts it with `useReducer` and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow Renault call jitters instead of being measured from the response.
 - Compare parsed instants, never timestamp strings.
-- Timing and temperature constants live in one file in `features/hvac/`; their values come from the docs above.
+- A feature adds a command with a module-level `CommandDefinition` and a thin hook around `useCommand` (`use-hvac-command.ts`), which owns the feature's extra effects. `matchesCommand` compares values only; the machine owns the timestamp half of the rule, so no feature can forget it.
+- Each command is independent: its own machine, polling loop and status query.
+- Timing constants live in `commands/command-constants.ts`, temperature constants in `features/hvac/hvac-constants.ts`; their values come from the docs above.
 - Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`, written by the button shell when Start is tapped (not on stepper changes or Cancel); ignore values outside the allowed range.
 - The button shell (`hvac-button.tsx`) feeds both drawers (saved temperature, battery level, threshold). Drawers must not read queries themselves: a drawer mounts on open, and mounting a `useQuery` whose last fetch failed refetches, which would add a fetch trigger.
 - `HomePage` calls `useHvacCommand` **once** and passes it down: the whole command to the button, only the phase to the card. Never call it a second time: each call is its own state machine and polling loop. One layer of props doesn't justify a provider.

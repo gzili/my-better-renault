@@ -3,9 +3,8 @@ import { useState } from "react";
 
 import { toStatusView } from "@/components/status-view";
 import { batteryStatusQueryOptions } from "@/features/battery/queries";
-import type { HvacAction } from "@/features/hvac/command-phase";
 import { HvacButtonView } from "@/features/hvac/hvac-button-view";
-import { hvacStatusQueryOptions } from "@/features/hvac/queries";
+import { hvacStatusQueryOptions, type HvacAction } from "@/features/hvac/queries";
 import { readSavedTemperature, saveTemperature } from "@/features/hvac/saved-temperature";
 import { StartDrawer } from "@/features/hvac/start-drawer";
 import { StopDrawer } from "@/features/hvac/stop-drawer";
@@ -24,7 +23,7 @@ export function HvacButton({ command }: { command: HvacCommandControls }) {
 
   return (
     <>
-      <HvacButtonView status={toStatusView(query)} command={command.phase} onOpen={setOpenDrawer} />
+      <HvacButtonView status={toStatusView(query)} phase={command.phase} onOpen={setOpenDrawer} />
       <StartDrawer
         open={openDrawer === "start"}
         onOpenChange={onOpenChange}

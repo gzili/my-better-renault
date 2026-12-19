@@ -174,8 +174,8 @@ The backend never waits for the car. The frontend confirms by polling status.
 ```
 
 The transitions are pinned by
-[`command-machine.test.ts`](../src/web/src/features/hvac/command-machine.test.ts), the polling
-loop by [`use-hvac-command.test.tsx`](../src/web/src/features/hvac/use-hvac-command.test.tsx).
+[`command-machine.test.ts`](../src/web/src/commands/command-machine.test.ts), the polling
+loop by [`use-command.test.tsx`](../src/web/src/commands/use-command.test.tsx).
 Why it works this way:
 
 - **Baseline plus target state.** Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.

@@ -12,6 +12,8 @@ export function hvacStatusQueryOptions() {
 
 export type HvacCommand = { action: "start"; temperature: number } | { action: "stop" };
 
+export type HvacAction = HvacCommand["action"];
+
 /** Resolves once Renault accepted the command; the car's confirmation comes from polling status. */
 export function hvacCommandMutationOptions() {
   return mutationOptions({

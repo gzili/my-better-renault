@@ -19,7 +19,7 @@ describe("HvacCard", () => {
       }),
     );
 
-    renderWithAppProviders(<HvacCard phase={{ phase: "idle" }} />);
+    renderWithAppProviders(<HvacCard phase={{ kind: "idle" }} />);
 
     expect(section()).toHaveAttribute("aria-busy", "true");
     expect(await screen.findByText("Active")).toBeInTheDocument();
@@ -33,7 +33,7 @@ describe("HvacCard", () => {
       hvacStatusHandler(() => HttpResponse.json(HVAC_STATUS_OFF)),
     );
 
-    renderWithAppProviders(<HvacCard phase={{ phase: "idle" }} />);
+    renderWithAppProviders(<HvacCard phase={{ kind: "idle" }} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
@@ -44,7 +44,7 @@ describe("HvacCard", () => {
   it("shows a request that never got a response as a network error", async () => {
     server.use(hvacStatusHandler(() => HttpResponse.error()));
 
-    renderWithAppProviders(<HvacCard phase={{ phase: "idle" }} />);
+    renderWithAppProviders(<HvacCard phase={{ kind: "idle" }} />);
 
     expect(await screen.findByText("Couldn't reach the server.")).toBeInTheDocument();
   });
@@ -55,7 +55,7 @@ describe("HvacCard", () => {
       hvacStatusHandler(() => problem("rate_limited")),
     );
 
-    const { queryClient } = renderWithAppProviders(<HvacCard phase={{ phase: "idle" }} />);
+    const { queryClient } = renderWithAppProviders(<HvacCard phase={{ kind: "idle" }} />);
     await screen.findByText("Active");
 
     await queryClient.refetchQueries();

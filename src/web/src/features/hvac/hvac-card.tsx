@@ -1,19 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { CommandPhase } from "@/commands/command-phase";
 import { toStatusView } from "@/components/status-view";
-import type { CommandPhase } from "@/features/hvac/command-phase";
 import { HvacCardView } from "@/features/hvac/hvac-card-view";
-import { hvacStatusQueryOptions } from "@/features/hvac/queries";
+import { hvacStatusQueryOptions, type HvacCommand } from "@/features/hvac/queries";
 import { useNow } from "@/lib/use-now";
 
-export function HvacCard({ phase }: { phase: CommandPhase }) {
+export function HvacCard({ phase }: { phase: CommandPhase<HvacCommand> }) {
   const query = useQuery(hvacStatusQueryOptions());
   const now = useNow();
 
   return (
     <HvacCardView
       status={toStatusView(query)}
-      command={phase}
+      phase={phase}
       now={now}
       onRetry={() => {
         void query.refetch();

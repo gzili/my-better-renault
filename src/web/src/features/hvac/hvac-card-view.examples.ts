@@ -19,17 +19,17 @@ type Example = Omit<HvacCardViewProps, "onRetry">;
 
 /** One entry per UX state; shared by the stories and the view tests. */
 export const hvacCardExamples = {
-  loading: { status: { kind: "loading" }, command: { phase: "idle" }, now: EXAMPLE_NOW },
-  off: { status: { kind: "loaded", status: off, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
-  on: { status: { kind: "loaded", status: on, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
+  loading: { status: { kind: "loading" }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
+  off: { status: { kind: "loaded", status: off, checkedAt }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
+  on: { status: { kind: "loaded", status: on, checkedAt }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
   noStatus: {
     status: { kind: "error", code: "upstream_error", retrying: false },
-    command: { phase: "idle" },
+    phase: { kind: "idle" },
     now: EXAMPLE_NOW,
   },
   noStatusRetrying: {
     status: { kind: "error", code: "upstream_error", retrying: true },
-    command: { phase: "idle" },
+    phase: { kind: "idle" },
     now: EXAMPLE_NOW,
   },
   onLastCheckFailed: {
@@ -39,22 +39,22 @@ export const hvacCardExamples = {
       checkedAt: secondsAgo(6 * 60),
       refreshError: "upstream_timeout",
     },
-    command: { phase: "idle" },
+    phase: { kind: "idle" },
     now: EXAMPLE_NOW,
   },
   sendingStart: {
     status: { kind: "loaded", status: off, checkedAt },
-    command: { phase: "sending", action: "start" },
+    phase: { kind: "sending", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   confirmingStop: {
     status: { kind: "loaded", status: on, checkedAt: secondsAgo(5) },
-    command: { phase: "confirming", action: "stop" },
+    phase: { kind: "confirming", command: { action: "stop" } },
     now: EXAMPLE_NOW,
   },
   confirmingLastCheckFailed: {
     status: { kind: "loaded", status: off, checkedAt: secondsAgo(20), refreshError: "busy" },
-    command: { phase: "confirming", action: "start" },
+    phase: { kind: "confirming", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   confirmedStart: {
@@ -63,17 +63,17 @@ export const hvacCardExamples = {
       status: { ...on, lastUpdateTime: secondsAgo(10).toISOString() },
       checkedAt: secondsAgo(5),
     },
-    command: { phase: "confirmed", action: "start" },
+    phase: { kind: "confirmed", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   unconfirmedStart: {
     status: { kind: "loaded", status: off, checkedAt: secondsAgo(2) },
-    command: { phase: "unconfirmed", action: "start" },
+    phase: { kind: "unconfirmed", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   failedStartBusy: {
     status: { kind: "loaded", status: off, checkedAt },
-    command: { phase: "failed", action: "start", code: "busy" },
+    phase: { kind: "failed", command: { action: "start", temperature: 21 }, code: "busy" },
     now: EXAMPLE_NOW,
   },
 } satisfies Record<string, Example>;

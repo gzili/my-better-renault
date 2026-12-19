@@ -135,7 +135,7 @@ describe("HvacCardView", () => {
     });
 
     it("titles a failed stop", () => {
-      renderExample("on", { command: { phase: "failed", action: "stop", code: "rate_limited" } });
+      renderExample("on", { phase: { kind: "failed", command: { action: "stop" }, code: "rate_limited" } });
 
       expectAlert("Stop failed", "Renault is limiting requests.");
     });
@@ -157,7 +157,9 @@ describe("HvacCardView", () => {
     const cases = Object.entries(COPY) as [DisplayErrorCode, string][];
 
     it.each(cases)("shows %s as %j for a failed command", (code, copy) => {
-      renderExample("off", { command: { phase: "failed", action: "start", code } });
+      renderExample("off", {
+        phase: { kind: "failed", command: { action: "start", temperature: 21 }, code },
+      });
 
       expectAlert("Start failed", copy);
     });

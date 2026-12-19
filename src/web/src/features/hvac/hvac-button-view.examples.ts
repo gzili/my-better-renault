@@ -13,13 +13,16 @@ type Example = Omit<HvacButtonViewProps, "onOpen">;
 
 /** One entry per UX state; shared by the stories and the view tests. */
 export const hvacButtonExamples = {
-  loading: { status: { kind: "loading" }, command: { phase: "idle" } },
+  loading: { status: { kind: "loading" }, phase: { kind: "idle" } },
   noStatus: {
     status: { kind: "error", code: "upstream_error", retrying: false },
-    command: { phase: "idle" },
+    phase: { kind: "idle" },
   },
-  inactive: { status: loaded("off"), command: { phase: "idle" } },
-  starting: { status: loaded("off"), command: { phase: "sending", action: "start" } },
-  active: { status: loaded("on"), command: { phase: "idle" } },
-  stopping: { status: loaded("on"), command: { phase: "confirming", action: "stop" } },
+  inactive: { status: loaded("off"), phase: { kind: "idle" } },
+  starting: {
+    status: loaded("off"),
+    phase: { kind: "sending", command: { action: "start", temperature: 21 } },
+  },
+  active: { status: loaded("on"), phase: { kind: "idle" } },
+  stopping: { status: loaded("on"), phase: { kind: "confirming", command: { action: "stop" } } },
 } satisfies Record<string, Example>;
