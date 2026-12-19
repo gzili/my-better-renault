@@ -63,7 +63,7 @@ function LevelsForm({
 }: Omit<BatteryLevelsCardViewProps, "status" | "now" | "onRetry"> & {
   status: Extract<StatusView<BatteryLevels>, { kind: "loaded" }>;
 }) {
-  const reported = status.status;
+  const reported = status.data;
   const [edits, setEdits] = useState(defaultEdits);
   // Newly reported levels settle the edits they match, so a confirmed save leaves none behind.
   const [lastReported, setLastReported] = useState(reported);

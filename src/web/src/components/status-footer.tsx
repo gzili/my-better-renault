@@ -21,7 +21,7 @@ export function StatusFooter({ status, now, layout = "stacked" }: StatusFooterPr
     status.kind === "loading"
       ? null
       : {
-          reported: `Reported ${formatTimeAgo(new Date(status.status.lastUpdateTime), now)}`,
+          reported: `Reported ${formatTimeAgo(new Date(status.data.lastUpdateTime), now)}`,
           checked: `Checked ${formatTimeAgo(status.checkedAt, now)}`,
         };
 

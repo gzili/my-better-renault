@@ -14,7 +14,7 @@ const reported: BatteryLevels = {
 const loaded = (levels: Partial<BatteryLevels> = {}) =>
   ({
     kind: "loaded",
-    status: { ...reported, ...levels },
+    data: { ...reported, ...levels },
     checkedAt: secondsAgo(2 * 60),
   }) satisfies StatusView<BatteryLevels>;
 

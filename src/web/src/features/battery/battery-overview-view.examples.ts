@@ -18,14 +18,14 @@ type Example = Omit<BatteryOverviewViewProps, "onRetry">;
 
 const loadedWith = (charge: Pick<BatteryStatus, "chargeState" | "chargeTimeRemaining">) =>
   ({
-    status: { kind: "loaded", status: { ...reported, ...charge }, checkedAt },
+    status: { kind: "loaded", data: { ...reported, ...charge }, checkedAt },
     now: EXAMPLE_NOW,
   }) satisfies Example;
 
 /** One entry per UX state; shared by the stories and the view tests. */
 export const batteryOverviewExamples = {
   loading: { status: { kind: "loading" }, now: EXAMPLE_NOW },
-  loaded: { status: { kind: "loaded", status: reported, checkedAt }, now: EXAMPLE_NOW },
+  loaded: { status: { kind: "loaded", data: reported, checkedAt }, now: EXAMPLE_NOW },
   charging: loadedWith({
     chargeState: "charging",
     chargeTimeRemaining: { minutes: 85, reportedAt: secondsAgo(4 * 60).toISOString() },
@@ -41,7 +41,7 @@ export const batteryOverviewExamples = {
   lastCheckFailed: {
     status: {
       kind: "loaded",
-      status: reported,
+      data: reported,
       checkedAt: secondsAgo(6 * 60),
       refreshError: "upstream_timeout",
     },

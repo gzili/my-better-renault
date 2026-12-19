@@ -26,7 +26,7 @@ export function HvacButtonView({ status, phase, onOpen }: HvacButtonViewProps) {
     );
   }
 
-  const active = status.status.state === "on";
+  const active = status.data.state === "on";
   const busy = isInFlight(phase);
   // In flight, the button belongs to the command: a poll that flips the state must not relabel it.
   const action = busy ? phase.command.action : active ? "stop" : "start";

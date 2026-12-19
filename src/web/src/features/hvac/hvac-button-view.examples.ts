@@ -5,7 +5,7 @@ const CHECKED_AT = new Date("2026-12-01T06:59:30Z");
 
 const loaded = (state: HvacStatus["state"]): HvacStatusView => ({
   kind: "loaded",
-  status: { state, lastUpdateTime: "2026-12-01T06:56:00Z", internalTemperature: -5, socThreshold: 15 },
+  data: { state, lastUpdateTime: "2026-12-01T06:56:00Z", internalTemperature: -5, socThreshold: 15 },
   checkedAt: CHECKED_AT,
 });
 

@@ -44,7 +44,7 @@ export function BatteryOverviewView({ status, now, onRetry }: BatteryOverviewVie
               </div>
             </>
           ) : (
-            <Values status={status.status} />
+            <Values status={status.data} />
           )}
         </div>
 

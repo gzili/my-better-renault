@@ -8,7 +8,7 @@ const secondsAgo = (seconds: number) => new Date(NOW.getTime() - seconds * 1000)
 
 const loaded = (lastUpdateTime: string): StatusFooterProps["status"] => ({
   kind: "loaded",
-  status: { lastUpdateTime },
+  data: { lastUpdateTime },
   checkedAt: secondsAgo(6 * 60),
 });
 

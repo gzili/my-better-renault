@@ -20,8 +20,8 @@ type Example = Omit<HvacCardViewProps, "onRetry">;
 /** One entry per UX state; shared by the stories and the view tests. */
 export const hvacCardExamples = {
   loading: { status: { kind: "loading" }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
-  off: { status: { kind: "loaded", status: off, checkedAt }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
-  on: { status: { kind: "loaded", status: on, checkedAt }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
+  off: { status: { kind: "loaded", data: off, checkedAt }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
+  on: { status: { kind: "loaded", data: on, checkedAt }, phase: { kind: "idle" }, now: EXAMPLE_NOW },
   noStatus: {
     status: { kind: "error", code: "upstream_error", retrying: false },
     phase: { kind: "idle" },
@@ -35,7 +35,7 @@ export const hvacCardExamples = {
   onLastCheckFailed: {
     status: {
       kind: "loaded",
-      status: on,
+      data: on,
       checkedAt: secondsAgo(6 * 60),
       refreshError: "upstream_timeout",
     },
@@ -43,36 +43,36 @@ export const hvacCardExamples = {
     now: EXAMPLE_NOW,
   },
   sendingStart: {
-    status: { kind: "loaded", status: off, checkedAt },
+    status: { kind: "loaded", data: off, checkedAt },
     phase: { kind: "sending", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   confirmingStop: {
-    status: { kind: "loaded", status: on, checkedAt: secondsAgo(5) },
+    status: { kind: "loaded", data: on, checkedAt: secondsAgo(5) },
     phase: { kind: "confirming", command: { action: "stop" } },
     now: EXAMPLE_NOW,
   },
   confirmingLastCheckFailed: {
-    status: { kind: "loaded", status: off, checkedAt: secondsAgo(20), refreshError: "busy" },
+    status: { kind: "loaded", data: off, checkedAt: secondsAgo(20), refreshError: "busy" },
     phase: { kind: "confirming", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   confirmedStart: {
     status: {
       kind: "loaded",
-      status: { ...on, lastUpdateTime: secondsAgo(10).toISOString() },
+      data: { ...on, lastUpdateTime: secondsAgo(10).toISOString() },
       checkedAt: secondsAgo(5),
     },
     phase: { kind: "confirmed", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   unconfirmedStart: {
-    status: { kind: "loaded", status: off, checkedAt: secondsAgo(2) },
+    status: { kind: "loaded", data: off, checkedAt: secondsAgo(2) },
     phase: { kind: "unconfirmed", command: { action: "start", temperature: 21 } },
     now: EXAMPLE_NOW,
   },
   failedStartBusy: {
-    status: { kind: "loaded", status: off, checkedAt },
+    status: { kind: "loaded", data: off, checkedAt },
     phase: { kind: "failed", command: { action: "start", temperature: 21 }, code: "busy" },
     now: EXAMPLE_NOW,
   },

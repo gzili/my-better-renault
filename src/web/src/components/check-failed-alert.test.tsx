@@ -18,14 +18,14 @@ describe("CheckFailedAlert", () => {
   });
 
   it("reports a failed refresh while the older status stays on screen", () => {
-    render(<CheckFailedAlert status={{ kind: "loaded", status: {}, checkedAt, refreshError: "network" }} />);
+    render(<CheckFailedAlert status={{ kind: "loaded", data: {}, checkedAt, refreshError: "network" }} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("Last check failedCouldn't reach the server.");
   });
 
   it.each([
     ["loading", { kind: "loading" }],
-    ["a successful check", { kind: "loaded", status: {}, checkedAt }],
+    ["a successful check", { kind: "loaded", data: {}, checkedAt }],
   ] as const)("renders nothing for %s", (_, status) => {
     const { container } = render(<CheckFailedAlert status={status} />);
 

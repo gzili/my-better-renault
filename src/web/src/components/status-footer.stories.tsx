@@ -11,7 +11,7 @@ const meta = {
   args: {
     status: {
       kind: "loaded",
-      status: { lastUpdateTime: secondsAgo(4 * 60).toISOString() },
+      data: { lastUpdateTime: secondsAgo(4 * 60).toISOString() },
       checkedAt: secondsAgo(30),
     },
     now: NOW,

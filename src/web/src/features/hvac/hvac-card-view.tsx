@@ -40,7 +40,7 @@ export function HvacCardView({ status, phase, now, onRetry }: HvacCardViewProps)
                 <Skeleton className="h-5 w-40" />
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {status.kind === "error" ? "N/A" : <StatusLine status={status.status} phase={phase} />}
+                  {status.kind === "error" ? "N/A" : <StatusLine status={status.data} phase={phase} />}
                 </p>
               )}
             </div>
@@ -78,5 +78,5 @@ function failedTitle(command: HvacCommand): string {
 function refusalHint(status: HvacStatusView): string | undefined {
   // A command needs a loaded status, so an unconfirmed one always has it.
   if (status.kind !== "loaded") return undefined;
-  return `If the battery is at or below ${formatPercent(status.status.socThreshold)}, the car may refuse climate control.`;
+  return `If the battery is at or below ${formatPercent(status.data.socThreshold)}, the car may refuse climate control.`;
 }
