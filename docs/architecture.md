@@ -86,7 +86,7 @@ The reserve level and the charge limit. Schema in `openapi.json`; behaviour pinn
 - It always takes both levels, because Renault's request does. A client changing one sends the other as last read.
 - Both levels go in steps of 5; `openapi.json` only has their ranges. Only the write is validated; the read passes on whatever the car has ([ranges](renault-contract.md#battery-levels)).
 - `reserveLevel` and HVAC's `socThreshold` are separate values, [probably not linked](renault-contract.md#battery-levels).
-- `lastUpdateTime` is there to confirm a change ([rule](roadmap.md#m12--battery-levels)); only compare it with other values of this same field.
+- `lastUpdateTime` is there to confirm a change ([below](#command-confirmation)); only compare it with other values of this same field.
 
 ### Errors
 
@@ -149,7 +149,9 @@ executed it.
 
 ## Command confirmation
 
-The backend never waits for the car. The frontend confirms by polling status.
+The backend never waits for the car. The frontend confirms by polling the command's status: HVAC
+status for start and stop, the battery levels for a save. The cycle is the same for both (climate
+shown):
 
 ```
             tap Start/Stop in drawer
@@ -170,7 +172,7 @@ The backend never waits for the car. The frontend confirms by polling status.
                ┌───────────┐               │ unconfirmed │  shows last reported state + warning
                │ confirmed │               └─────────────┘
                └───────────┘
-         both end states: invalidate battery status once
+         both end states: invalidate battery status once (climate only)
 ```
 
 The transitions are pinned by
@@ -178,10 +180,12 @@ The transitions are pinned by
 loop by [`use-command.test.tsx`](../src/web/src/commands/use-command.test.tsx).
 Why it works this way:
 
-- **Baseline plus target state.** Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.
+- **Baseline plus target values** (the on/off state, or both levels). Renault's timestamp moves forward on any reported change, so "timestamp advanced" alone is not enough. Comparing two Renault timestamps of the same endpoint avoids clock skew with the Pi.
 - **Cadence: a 5 s period from one call's start to the next, but never less than 2.5 s after a response.** The period keeps Renault requests ~5 s apart however fast a call is, so ~12 polls per window. The floor counts from the response, i.e. from Renault's last answer, so a slow call (a JWT fetch, a slow Renault) never bunches the next request onto it. No catch-up: a slow call just costs a poll. The command's own call counts as the first "previous call".
 - **Any successful status fetch counts**, including the refresh FAB's, both as a confirmation sample and for clearing a resting phase (fresh data makes its message obsolete).
 - **Blocking errors drop the command's outcome** (the blocked screen does not say a command was accepted): that needs the login or the credential file to break within 60 s of a successful call, and Reload then shows the real status.
+- **Commands of different kinds are independent:** climate can start while a levels save waits for the car, each with its own polling. Making one wait for the other would block the main use case for up to a minute. Untested on the real car; a lost command would show as unconfirmed.
+- **The levels share climate's 60 s window until measured:** how long the car takes is an [open probe](renault-contract.md#open-probes). Too short only costs a warning that a refresh clears.
 - Polling stops when the app is closed; reopening simply loads the real status.
 
 ## Frontend data fetching
@@ -193,10 +197,11 @@ triggers.
 **Fetch triggers — the complete list** (adding one requires asking the user):
 
 1. Page load: HVAC status and battery status (no ordering; they run in parallel).
-2. The refresh FAB: both queries, with `cancelRefetch: false` so a tap during confirmation joins the in-flight poll instead of aborting it (an aborted request wastes the Renault request the backend already sent).
-3. Confirmation polling (HVAC status only).
-4. End of a command (`confirmed` or `unconfirmed`): battery status invalidated once.
+2. The refresh FAB: every query on screen (battery levels only while their card is open), with `cancelRefetch: false` so a tap during confirmation joins the in-flight poll instead of aborting it (an aborted request wastes the Renault request the backend already sent).
+3. Confirmation polling: only the status that confirms the command (HVAC status or battery levels).
+4. End of a climate command (`confirmed` or `unconfirmed`): battery status invalidated once. Not after a levels save: it doesn't change the battery level.
 5. Retry on a section whose first load failed: refetches that section's query only.
+6. Opening the battery levels card: the first time, or when their last fetch failed. Not on page load, because the levels are rarely looked at; otherwise reopening shows the loaded ones.
 
 Accepted trade-offs: a page left open shows old data until refreshed ("checked X ago" makes this
 visible); a refresh during confirmation may delay one poll by a Renault call.

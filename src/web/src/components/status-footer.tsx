@@ -6,8 +6,11 @@ export interface StatusFooterProps {
   /** `lastUpdateTime` is the car's report time for this status. */
   status: StatusView<{ lastUpdateTime: string }>;
   now: Date;
-  /** `stacked`: two lines under a border, closing a card. `inline`: one centred caption line. */
-  layout?: "stacked" | "inline";
+  /**
+   * `stacked`: two lines under a border, closing a card. `checkedOnly`: the same without the report time.
+   * `inline`: one centred caption line.
+   */
+  layout?: "stacked" | "checkedOnly" | "inline";
 }
 
 /** The car's report time and our last successful check. Absent until there is a status. */
@@ -38,12 +41,12 @@ export function StatusFooter({ status, now, layout = "stacked" }: StatusFooterPr
     <div className="flex flex-col gap-0.5 border-t pt-3">
       {times === null ? (
         <>
-          <Skeleton className="h-4 w-40" />
+          {layout === "stacked" ? <Skeleton className="h-4 w-40" /> : null}
           <Skeleton className="h-4 w-32" />
         </>
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">{times.reported}</p>
+          {layout === "stacked" ? <p className="text-xs text-muted-foreground">{times.reported}</p> : null}
           <p className="text-xs text-muted-foreground">{times.checked}</p>
         </>
       )}

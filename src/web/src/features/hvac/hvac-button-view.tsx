@@ -1,4 +1,4 @@
-import type { CommandPhase } from "@/commands/command-phase";
+import { isInFlight, type CommandPhase } from "@/commands/command-phase";
 import { ActionButton } from "@/components/action-button";
 import { ModeFan2 } from "@/components/icons/mode-fan-2";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +27,7 @@ export function HvacButtonView({ status, phase, onOpen }: HvacButtonViewProps) {
   }
 
   const active = status.status.state === "on";
-  const busy = phase.kind === "sending" || phase.kind === "confirming";
+  const busy = isInFlight(phase);
   // In flight, the button belongs to the command: a poll that flips the state must not relabel it.
   const action = busy ? phase.command.action : active ? "stop" : "start";
 

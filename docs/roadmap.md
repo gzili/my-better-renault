@@ -136,9 +136,7 @@ charge limit, as the official app does ([contract](renault-contract.md#battery-l
 
 - [x] Backend and simulated car: `GET` and `PUT /api/battery/levels`.
 - [ ] Real-car check: the battery-levels [open probe](renault-contract.md#open-probes), once the car is back.
-- [ ] Frontend: its own control, not in the battery overview's stats row. Design and fetch triggers are still to be agreed.
-  - A change is confirmed when `lastUpdateTime` has moved since before the save **and** both levels match what was sent, as for [HVAC commands](architecture.md#command-confirmation).
-  - Save is disabled while nothing has changed: an unchanged save may never move the timestamp, so it could never confirm.
+- [x] Frontend: the bolt action and the levels card ([product](product.md#battery-levels)).
 
 **Done when:** a level changed in the app is confirmed on the simulated car, and the real-car check is done.
 

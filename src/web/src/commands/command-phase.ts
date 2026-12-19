@@ -12,3 +12,9 @@ export type CommandPhase<TCommand> =
   | { kind: "confirmed"; command: TCommand }
   | { kind: "unconfirmed"; command: TCommand }
   | { kind: "failed"; command: TCommand; code: DisplayErrorCode };
+
+export function isInFlight<TCommand>(
+  phase: CommandPhase<TCommand>,
+): phase is CommandPhase<TCommand> & { kind: "sending" | "confirming" } {
+  return phase.kind === "sending" || phase.kind === "confirming";
+}

@@ -15,8 +15,8 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 }
 
 /**
- * Fetches happen only on explicit triggers (page load, refresh FAB, confirmation polling,
- * battery invalidation after a command) — see docs/architecture.md#frontend-data-fetching.
+ * Fetches happen only on explicit triggers, never automatically:
+ * the list is in docs/architecture.md#frontend-data-fetching.
  */
 export function createQueryClient({
   onBlocked,

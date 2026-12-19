@@ -8,7 +8,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 
 - `src/main.tsx` mounts the providers (`QueryClientProvider`, `BrowserRouter`) and nothing else.
 - `src/app/` holds app-wide concerns: routes, the query client, the blocked state and blocked screen, the refresh FAB.
-- `src/pages/` composes features into screens: no logic of its own. A page may call a feature's hook to share its state between that feature's components (`useHvacCommand`).
+- `src/pages/` composes features into screens: no logic of its own. A page may call a feature's hook to share its state between that feature's components (`useHvacCommand`, `useBatteryLevelsCommand`).
 - `src/features/<feature>/` holds a feature's components, hooks and logic. Its `queries.ts` (query options and mutations) is the only file other features may import. Feature components are split into shell and view (see [Views and stories](#views-and-stories)).
 - `src/commands/` holds what every "send, then wait for the car" command shares: the state machine, the polling hook, the outcome alert and the progress copy. Features depend on it, never the reverse (its tests borrow climate's queries).
 - `src/api/` holds the `openapi-fetch` client, `unwrap()`, `ApiError` and the generated `schema.d.ts`.
@@ -30,8 +30,9 @@ is specified in [docs/product.md](../../docs/product.md) and
 ## Server state (TanStack Query)
 
 - Fetch triggers are a closed list: [architecture.md](../../docs/architecture.md#frontend-data-fetching). Global defaults and the retry policy live in `app/query-client.ts`; per-code blocking and retry behaviour is in [the error table](../../docs/architecture.md#errors).
-- Query keys: `["hvac", "status"]`, `["battery", "status"]`.
-- No load ordering between the two queries; each component shows its own skeleton.
+- Query keys: `["hvac", "status"]`, `["battery", "status"]`, `["battery", "levels"]`.
+- `BatteryLevelsCard` must only be mounted while its card is open: the mount is the fetch trigger. Its query never expires from the cache (`gcTime`), or reopening would fetch again.
+- No load ordering between queries; each component shows its own skeleton.
 - **Global blocking errors:** `QueryCache`/`MutationCache` `onError` set the blocked state (`app/blocked-state.ts`, one instance per app, created in `main.tsx`) for blocking codes; `app.tsx` then renders the blocked screen instead of the page. Shells never show blocking codes (`toDisplayErrorCode` returns `null`).
 
 ## Command state machine
@@ -48,7 +49,7 @@ The behaviour (states, confirmation rule, cadence, window) is specified in
 - Timing constants live in `commands/command-constants.ts`, temperature constants in `features/hvac/hvac-constants.ts`; their values come from the docs above.
 - Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`, written by the button shell when Start is tapped (not on stepper changes or Cancel); ignore values outside the allowed range.
 - The button shell (`hvac-button.tsx`) feeds both drawers (saved temperature, battery level, threshold). Drawers must not read queries themselves: a drawer mounts on open, and mounting a `useQuery` whose last fetch failed refetches, which would add a fetch trigger.
-- `HomePage` calls `useHvacCommand` **once** and passes it down: the whole command to the button, only the phase to the card. Never call it a second time: each call is its own state machine and polling loop. One layer of props doesn't justify a provider.
+- `HomePage` calls each command hook (`useHvacCommand`, `useBatteryLevelsCommand`) **once** and passes it down to that feature's button and card. Never call it a second time: each call is its own state machine and polling loop. One layer of props doesn't justify a provider.
 
 ## Views and stories
 

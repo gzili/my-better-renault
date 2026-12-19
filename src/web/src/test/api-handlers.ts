@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 
 import type { ApiErrorCode } from "@/api/api-error";
+import type { BatteryLevels } from "@/features/battery/battery-levels";
 import type { BatteryStatus } from "@/features/battery/battery-overview-view";
 import type { HvacStatus } from "@/features/hvac/hvac-status";
 
@@ -27,6 +28,13 @@ export const BATTERY_STATUS: BatteryStatus = {
   lastUpdateTime: "2026-11-30T14:42:22Z",
   chargeState: "unplugged",
   chargeTimeRemaining: null,
+};
+
+/** What the backend returns for tests/fixtures/kamereon/soc-levels.json (BatteryLevelsMappingTests). */
+export const BATTERY_LEVELS: BatteryLevels = {
+  reserveLevel: 15,
+  chargeLimit: 80,
+  lastUpdateTime: "2026-12-07T20:31:44Z",
 };
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
@@ -57,6 +65,14 @@ export function hvacStatusHandler(resolver: HttpResponseResolver, options?: { on
 
 export function batteryStatusHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
   return http.get("/api/battery/status", resolver, options);
+}
+
+export function batteryLevelsHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
+  return http.get("/api/battery/levels", resolver, options);
+}
+
+export function setBatteryLevelsHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {
+  return http.put("/api/battery/levels", resolver, options);
 }
 
 export function hvacStartHandler(resolver: HttpResponseResolver, options?: { once: boolean }) {

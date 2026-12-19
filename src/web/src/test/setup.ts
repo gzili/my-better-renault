@@ -13,6 +13,13 @@ Object.assign(Element.prototype, {
   hasPointerCapture: () => false,
 });
 
+// jsdom lacks ResizeObserver; Radix's Slider measures its thumb with it.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
 });

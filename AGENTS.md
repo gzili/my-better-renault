@@ -19,9 +19,9 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M0 and M2–M10 done, M1 probes still open, M11 (charge state) built against the simulator, M12 (battery levels) backend only, against the simulator: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit (no UI yet); the home page shows the
+M0 and M2–M10 done, M1 probes still open, M11 (charge state) built against the simulator, M12 (battery levels) built against the simulator: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
 battery overview and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
-outcome by polling, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
+outcome by polling, shows and saves the battery levels in a card behind the bolt button, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 M10 (native Renault client) is deployed (2026-12-13): the app runs on the native client
 everywhere, Development on the HTTP simulator, and `/health` backs the deploy smoke check. Status

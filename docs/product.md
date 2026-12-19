@@ -26,7 +26,7 @@ Technical, comfortable with SSH for rare maintenance.
 
 - HVAC status, start (with a target temperature), stop.
 - Battery level and estimated range.
-- Reserve level and charge limit: show and change them (backend only so far, [M12](roadmap.md#m12--battery-levels)).
+- Reserve level and charge limit: show and change them.
 - Blocking screen for misconfiguration (Renault settings unreadable, not logged in).
 - Installable to the home screen (web manifest only).
 
@@ -49,12 +49,14 @@ A single page, single centred column, dark-only, under a "Renault 5" heading:
    - No action slot in the hero: actions go in the action row below it.
    - The car illustration is Renault's image, kept out of the public repo ([deployment](deployment.md#car-illustration)).
    - No fetch trigger is added for charging; "checked X ago" and the FAB cover stale figures.
-2. **Action row** — the car's quick actions as outlined icon buttons, centred below the hero, like the Tesla app's. For now only climate: it opens the Start or Stop drawer, whichever the reported state allows.
-   - **The button carries the state's colour and motion:** a muted fan when inactive, a slowly spinning teal (`active`) one when active. Teal rather than Tesla's white, so that the white spinner turning into a spinning fan is easy to notice: that moment is the car's confirmation.
+2. **Action row** — the car's quick actions as outlined icon buttons, centred below the hero, like the Tesla app's. Climate opens the Start or Stop drawer, whichever the reported state allows; battery levels (the bolt) shows and hides the levels card.
+   - **The climate button carries the state's colour and motion:** a muted fan when inactive, a slowly spinning teal (`active`) one when active. Teal rather than Tesla's white, so that the white spinner turning into a spinning fan is easy to notice: that moment is the car's confirmation.
    - **Dimmed means unavailable** (no status), so the busy button is disabled but keeps its full opacity.
+   - **The bolt's colour only says whether its card is open** (white) or closed (muted), not the charge state, which the hero shows. It is never dimmed for missing levels: opening the card is what loads them.
    - **Retry stays in the card**, next to the error it fixes: a tap in the action row always means that action.
-3. **Climate card** — display only: the last reported state (Active / Inactive), the internal temperature as secondary info (Renault's word: [why](#open-questions)), alerts, and the times of the car's report and our last fetch. Its fan is a label: always muted and still, so that only the button moves.
-4. **Refresh FAB** — bottom-right, refetches battery and HVAC status. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the climate card carries the steady progress text), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
+3. **Battery levels card** — closed on page load; grows open between the action row and the climate card. Two sliders, reserve level and charge limit, and Save. Intent below: [Battery levels](#battery-levels).
+4. **Climate card** — display only: the last reported state (Active / Inactive), the internal temperature as secondary info (Renault's word: [why](#open-questions)), alerts, and the times of the car's report and our last fetch. Its fan is a label: always muted and still, so that only the button moves.
+5. **Refresh FAB** — bottom-right, refetches battery and HVAC status, and the battery levels while their card is open. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the climate card carries the steady progress text), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
 
 Each section loads independently with its own skeleton.
 
@@ -72,6 +74,19 @@ are the spec for every state and its copy; the Storybook stories show them. Inte
 - A failed refresh keeps the shown status and adds a "Last check failed" alert; "checked X ago" stays the last *successful* fetch.
 - The action button keeps its place in every state (layout never shifts under the thumb), and while a command is in flight it is labelled by the command, not the reported state.
 - Error copy is one statement per code, reused everywhere, without "try again": what to do next is the user's call.
+
+## Battery levels
+
+The view tests ([`battery-levels-card-view.test.tsx`](../src/web/src/features/battery/battery-levels-card-view.test.tsx))
+are the spec for every state. Intent behind them:
+
+- **Each slider spans its own range**, not a shared 0–100%, which would make a 5% step too small for a thumb. The number in the label carries the meaning: 15% sits at the far left.
+- **Only "Checked X ago":** the car's timestamp is when the levels were last changed, so "Reported 12 days ago" would read as stale data.
+- **Nothing is sent until Save**, which is enabled only for a real difference: an unchanged save may never move the timestamp, so it could never confirm.
+- **Edits are per level:** an untouched slider follows the car through a refresh, so a save doesn't send back an old value for it.
+- **Closing the card drops unsaved edits**, like Cancel in a drawer: reopened sliders always show what the car reported.
+- **The card can't be closed while saving**, and the sliders stay at the sent levels, so the progress (on the button) and the outcome are never hidden.
+- **Failed and unconfirmed saves keep the edits**, so Save repeats them.
 
 ## Drawers
 
