@@ -5,7 +5,7 @@ import {
   type CommandEvent,
   type CommandState,
 } from "@/features/hvac/command-machine";
-import type { HvacStatus } from "@/features/hvac/hvac-control-view";
+import type { HvacStatus } from "@/features/hvac/hvac-status";
 
 const BASELINE = "2026-12-01T06:00:00Z";
 const LATER = "2026-12-01T06:00:20Z";

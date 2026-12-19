@@ -17,7 +17,7 @@ describe("App", () => {
     renderWithAppProviders(<App />);
 
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Climate control" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Climate" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
   });
 

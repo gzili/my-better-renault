@@ -1,4 +1,5 @@
-import type { HvacControlViewProps, HvacStatus } from "@/features/hvac/hvac-control-view";
+import type { HvacCardViewProps } from "@/features/hvac/hvac-card-view";
+import type { HvacStatus } from "@/features/hvac/hvac-status";
 
 export const EXAMPLE_NOW = new Date("2026-12-01T07:00:00Z");
 
@@ -14,10 +15,10 @@ const on: HvacStatus = { ...off, state: "on" };
 
 const checkedAt = secondsAgo(30);
 
-type Example = Omit<HvacControlViewProps, "onOpen" | "onRetry">;
+type Example = Omit<HvacCardViewProps, "onRetry">;
 
 /** One entry per UX state; shared by the stories and the view tests. */
-export const hvacControlExamples = {
+export const hvacCardExamples = {
   loading: { status: { kind: "loading" }, command: { phase: "idle" }, now: EXAMPLE_NOW },
   off: { status: { kind: "loaded", status: off, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },
   on: { status: { kind: "loaded", status: on, checkedAt }, command: { phase: "idle" }, now: EXAMPLE_NOW },

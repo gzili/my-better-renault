@@ -14,29 +14,37 @@ export interface StatusFooterProps {
 export function StatusFooter({ status, now, layout = "stacked" }: StatusFooterProps) {
   if (status.kind === "error") return null;
 
+  const times =
+    status.kind === "loading"
+      ? null
+      : {
+          reported: `Reported ${formatTimeAgo(new Date(status.status.lastUpdateTime), now)}`,
+          checked: `Checked ${formatTimeAgo(status.checkedAt, now)}`,
+        };
+
   if (layout === "inline") {
-    if (status.kind === "loading") return <Skeleton className="mx-auto h-4 w-64" />;
+    if (times === null) return <Skeleton className="mx-auto h-4 w-64" />;
     return (
       // Halves don't wrap internally, so a narrow screen breaks the line at the dot.
       <p className="text-center text-xs text-muted-foreground">
-        <span className="whitespace-nowrap">{`Reported ${formatTimeAgo(new Date(status.status.lastUpdateTime), now)}`}</span>
+        <span className="whitespace-nowrap">{times.reported}</span>
         {" · "}
-        <span className="whitespace-nowrap">{`Checked ${formatTimeAgo(status.checkedAt, now)}`}</span>
+        <span className="whitespace-nowrap">{times.checked}</span>
       </p>
     );
   }
 
   return (
     <div className="flex flex-col gap-0.5 border-t pt-3">
-      {status.kind === "loading" ? (
+      {times === null ? (
         <>
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-4 w-32" />
         </>
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">{`Last reported ${formatTimeAgo(new Date(status.status.lastUpdateTime), now)}`}</p>
-          <p className="text-xs text-muted-foreground">{`Checked ${formatTimeAgo(status.checkedAt, now)}`}</p>
+          <p className="text-xs text-muted-foreground">{times.reported}</p>
+          <p className="text-xs text-muted-foreground">{times.checked}</p>
         </>
       )}
     </div>

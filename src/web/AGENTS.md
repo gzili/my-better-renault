@@ -8,7 +8,7 @@ is specified in [docs/product.md](../../docs/product.md) and
 
 - `src/main.tsx` mounts the providers (`QueryClientProvider`, `BrowserRouter`) and nothing else.
 - `src/app/` holds app-wide concerns: routes, the query client, the blocked state and blocked screen, the refresh FAB.
-- `src/pages/` composes features into screens: layout only, no logic.
+- `src/pages/` composes features into screens: no logic of its own. A page may call a feature's hook to share its state between that feature's components (`useHvacCommand`).
 - `src/features/<feature>/` holds a feature's components, hooks and logic. Its `queries.ts` (query options and mutations) is the only file other features may import. Feature components are split into shell and view (see [Views and stories](#views-and-stories)).
 - `src/api/` holds the `openapi-fetch` client, `unwrap()`, `ApiError` and the generated `schema.d.ts`.
 - `src/components/ui/` is shadcn-generated (our code now; edit sparingly); `src/components/` holds shared app components.
@@ -37,21 +37,21 @@ is specified in [docs/product.md](../../docs/product.md) and
 
 The behaviour (states, confirmation rule, cadence, window) is specified in
 [architecture.md](../../docs/architecture.md#command-confirmation) and
-[product.md](../../docs/product.md#hvac-control-states). Implementation rules:
+[product.md](../../docs/product.md#climate-states). Implementation rules:
 
 - `command-machine.ts` is a **pure reducer** (no timers, no I/O) with an exhaustive discriminated-union state. Written test-first; its tests are the detailed spec once it exists.
-- `use-hvac-command.ts` hosts it with `useReducer` inside the HVAC control and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow Renault call jitters instead of being measured from the response.
+- `use-hvac-command.ts` hosts it with `useReducer` and runs the polling loop with a `setTimeout` chain, never `setInterval`/`refetchInterval`. Those fire at a fixed rate from mount; TanStack absorbs ticks that land during an in-flight fetch, so the gap after a slow Renault call jitters instead of being measured from the response.
 - Compare parsed instants, never timestamp strings.
 - Timing and temperature constants live in one file in `features/hvac/`; their values come from the docs above.
-- Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`, written by the HVAC shell when Start is tapped (not on stepper changes or Cancel); ignore values outside the allowed range.
-- The HVAC shell feeds both drawers (saved temperature, battery level, threshold). Drawers must not read queries themselves: a drawer mounts on open, and mounting a `useQuery` whose last fetch failed refetches, which would add a fetch trigger.
-- There is no global provider for the command state; nothing outside the HVAC control needs to read it.
+- Last chosen temperature: `localStorage` key `mbr.hvac.lastTemperature`, written by the button shell when Start is tapped (not on stepper changes or Cancel); ignore values outside the allowed range.
+- The button shell (`hvac-button.tsx`) feeds both drawers (saved temperature, battery level, threshold). Drawers must not read queries themselves: a drawer mounts on open, and mounting a `useQuery` whose last fetch failed refetches, which would add a fetch trigger.
+- `HomePage` calls `useHvacCommand` **once** and passes it down: the whole command to the button, only the phase to the card. Never call it a second time: each call is its own state machine and polling loop. One layer of props doesn't justify a provider.
 
 ## Views and stories
 
 Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Storybook is a workbench, not a test runner.
 
-- A feature component that uses hooks for data or outside state is a **shell** (`hvac-control.tsx`) rendering a **view** (`hvac-control-view.tsx`) that takes plain props. A component that needs no such hooks is already a view: it gets no shell and no `-view` suffix (`start-drawer.tsx`), but the same stories, examples and tests.
+- A feature component that uses hooks for data or outside state is a **shell** (`hvac-card.tsx`) rendering a **view** (`hvac-card-view.tsx`) that takes plain props. A component that needs no such hooks is already a view: it gets no shell and no `-view` suffix (`start-drawer.tsx`), but the same stories, examples and tests.
 - **Views are pure:** no queries, no clock, no `localStorage`. The shell passes `now` (from the ticking hook) and stored values in.
 - Views may keep ephemeral UI state (stepper value), seeded from `default*` props (`defaultTemperature`), so every visually distinct state is reachable through props. A drawer's open state is controlled (`open`/`onOpenChange`) because the button that opens it lives in another view.
 - Stories sit next to the component (`*.stories.tsx`) for: every view, one story per UX state; shared components with more than one visual state; each `components/ui/` primitive the app uses (one grid of variants). No stories for pages or shells.
@@ -64,7 +64,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - shadcn/ui components in `components/ui/`, added with the shadcn CLI. Interactions use **`Drawer`** (bottom sheet), not `Dialog`.
 - **Dark-only:** `class="dark"` on `<html>`, `color-scheme: dark`, dark `theme-color`. No theme toggle, no system detection. Semantic tokens only (`bg-background`, `text-muted-foreground`, …) keep a future light mode cheap.
 - Mobile-first single column (`components/page-column.tsx`), shared by pages and the Storybook preview.
-- Refresh FAB: view and shell in `app/` (it refetches both features, so it belongs to neither). Shows the shared busy icon (`Loader2`, as the HVAC buttons) while `useIsFetching() > 0`; never disabled.
+- Refresh FAB: view and shell in `app/` (it refetches both features, so it belongs to neither). Shows the shared busy icon (`Loader2`, as the action button) while `useIsFetching() > 0`; never disabled.
 - Skeletons for initial loads; never a blank screen.
 - Times and numbers are formatted with the `"en"` locale, not the browser's: the copy is hard-coded English, and a browser locale would mix languages in one line. Relative times come from `lib/format-time-ago.ts`; a ticking hook re-renders them (it never fetches). Temperatures in °C.
 - Icons: **`lucide-react` only.** Size with Tailwind (`size-5`), colour via `currentColor`. The battery meter is not an icon: it is built from `div`s because it fills to the level, which Lucide's stepped batteries can't.
@@ -74,8 +74,8 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 
 The only user is sighted and uses the app indoors, so the baseline is ordinary platform norms plus what role-based tests need. Screen-reader-only work (live announcements, `sr-only` text) is out of scope.
 
-- Contrast AA (4.5:1 text, 3:1 UI). Information that matters is never in `text-muted-foreground`.
-- Touch targets ≥ 44×44 px (HVAC control, stepper −/+, FAB, drawer buttons).
+- Contrast AA (4.5:1 text, 3:1 UI).
+- Touch targets ≥ 44×44 px (action button, stepper −/+, FAB, drawer buttons).
 - State is never conveyed by colour alone — always text and/or icon.
 - Icon-only buttons have `aria-label`; decorative icons have `aria-hidden`. The stepper has a real label.
 - No `prefers-reduced-motion` handling (`motion-safe:` / `motion-reduce:`): the user wants motion and never sets it. Don't add it or mention it in plans.

@@ -44,22 +44,27 @@ A single page, single centred column, dark-only, under a "Renault 5" heading:
    - **Charge state:** the line always shows, "Unplugged" included, so the hero never changes height. There is no "Parked": Renault reports no such state, and the app would say it while driving. A decorative icon ends the row (none while unplugged).
    - **"X min left" is the car's figure as reported**, rounded up, not counted down and with no "done around" end time: one figure is enough text, it behaves like the official app, and a refresh shows a newer one.
    - **Colour on the meter and icon, never the text:** the meter fills green (`success`) while charging (slowly pulsing) and when charged, otherwise white; the icon is green for charging (still: the meter carries the motion) and charged, warning for a problem, muted otherwise. No warning fill for a problem: a yellow battery reads as low charge. "Plugged in, not charging" stays muted until a capture shows how a tripped home charger reports ([contract](renault-contract.md#charge-state)).
-   - **The charge line is muted on purpose**, an exception to the [accessibility baseline](../src/web/AGENTS.md#accessibility-baseline)'s "information that matters is never muted": the meter and the icon carry the state at a glance, the line only spells it out (it still passes AA contrast).
-   - No action slot in the hero: actions (the charge limit, later) get their own control.
+   - **The charge line is muted on purpose:** the meter and the icon carry the state at a glance, the line only spells it out.
+   - No action slot in the hero: actions go in the action row below it.
    - The car illustration is Renault's image, kept out of the public repo ([deployment](deployment.md#car-illustration)).
    - No fetch trigger is added for charging; "checked X ago" and the FAB cover stale figures.
-2. **HVAC control** — the current state (on / off), the internal temperature as secondary info (Renault's name, labelled verbatim: [why](#open-questions)), "last reported X ago" (car's timestamp) and "checked X ago" (when the page last fetched). One action button (Start / Stop) opens the matching drawer; the card itself is not clickable, so the button never needs a "tap to …" hint.
-3. **Refresh FAB** — bottom-right, refetches battery and HVAC status. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the HVAC control carries the steady progress line), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
+2. **Action row** — the car's quick actions as outlined icon buttons, centred below the hero, like the Tesla app's. For now only climate: it opens the Start or Stop drawer, whichever the reported state allows.
+   - **The button carries the state's colour and motion:** a muted fan when inactive, a slowly spinning teal (`active`) one when active. Teal rather than Tesla's white, so that the white spinner turning into a spinning fan is easy to notice: that moment is the car's confirmation.
+   - **Dimmed means unavailable** (no status), so the busy button is disabled but keeps its full opacity.
+   - **Retry stays in the card**, next to the error it fixes: a tap in the action row always means that action.
+3. **Climate card** — display only: the last reported state (Active / Inactive), the internal temperature as secondary info (Renault's word: [why](#open-questions)), alerts, and the times of the car's report and our last fetch. Its fan is a label: always muted and still, so that only the button moves.
+4. **Refresh FAB** — bottom-right, refetches battery and HVAC status. It shows a busy icon while any fetch is in flight, confirmation polls included (honest, and the climate card carries the steady progress text), and is never disabled: a tap while busy joins what is in flight and fetches the rest.
 
 Each section loads independently with its own skeleton.
 
-## HVAC control states
+## Climate states
 
-The view tests ([`hvac-control-view.test.tsx`](../src/web/src/features/hvac/hvac-control-view.test.tsx))
+The view tests ([`hvac-button-view.test.tsx`](../src/web/src/features/hvac/hvac-button-view.test.tsx),
+[`hvac-card-view.test.tsx`](../src/web/src/features/hvac/hvac-card-view.test.tsx))
 are the spec for every state and its copy; the Storybook stories show them. Intent behind them:
 
-- **The state line always shows the last reported state**, also while a command is in flight. Progress ("Sending command…", "Waiting for the car…") goes in a plain line below it; outcomes that need attention go in an alert box below it, never in place of it.
-- **Confirmed has no visual of its own:** the state flipping to On/Off is the confirmation.
+- **The status line always shows the last reported state**, also while a command is in flight. Progress ("Sending command…", "Waiting for the car…") takes the temperature's place after it, so the card doesn't change height twice per command; outcomes that need attention go in an alert box below, never in place of the state.
+- **Confirmed has no visual of its own:** the state flipping to Active/Inactive is the confirmation.
 - **Unconfirmed** keeps the last reported state with a "Not confirmed by the car" warning and still allows repeating the command (commands are idempotent).
 - **Failed** (non-blocking error from start/stop) keeps the previous state with a "Start failed" / "Stop failed" alert carrying the error's copy.
 - **No status** (first load failed) offers **Retry**, which refetches HVAC status only; the FAB refetches everything.
@@ -73,7 +78,7 @@ The drawer tests ([`start-drawer.test.tsx`](../src/web/src/features/hvac/start-d
 [`stop-drawer.test.tsx`](../src/web/src/features/hvac/stop-drawer.test.tsx)) are the spec for
 content and copy. Intent behind them:
 
-- **A drawer only collects the decision.** It closes as soon as Start/Stop is tapped; every phase after that (sending, waiting, failed, unconfirmed) is the HVAC control's job, so progress and errors live in one place.
+- **A drawer only collects the decision.** It closes as soon as Start/Stop is tapped; every phase after that (sending, waiting, failed, unconfirmed) is the climate card's job, so progress and errors live in one place.
 - **Stop asks for confirmation** even though it takes no input: an accidental stop is only noticed at a cold car, and undoing it costs a new start and its confirmation wait.
 - **The confirming button sits above Cancel.** The thumb rests on the bottom button, so a stray tap there does nothing.
 - **Temperature:** a −/+ stepper, not a row of choices: the default is the last value *sent* from this device (otherwise 21 °C) and changes are usually ±1–2 °C. Cancel discards an edit; reopening shows the saved value again.
@@ -102,4 +107,4 @@ spec for content and copy. Intent behind them:
 
 ## Open questions
 
-- **The HVAC control's "Internal temperature".** Renault's value may be the cabin or the outside temperature, and it can be days older than the "last reported" time next to it ([evidence](renault-contract.md#internaltemperature-meaning-unsettled)). Until the [probe](roadmap.md#m1--probes-and-fixtures-user-driven) settles it, the card shows it under Renault's name. Then: name it for what it is, mark it as possibly old, or drop it from the card.
+- **The climate card's "Internal" temperature.** Renault's value may be the cabin or the outside temperature, and it can be days older than the "last reported" time next to it ([evidence](renault-contract.md#internaltemperature-meaning-unsettled)). Until the [probe](roadmap.md#m1--probes-and-fixtures-user-driven) settles it, the card shows it under Renault's name. Then: name it for what it is, mark it as possibly old, or drop it from the card.

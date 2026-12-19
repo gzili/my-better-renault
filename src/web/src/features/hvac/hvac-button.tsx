@@ -4,23 +4,19 @@ import { useState } from "react";
 import { toStatusView } from "@/components/status-view";
 import { batteryStatusQueryOptions } from "@/features/battery/queries";
 import type { HvacAction } from "@/features/hvac/command-phase";
-import { HvacControlView } from "@/features/hvac/hvac-control-view";
+import { HvacButtonView } from "@/features/hvac/hvac-button-view";
 import { hvacStatusQueryOptions } from "@/features/hvac/queries";
 import { readSavedTemperature, saveTemperature } from "@/features/hvac/saved-temperature";
 import { StartDrawer } from "@/features/hvac/start-drawer";
 import { StopDrawer } from "@/features/hvac/stop-drawer";
-import { useHvacCommand } from "@/features/hvac/use-hvac-command";
-import { useNow } from "@/lib/use-now";
+import type { HvacCommandControls } from "@/features/hvac/use-hvac-command";
 
-export function HvacControl() {
+export function HvacButton({ command }: { command: HvacCommandControls }) {
   const query = useQuery(hvacStatusQueryOptions());
-  // Same key as the battery card, so this joins its fetch rather than adding one.
+  // Same key as the battery overview, so this joins its fetch rather than adding one.
   const batteryLevel = useQuery(batteryStatusQueryOptions()).data?.batteryLevel ?? null;
-  const now = useNow();
-  const command = useHvacCommand();
   const [openDrawer, setOpenDrawer] = useState<HvacAction | null>(null);
   const [savedTemperature, setSavedTemperature] = useState(readSavedTemperature);
-  const status = query.data;
 
   const onOpenChange = (open: boolean) => {
     if (!open) setOpenDrawer(null);
@@ -28,23 +24,13 @@ export function HvacControl() {
 
   return (
     <>
-      <HvacControlView
-        status={toStatusView(query)}
-        command={command.phase}
-        now={now}
-        onOpen={() => {
-          if (status !== undefined) setOpenDrawer(status.state === "off" ? "start" : "stop");
-        }}
-        onRetry={() => {
-          void query.refetch();
-        }}
-      />
+      <HvacButtonView status={toStatusView(query)} command={command.phase} onOpen={setOpenDrawer} />
       <StartDrawer
         open={openDrawer === "start"}
         onOpenChange={onOpenChange}
         defaultTemperature={savedTemperature}
         batteryLevel={batteryLevel}
-        socThreshold={status?.socThreshold ?? null}
+        socThreshold={query.data?.socThreshold ?? null}
         onStart={(temperature) => {
           saveTemperature(temperature);
           setSavedTemperature(temperature);

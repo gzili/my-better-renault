@@ -192,9 +192,9 @@ visible); a refresh during confirmation may delay one poll by a Renault call.
 
 ## Cross-feature dependency
 
-The HVAC control reads the battery query (for the low-battery warning in the Start drawer) and
+The HVAC action button reads the battery query (for the low-battery warning in the Start drawer) and
 invalidates it at the end of a command. Battery never reads HVAC. Battery errors never affect the
-HVAC control — the warning is simply not shown.
+climate UI — the warning is simply not shown.
 
 ## Logging
 

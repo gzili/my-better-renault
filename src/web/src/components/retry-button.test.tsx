@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 
-import { RetryButton } from "@/components/action-button";
+import { RetryButton } from "@/components/retry-button";
 
 describe("RetryButton", () => {
   it("calls onRetry when tapped", async () => {

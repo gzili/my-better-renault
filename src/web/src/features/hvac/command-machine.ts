@@ -1,5 +1,5 @@
 import type { CommandPhase, HvacAction } from "@/features/hvac/command-phase";
-import type { HvacStatus } from "@/features/hvac/hvac-control-view";
+import type { HvacStatus } from "@/features/hvac/hvac-status";
 import type { DisplayErrorCode } from "@/lib/error-copy";
 
 /** `baseline` is the shown status's `lastUpdateTime` when the command started, parsed. */

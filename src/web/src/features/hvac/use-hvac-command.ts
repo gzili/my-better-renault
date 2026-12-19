@@ -20,7 +20,8 @@ export interface HvacCommandControls {
 
 /**
  * Sends Start/Stop and confirms the outcome by polling HVAC status
- * (docs/architecture.md#command-confirmation). Lives inside the HVAC control: nothing else reads it.
+ * (docs/architecture.md#command-confirmation). Call it once per page and pass it down:
+ * each call is its own state machine and polling loop.
  */
 export function useHvacCommand(): HvacCommandControls {
   const queryClient = useQueryClient();

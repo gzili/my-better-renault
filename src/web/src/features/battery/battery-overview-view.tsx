@@ -1,8 +1,8 @@
 import { CircleCheck, CircleHelp, Clock, Plug, TriangleAlert, Zap } from "lucide-react";
 
 import type { components } from "@/api/schema";
-import { RetryButton } from "@/components/action-button";
 import { CheckFailedAlert } from "@/components/check-failed-alert";
+import { RetryButton } from "@/components/retry-button";
 import { StatusFooter } from "@/components/status-footer";
 import type { StatusView } from "@/components/status-view";
 import { Skeleton } from "@/components/ui/skeleton";

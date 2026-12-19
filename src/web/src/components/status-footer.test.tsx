@@ -18,7 +18,7 @@ describe("StatusFooter", () => {
       <StatusFooter status={loaded(secondsAgo(4 * 60).toISOString())} now={NOW} />,
     );
 
-    expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
+    expect(screen.getByText("Reported 4 minutes ago")).toBeInTheDocument();
     expect(screen.getByText("Checked 6 minutes ago")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });

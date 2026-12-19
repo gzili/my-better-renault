@@ -65,7 +65,7 @@ function batteryRequests() {
   return counter;
 }
 
-/** The HVAC control hosts the status query, reads battery and runs the command; the hook needs all mounted. */
+/** The page hosts the status and battery queries and runs the command; the hook needs all mounted. */
 async function renderLoaded() {
   const rendered = renderHookWithAppProviders(() => {
     useQuery(hvacStatusQueryOptions());

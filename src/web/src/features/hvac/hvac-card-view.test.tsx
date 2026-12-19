@@ -2,22 +2,23 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 
-import { HvacControlView, type HvacControlViewProps } from "@/features/hvac/hvac-control-view";
-import { hvacControlExamples } from "@/features/hvac/hvac-control-view.examples";
+import { HvacCardView, type HvacCardViewProps } from "@/features/hvac/hvac-card-view";
+import { hvacCardExamples } from "@/features/hvac/hvac-card-view.examples";
 import type { DisplayErrorCode } from "@/lib/error-copy";
 
-type Example = keyof typeof hvacControlExamples;
+type Example = keyof typeof hvacCardExamples;
 
-function renderExample(name: Example, overrides: Partial<HvacControlViewProps> = {}) {
-  const onOpen = vi.fn();
+function renderExample(name: Example, overrides: Partial<HvacCardViewProps> = {}) {
   const onRetry = vi.fn();
-  const result = render(
-    <HvacControlView {...hvacControlExamples[name]} onOpen={onOpen} onRetry={onRetry} {...overrides} />,
-  );
-  return { ...result, onOpen, onRetry };
+  const result = render(<HvacCardView {...hvacCardExamples[name]} onRetry={onRetry} {...overrides} />);
+  return { ...result, onRetry };
 }
 
-const section = () => screen.getByRole("region", { name: "Climate control" });
+const section = () => screen.getByRole("region", { name: "Climate" });
+
+const expectStatusLine = (text: string) => {
+  expect(screen.getByText(/^(Active|Inactive)$/).parentElement).toHaveTextContent(text);
+};
 
 // Title and description are separate elements of one alert box.
 const expectAlert = (title: string, description: string) => {
@@ -29,8 +30,8 @@ const UNCONFIRMED =
   "Renault accepted the command, but the car hasn't reported back within 60 s. The status shown may be out of date — refresh to check.";
 const THRESHOLD = "If the battery is at or below 15%, the car may refuse climate control.";
 
-describe("HvacControlView", () => {
-  it.each(Object.keys(hvacControlExamples) as Example[])(
+describe("HvacCardView", () => {
+  it.each(Object.keys(hvacCardExamples) as Example[])(
     "renders %s without accessibility violations",
     async (name) => {
       const { container } = renderExample(name);
@@ -43,36 +44,31 @@ describe("HvacControlView", () => {
       renderExample("loading");
 
       expect(section()).toHaveAttribute("aria-busy", "true");
-      expect(screen.getByRole("heading", { name: "Climate control" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Climate" })).toBeInTheDocument();
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("shows off with the internal temperature and both times, and Start opens the drawer", async () => {
-      const { onOpen } = renderExample("off");
+    it("shows inactive with the internal temperature and both times", () => {
+      renderExample("off");
 
       expect(section()).not.toHaveAttribute("aria-busy");
-      expect(screen.getByText("Off")).toBeInTheDocument();
-      expect(screen.getByText("Internal temperature -5 °C")).toBeInTheDocument();
-      expect(screen.getByText("Last reported 4 minutes ago")).toBeInTheDocument();
+      expectStatusLine("Inactive · Internal -5 °C");
+      expect(screen.getByText("Reported 4 minutes ago")).toBeInTheDocument();
       expect(screen.getByText("Checked just now")).toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole("button", { name: "Start" }));
-      expect(onOpen).toHaveBeenCalledOnce();
     });
 
-    it("shows on, and Stop opens the drawer", async () => {
-      const { onOpen } = renderExample("on");
+    it("shows active, and leaves starting and stopping to the action button", () => {
+      renderExample("on");
 
-      expect(screen.getByText("On")).toBeInTheDocument();
-      await userEvent.click(screen.getByRole("button", { name: "Stop" }));
-      expect(onOpen).toHaveBeenCalledOnce();
+      expectStatusLine("Active · Internal -5 °C");
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
     it("shows the failed first load with Retry, which refetches", async () => {
       const { onRetry } = renderExample("noStatus");
 
       expect(screen.getByText("N/A")).toBeInTheDocument();
-      expect(screen.getByText("Internal temperature —")).toBeInTheDocument();
+      expect(screen.queryByText(/Internal/)).not.toBeInTheDocument();
       expectAlert("Last check failed", "Couldn't reach the car through Renault.");
       expect(screen.queryByText(/Checked/)).not.toBeInTheDocument();
 
@@ -90,64 +86,52 @@ describe("HvacControlView", () => {
     it("keeps the loaded status and the last successful check time when a refresh fails", () => {
       renderExample("onLastCheckFailed");
 
-      expect(screen.getByText("On")).toBeInTheDocument();
+      expectStatusLine("Active · Internal -5 °C");
       expect(screen.getByText("Checked 6 minutes ago")).toBeInTheDocument();
       expectAlert("Last check failed", "Couldn't reach the car through Renault.");
-      expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
     });
   });
 
   describe("command phases", () => {
-    it("shows sending with the action's button disabled", () => {
+    it("shows sending in place of the temperature, after the last reported state", () => {
       renderExample("sendingStart");
 
-      expect(screen.getByText("Off")).toBeInTheDocument();
-      expect(screen.getByText("Sending command…")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+      expectStatusLine("Inactive · Sending command…");
+      expect(screen.queryByText(/Internal/)).not.toBeInTheDocument();
     });
 
-    it("shows confirming with the action's button disabled", () => {
+    it("shows confirming in place of the temperature, after the last reported state", () => {
       renderExample("confirmingStop");
 
-      expect(screen.getByText("Waiting for the car…")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+      expectStatusLine("Active · Waiting for the car…");
+      expect(screen.queryByText(/Internal/)).not.toBeInTheDocument();
     });
 
-    it("labels the in-flight button by the action, not by the reported state", () => {
-      renderExample("sendingStart", { status: hvacControlExamples.on.status });
-
-      expect(screen.getByText("On")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
-    });
-
-    it("shows a failed check during confirmation alongside the command message", () => {
+    it("shows a failed check during confirmation alongside the progress", () => {
       renderExample("confirmingLastCheckFailed");
 
-      expect(screen.getByText("Waiting for the car…")).toBeInTheDocument();
+      expectStatusLine("Inactive · Waiting for the car…");
       expectAlert("Last check failed", "The server is busy with another request.");
     });
 
     it("renders confirmed like the resting state", () => {
       renderExample("confirmedStart");
 
-      expect(screen.getByText("On")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+      expectStatusLine("Active · Internal -5 °C");
     });
 
-    it("warns when unconfirmed, including the battery threshold, and allows repeating", () => {
+    it("warns when unconfirmed, including the battery threshold", () => {
       renderExample("unconfirmedStart");
 
-      expect(screen.getByText("Off")).toBeInTheDocument();
+      expectStatusLine("Inactive · Internal -5 °C");
       expectAlert("Not confirmed by the car", `${UNCONFIRMED} ${THRESHOLD}`);
-      expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
     });
 
-    it("shows a failed command with the previous state and allows trying again", () => {
+    it("shows a failed command with the previous state", () => {
       renderExample("failedStartBusy");
 
-      expect(screen.getByText("Off")).toBeInTheDocument();
+      expectStatusLine("Inactive · Internal -5 °C");
       expectAlert("Start failed", "The server is busy with another request.");
-      expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
     });
 
     it("titles a failed stop", () => {

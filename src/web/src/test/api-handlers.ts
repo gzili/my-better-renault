@@ -2,7 +2,7 @@ import { http, HttpResponse, type HttpResponseResolver } from "msw";
 
 import type { ApiErrorCode } from "@/api/api-error";
 import type { BatteryStatus } from "@/features/battery/battery-overview-view";
-import type { HvacStatus } from "@/features/hvac/hvac-control-view";
+import type { HvacStatus } from "@/features/hvac/hvac-status";
 
 /** What the backend returns for tests/fixtures/kamereon/hvac-status.on.json (HvacStatusMappingTests). */
 export const HVAC_STATUS_ON: HvacStatus = {

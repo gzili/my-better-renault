@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { HvacControlView } from "@/features/hvac/hvac-control-view";
-import { hvacControlExamples as examples } from "@/features/hvac/hvac-control-view.examples";
+import { HvacCardView } from "@/features/hvac/hvac-card-view";
+import { hvacCardExamples as examples } from "@/features/hvac/hvac-card-view.examples";
 
 const meta = {
-  title: "HVAC/Control",
-  component: HvacControlView,
-  args: { ...examples.off, onOpen: fn(), onRetry: fn() },
-} satisfies Meta<typeof HvacControlView>;
+  title: "HVAC/Card",
+  component: HvacCardView,
+  args: { ...examples.off, onRetry: fn() },
+} satisfies Meta<typeof HvacCardView>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

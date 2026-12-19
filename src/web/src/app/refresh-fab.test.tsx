@@ -2,9 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
-import { RefreshFab } from "@/app/refresh-fab";
-import { BatteryOverview } from "@/features/battery/battery-overview";
-import { HvacControl } from "@/features/hvac/hvac-control";
+import { HomePage } from "@/pages/home-page";
 import {
   BATTERY_STATUS,
   batteryStatusHandler,
@@ -20,16 +18,6 @@ const fab = () => screen.getByRole("button", { name: "Refresh" });
 // The view's busy icon; the FAB's accessible name stays "Refresh" either way.
 const spinning = () => fab().querySelector("[class*='animate-spin']") !== null;
 
-function renderPage() {
-  return renderWithAppProviders(
-    <>
-      <BatteryOverview />
-      <HvacControl />
-      <RefreshFab />
-    </>,
-  );
-}
-
 describe("RefreshFab", () => {
   it("refetches the page's queries on tap", async () => {
     server.use(
@@ -38,13 +26,13 @@ describe("RefreshFab", () => {
       batteryStatusHandler(() => HttpResponse.json(BATTERY_STATUS), { once: true }),
       batteryStatusHandler(() => HttpResponse.json({ ...BATTERY_STATUS, batteryLevel: 84 })),
     );
-    renderPage();
-    await screen.findByRole("button", { name: "Start" });
+    renderWithAppProviders(<HomePage />);
+    await screen.findByRole("button", { name: "Start climate" });
     await screen.findByText("85% (241 km)");
 
     await userEvent.click(fab());
 
-    expect(await screen.findByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Stop climate" })).toBeEnabled();
     expect(await screen.findByText("84% (241 km)")).toBeInTheDocument();
   });
 
@@ -59,8 +47,8 @@ describe("RefreshFab", () => {
         return HttpResponse.json(HVAC_STATUS_ON);
       }),
     );
-    renderPage();
-    await screen.findByRole("button", { name: "Start" });
+    renderWithAppProviders(<HomePage />);
+    await screen.findByRole("button", { name: "Start climate" });
     expect(spinning()).toBe(false);
 
     // Stands in for a confirmation poll: a refetch of data already shown.
@@ -73,7 +61,7 @@ describe("RefreshFab", () => {
     await userEvent.click(fab());
     response.release();
 
-    await screen.findByRole("button", { name: "Stop" });
+    await screen.findByRole("button", { name: "Stop climate" });
     expect(spinning()).toBe(false);
     expect(requests).toBe(1);
   });

@@ -141,7 +141,7 @@ Response (the Kamereon envelope, as captured through the CLI's `http get`):
 
 The early evidence pointed to the outside temperature; later observations contradict it, and
 show that the value is not re-measured on every report. So the app passes it through under
-Renault's name and labels it "Internal temperature", claiming no meaning it doesn't know. Once
+Renault's name and labels it "Internal", claiming no meaning it doesn't know. Once
 [the probe](#open-probes) settles it, rename the field and its label together
 ([product question](product.md#open-questions)).
 
