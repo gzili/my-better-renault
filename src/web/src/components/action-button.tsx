@@ -1,7 +1,7 @@
-import { Loader2 } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 export interface ActionButtonProps extends Omit<ComponentProps<typeof Button>, "variant" | "size"> {
@@ -21,7 +21,7 @@ export function ActionButton({ busy = false, disabled, className, children, ...p
       className={cn("size-14", busy && "disabled:opacity-100", className)}
       disabled={busy || disabled}
     >
-      {busy ? <Loader2 aria-hidden className="size-6 animate-spin" /> : children}
+      {busy ? <Spinner aria-hidden className="size-6" /> : children}
     </Button>
   );
 }

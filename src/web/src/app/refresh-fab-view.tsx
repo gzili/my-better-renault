@@ -1,6 +1,7 @@
-import { Loader2, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 export interface RefreshFabViewProps {
   /** Any fetch is in flight, confirmation polls included. */
@@ -20,7 +21,7 @@ export function RefreshFabView({ refreshing, onRefresh }: RefreshFabViewProps) {
         onClick={onRefresh}
       >
         {refreshing ? (
-          <Loader2 aria-hidden className="size-6 animate-spin" />
+          <Spinner aria-hidden className="size-6" />
         ) : (
           <RotateCw aria-hidden className="size-6" />
         )}

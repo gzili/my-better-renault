@@ -68,7 +68,7 @@ Why: [ADR 0007](../../docs/adr/0007-storybook-workbench-and-pure-views.md). Stor
 - shadcn/ui components in `components/ui/`, added with the shadcn CLI. Interactions use **`Drawer`** (bottom sheet), not `Dialog`.
 - **Dark-only:** `class="dark"` on `<html>`, `color-scheme: dark`, dark `theme-color`. No theme toggle, no system detection. Semantic tokens only (`bg-background`, `text-muted-foreground`, …) keep a future light mode cheap.
 - Mobile-first single column (`components/page-column.tsx`), shared by pages and the Storybook preview.
-- Refresh FAB: view and shell in `app/` (it refetches both features, so it belongs to neither). Shows the shared busy icon (`Loader2`, as the action button) while `useIsFetching() > 0`; never disabled.
+- Refresh FAB: view and shell in `app/` (it refetches both features, so it belongs to neither). Shows the shared busy icon (`Spinner`, as the action button) while `useIsFetching() > 0`; never disabled.
 - Skeletons for initial loads; never a blank screen.
 - Times and numbers are formatted with the `"en"` locale, not the browser's: the copy is hard-coded English, and a browser locale would mix languages in one line. Relative times come from `lib/format-time-ago.ts`; a ticking hook re-renders them (it never fetches). Temperatures in °C.
 - Icons: **`lucide-react`**. An icon it lacks goes in `components/icons/`, built with Lucide's `createLucideIcon` and naming its source and licence; ask before adding one. Size with Tailwind (`size-5`), colour via `currentColor`. The battery meter is not an icon: it is built from `div`s because it fills to the level, which Lucide's stepped batteries can't.
