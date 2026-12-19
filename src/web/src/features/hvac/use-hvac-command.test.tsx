@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { delay, HttpResponse } from "msw";
 
-import { CONFIRMATION_WINDOW_MS, POLL_PERIOD_MS } from "@/commands/command-constants";
+import { CONFIRMATION_WINDOW_MS, POLL_DELAY_MS } from "@/commands/command-constants";
 import { batteryStatusQueryOptions } from "@/features/battery/queries";
 import { hvacStatusQueryOptions } from "@/features/hvac/queries";
 import { matchesHvacCommand, useHvacCommand } from "@/features/hvac/use-hvac-command";
@@ -98,7 +98,7 @@ describe("useHvacCommand", () => {
     act(() => {
       result.current.start(22);
     });
-    await advance(POLL_PERIOD_MS + LATENCY_MS);
+    await advance(POLL_DELAY_MS + LATENCY_MS);
 
     expect(body).toEqual({ temperature: 22 });
     expect(result.current.phase).toEqual({
@@ -141,7 +141,7 @@ describe("useHvacCommand", () => {
     expect(result.current.phase.kind).toBe("confirming");
     expect(battery.count).toBe(1);
 
-    await advance(POLL_PERIOD_MS + LATENCY_MS);
+    await advance(POLL_DELAY_MS + LATENCY_MS);
     expect(result.current.phase.kind).toBe("confirmed");
     expect(battery.count).toBe(2);
 

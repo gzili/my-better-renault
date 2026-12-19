@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { delay, HttpResponse } from "msw";
 
-import { CONFIRMATION_WINDOW_MS, MIN_POLL_GAP_MS, POLL_PERIOD_MS } from "@/commands/command-constants";
+import { CONFIRMATION_WINDOW_MS, POLL_DELAY_MS } from "@/commands/command-constants";
 import { useCommand, type CommandDefinition } from "@/commands/use-command";
 import type { HvacStatus } from "@/features/hvac/hvac-status";
 import {
@@ -104,8 +104,7 @@ describe("useCommand", () => {
       command: { action: "start", temperature: 22 },
     });
 
-    // The command's own call took longer than the floor, so the first poll waits only the floor.
-    await advance(MIN_POLL_GAP_MS + LATENCY_MS);
+    await advance(POLL_DELAY_MS + LATENCY_MS);
     expect(result.current.phase).toEqual({
       kind: "confirmed",
       command: { action: "start", temperature: 22 },
@@ -115,16 +114,19 @@ describe("useCommand", () => {
     expect(requests).toHaveLength(2);
   });
 
-  it("starts polls one period apart when calls are fast, counting from the command's own start", async () => {
+  it("waits the same delay after every response, however long the call took", async () => {
+    const COMMAND_MS = 1_000;
+    const SLOW_MS = 6_000;
+    const FAST_MS = 200;
     server.use(
       hvacStopHandler(async () => {
-        await delay(1_000);
+        await delay(COMMAND_MS);
         return accepted();
       }),
     );
     const requests = statusRequests(
       () => HttpResponse.json(HVAC_STATUS_ON),
-      (i) => (i === 0 ? LATENCY_MS : 1_000),
+      (i) => (i === 0 ? LATENCY_MS : i === 1 ? SLOW_MS : FAST_MS),
     );
     const { result } = await renderLoaded();
 
@@ -132,31 +134,12 @@ describe("useCommand", () => {
     act(() => {
       result.current.send({ action: "stop" });
     });
-    await advance(3 * POLL_PERIOD_MS);
+    const first = COMMAND_MS + POLL_DELAY_MS;
+    const afterSlow = first + SLOW_MS + POLL_DELAY_MS;
+    const afterFast = afterSlow + FAST_MS + POLL_DELAY_MS;
+    await advance(afterFast + FAST_MS);
 
-    expect(offsets(requests.slice(1, 3), sentAt)).toEqual(around([POLL_PERIOD_MS, 2 * POLL_PERIOD_MS]));
-  });
-
-  it("waits at least the floor after a slow poll's response, without catching up", async () => {
-    const SLOW_MS = 6_000;
-    server.use(hvacStopHandler(() => accepted()));
-    const requests = statusRequests(
-      () => HttpResponse.json(HVAC_STATUS_ON),
-      (i) => (i === 1 ? SLOW_MS : i === 0 ? LATENCY_MS : 1_000),
-    );
-    const { result } = await renderLoaded();
-
-    const sentAt = Date.now();
-    act(() => {
-      result.current.send({ action: "stop" });
-    });
-    const slowPoll = POLL_PERIOD_MS;
-    const afterSlow = slowPoll + SLOW_MS + MIN_POLL_GAP_MS;
-    await advance(afterSlow + 2 * POLL_PERIOD_MS);
-
-    expect(offsets(requests.slice(1, 4), sentAt)).toEqual(
-      around([slowPoll, afterSlow, afterSlow + POLL_PERIOD_MS]),
-    );
+    expect(offsets(requests.slice(1), sentAt)).toEqual(around([first, afterSlow, afterFast]));
   });
 
   it("is unconfirmed when the window ends without a match, and stops polling", async () => {

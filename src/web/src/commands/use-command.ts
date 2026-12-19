@@ -6,9 +6,9 @@ import {
   type QueryKey,
   type UseMutationOptions,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer } from "react";
 
-import { CONFIRMATION_WINDOW_MS, MIN_POLL_GAP_MS, POLL_PERIOD_MS } from "@/commands/command-constants";
+import { CONFIRMATION_WINDOW_MS, POLL_DELAY_MS } from "@/commands/command-constants";
 import {
   commandReducer,
   INITIAL_COMMAND_STATE,
@@ -52,8 +52,6 @@ export function useCommand<TCommand, TStatus extends ReportedStatus>(
     INITIAL_COMMAND_STATE,
   );
   const { mutateAsync } = useMutation(mutationOptions);
-  /** When the last Renault call of this command started: the command itself, then each poll. */
-  const lastCallStartedAt = useRef(0);
 
   // Every successful status fetch feeds the machine, whoever triggered it (poll, refresh FAB, Retry).
   useEffect(() => {
@@ -71,22 +69,16 @@ export function useCommand<TCommand, TStatus extends ReportedStatus>(
     if (!confirming) return;
     let stopped = false;
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
-    // A setTimeout chain, not an interval: each wait is computed from the previous call's timing.
-    // A slow call is mostly time spent waiting on Renault, so the floor after a response keeps Renault
-    // requests apart after a slow call, and the period keeps a fast machine (or a faster client) from polling
-    // more often. No catch-up: a slow call just means one fewer poll in the window.
+    // A setTimeout chain, not an interval: each wait counts from the previous response.
     const schedulePoll = () => {
-      const sinceStart = Date.now() - lastCallStartedAt.current;
-      const wait = Math.max(MIN_POLL_GAP_MS, POLL_PERIOD_MS - sinceStart);
       pollTimer = setTimeout(() => {
-        lastCallStartedAt.current = Date.now();
         // cancelRefetch: false joins a refresh already in flight; an abort would waste its Renault request.
         void queryClient
           .refetchQueries({ queryKey: statusQueryKey, exact: true }, { cancelRefetch: false })
           .then(() => {
             if (!stopped) schedulePoll();
           });
-      }, wait);
+      }, POLL_DELAY_MS);
     };
     schedulePoll();
     const windowTimer = setTimeout(() => {
@@ -105,7 +97,6 @@ export function useCommand<TCommand, TStatus extends ReportedStatus>(
       // Commands are only offered for a loaded status.
       if (shown === undefined) return;
       dispatch({ type: "started", command, lastUpdateTime: shown.lastUpdateTime });
-      lastCallStartedAt.current = Date.now();
       mutateAsync(command).then(
         () => {
           dispatch({ type: "accepted" });
