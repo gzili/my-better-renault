@@ -1,5 +1,6 @@
-import { Fan, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
+import { ModeFan2 } from "@/components/icons/mode-fan-2";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CommandPhase, HvacAction } from "@/features/hvac/command-phase";
@@ -49,7 +50,7 @@ export function HvacButtonView({ status, command, onOpen }: HvacButtonViewProps)
 
 function FanIcon({ active }: { active: boolean }) {
   return (
-    <Fan
+    <ModeFan2
       aria-hidden
       className={cn(
         "size-6",

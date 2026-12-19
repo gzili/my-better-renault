@@ -19,7 +19,7 @@ const TEST_ID_MESSAGE =
 const DEFAULT_EXPORT_MESSAGE =
   "Use a named export; default exports are only for files a tool loads (stories, .storybook, *.config.ts).";
 const INLINE_SVG_MESSAGE =
-  "Use a lucide-react icon instead of inline <svg>; if none fits, ask before adding a custom one.";
+  "Use a lucide-react icon instead of inline <svg>; if none fits, ask before adding a custom one (createLucideIcon, in src/components/icons/).";
 const FETCH_MESSAGE =
   "Call the API through `api` (src/api/client.ts) wrapped in unwrap(), never fetch directly.";
 

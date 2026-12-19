@@ -1,7 +1,8 @@
-import { CircleAlert, Fan, TriangleAlert } from "lucide-react";
+import { CircleAlert, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 
 import { CheckFailedAlert } from "@/components/check-failed-alert";
+import { ModeFan2 } from "@/components/icons/mode-fan-2";
 import { RetryButton } from "@/components/retry-button";
 import { StatusFooter } from "@/components/status-footer";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,7 +32,7 @@ export function HvacCardView({ status, command, now, onRetry }: HvacCardViewProp
         <CardContent className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
             {/* A label, not a state: the action button carries the state's colour and motion. */}
-            <Fan aria-hidden className="size-6 shrink-0 text-muted-foreground" />
+            <ModeFan2 aria-hidden className="size-6 shrink-0 text-muted-foreground" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <h2 id={headingId} className="text-lg leading-6 font-semibold">
                 Climate
