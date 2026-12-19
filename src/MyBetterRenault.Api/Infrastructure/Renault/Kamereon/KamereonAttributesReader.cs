@@ -6,8 +6,8 @@ namespace MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 
 /// <summary>
 /// Reads a successful status response: a body that breaks the contract is <c>unexpected_response</c>,
-/// whether it is not JSON, has no <c>data.attributes</c>, or has attributes that fail strict reading
-/// (<see cref="KamereonJson"/>). Spec: KamereonAttributesReaderTests.
+/// whether it is not JSON, has no <c>data.attributes</c> (where the endpoint uses that envelope), or has
+/// attributes that fail strict reading (<see cref="KamereonJson"/>). Spec: KamereonAttributesReaderTests.
 /// </summary>
 /// <remarks>
 /// Also returns the attributes as Renault sent them, redacted and with the fields the DTO doesn't
@@ -20,19 +20,31 @@ internal static partial class KamereonAttributesReader
 
     public static (TAttributes Value, string LoggedAttributes) Read<TAttributes>(
         string body, string operation, ILogger logger)
+        where TAttributes : class =>
+        Read<TAttributes>(
+            body, operation, logger,
+            () => JsonSerializer.Deserialize<KamereonResponse<JsonObject>>(body, KamereonJson.Options)?.Data.Attributes);
+
+    /// <summary>For the KCM endpoints, whose body is the attributes themselves.</summary>
+    public static (TAttributes Value, string LoggedAttributes) ReadWithoutEnvelope<TAttributes>(
+        string body, string operation, ILogger logger)
+        where TAttributes : class =>
+        Read<TAttributes>(body, operation, logger, () => JsonSerializer.Deserialize<JsonObject>(body, KamereonJson.Options));
+
+    private static (TAttributes Value, string LoggedAttributes) Read<TAttributes>(
+        string body, string operation, ILogger logger, Func<JsonObject?> findAttributes)
         where TAttributes : class
     {
         JsonObject raw;
         try
         {
-            raw = JsonSerializer.Deserialize<KamereonResponse<JsonObject>>(body, KamereonJson.Options)?.Data.Attributes
-                ?? throw new JsonException("The body is JSON null.");
+            raw = findAttributes() ?? throw new JsonException("The body is JSON null.");
         }
         catch (JsonException)
         {
-            // Never log the body itself (the envelope holds the VIN); this excerpt is redacted and short.
-            LogNoEnvelope(logger, operation, body.Length, LogRedactor.RedactAndTruncate(body, MaxLoggedBodyLength));
-            throw new RenaultException(ApiErrorCodes.UnexpectedResponse, $"Renault {operation} returned no Kamereon envelope.");
+            // Never log the body itself (it may hold the VIN); this excerpt is redacted and short.
+            LogNoAttributes(logger, operation, body.Length, LogRedactor.RedactAndTruncate(body, MaxLoggedBodyLength));
+            throw new RenaultException(ApiErrorCodes.UnexpectedResponse, $"Renault {operation} returned no attributes.");
         }
 
         var loggedAttributes = LogRedactor.Redact(raw.ToJsonString());
@@ -50,8 +62,8 @@ internal static partial class KamereonAttributesReader
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Renault {Operation} returned no Kamereon envelope ({BodyLength} characters). Redacted start: {BodyStart}")]
-    private static partial void LogNoEnvelope(ILogger logger, string operation, int bodyLength, string bodyStart);
+        Message = "Renault {Operation} returned no attributes ({BodyLength} characters). Redacted start: {BodyStart}")]
+    private static partial void LogNoAttributes(ILogger logger, string operation, int bodyLength, string bodyStart);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

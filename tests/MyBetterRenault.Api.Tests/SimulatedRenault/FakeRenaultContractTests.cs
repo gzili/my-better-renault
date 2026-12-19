@@ -84,6 +84,11 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
     [InlineData("unknown path", "neither Gigya")]
     [InlineData("unknown endpoint", "not a Kamereon endpoint")]
     [InlineData("wrong version", "is v1, not v2")]
+    [InlineData("wrong levels version", "is v1, not v2")]
+    [InlineData("levels on the car adapter", "not a Kamereon endpoint")]
+    [InlineData("wrong levels method", "takes GET or POST, not PUT")]
+    [InlineData("wrong levels VIN", "\"vin\"")]
+    [InlineData("levels read with a body", "takes no body")]
     [InlineData("wrong account", "\"accound-id\"")]
     [InlineData("wrong VIN", "\"vin\"")]
     [InlineData("wrong method", "takes GET, not POST")]
@@ -105,6 +110,11 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
             "unknown path" => _renault.HvacStatusRequest(jwt).WithUri("/kamereon/hvac-status?country=FR"),
             "unknown endpoint" => _renault.KamereonRequest(HttpMethod.Get, $"v1/cars/{vin}/charge-mode", jwt),
             "wrong version" => _renault.KamereonRequest(HttpMethod.Get, $"v2/cars/{vin}/hvac-status", jwt),
+            "wrong levels version" => _renault.KcmRequest(HttpMethod.Get, $"v2/vehicles/{vin}/ev/soc-levels", jwt),
+            "levels on the car adapter" => _renault.KamereonRequest(HttpMethod.Get, $"v1/cars/{vin}/ev/soc-levels", jwt),
+            "wrong levels method" => _renault.KcmRequest(HttpMethod.Put, $"v1/vehicles/{vin}/ev/soc-levels", jwt),
+            "wrong levels VIN" => _renault.KcmRequest(HttpMethod.Get, "v1/vehicles/VF1BBBBB000000000/ev/soc-levels", jwt),
+            "levels read with a body" => _renault.KcmRequest(HttpMethod.Get, $"v1/vehicles/{vin}/ev/soc-levels", jwt, "{}"),
             "wrong account" => _renault.HvacStatusRequest(jwt).WithUri(
                 $"/commerce/v1/accounts/OTHER_ACCOUNT/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status?country={_renault.Credentials.Country}"),
             "wrong VIN" => _renault.KamereonRequest(HttpMethod.Get, "v1/cars/VF1BBBBB000000000/hvac-status", jwt),
@@ -150,6 +160,38 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
         var jwt = await FetchJwtAsync();
 
         await AssertRejectedAsync(_renault.HvacStartRequest(jwt, body), reason);
+    }
+
+    [Theory]
+    [InlineData("""{"socMin":15,"socTarget":55}""")]
+    [InlineData("""{ "socTarget": 100, "socMin": 45 }""")]
+    public async Task Level_bodies_of_the_contract_are_accepted_whatever_their_whitespace_and_property_order(string body)
+    {
+        var jwt = await FetchJwtAsync();
+
+        using var response = await _client.SendAsync(_renault.SetLevelsRequest(jwt, body), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{"socMin":10,"socTarget":80}""", "socMin must be")]
+    [InlineData("""{"socMin":50,"socTarget":80}""", "socMin must be")]
+    [InlineData("""{"socMin":17,"socTarget":80}""", "socMin must be")]
+    [InlineData("""{"socMin":20.0,"socTarget":80}""", "socMin must be")]
+    [InlineData("""{"socMin":"20","socTarget":80}""", "socMin must be")]
+    [InlineData("""{"socMin":20,"socTarget":50}""", "socTarget must be")]
+    [InlineData("""{"socMin":20,"socTarget":105}""", "socTarget must be")]
+    [InlineData("""{"socMin":20,"socTarget":72}""", "socTarget must be")]
+    [InlineData("""{"socMin":20}""", "soc-levels body")]
+    [InlineData("""{"socMin":20,"socTarget":80,"type":"SOC_SYNCH"}""", "soc-levels body")]
+    [InlineData("""{"data":{"attributes":{"socMin":20,"socTarget":80}}}""", "soc-levels body")]
+    [InlineData("", "not JSON")]
+    public async Task Level_bodies_off_the_contract_are_rejected(string body, string reason)
+    {
+        var jwt = await FetchJwtAsync();
+
+        await AssertRejectedAsync(_renault.SetLevelsRequest(jwt, body), reason);
     }
 
     [Theory]

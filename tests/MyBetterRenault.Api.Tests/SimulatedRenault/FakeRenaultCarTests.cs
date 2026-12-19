@@ -223,6 +223,85 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task New_levels_are_accepted_and_reported_with_their_time_after_the_confirmation_delay()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 15 }""");
+        var jwt = await FetchJwtAsync();
+
+        using var accepted = await _client.SendAsync(_renault.SetLevelsRequest(jwt, """{"socMin":20,"socTarget":90}"""), Ct);
+        _renault.Time.Advance(TimeSpan.FromSeconds(14));
+        using var before = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+        _renault.Time.Advance(TimeSpan.FromSeconds(6));
+        using var after = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+
+        await AssertFixtureAsync(accepted, HttpStatusCode.OK, "upstream/kamereon/soc-levels.set.json");
+        await AssertFixtureAsync(before, HttpStatusCode.OK, "kamereon/soc-levels.json");
+        await AssertLevelsAsync(after, "2026-12-12T08:00:15Z", socMin: 20, socTarget: 90);
+    }
+
+    [Fact]
+    public async Task Saving_unchanged_levels_leaves_their_timestamp_alone()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0 }""");
+        var jwt = await FetchJwtAsync();
+
+        // The capture's own values, then values set by a command.
+        await SetLevelsAsync(jwt, """{"socMin":15,"socTarget":80}""");
+        using var unchangedCapture = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+        await SetLevelsAsync(jwt, """{"socMin":20,"socTarget":80}""");
+        _renault.Time.Advance(TimeSpan.FromMinutes(5));
+        await SetLevelsAsync(jwt, """{"socMin":20,"socTarget":80}""");
+        using var unchangedCommand = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+
+        await AssertFixtureAsync(unchangedCapture, HttpStatusCode.OK, "kamereon/soc-levels.json");
+        await AssertLevelsAsync(unchangedCommand, "2026-12-12T08:00:00Z", socMin: 20, socTarget: 80);
+    }
+
+    [Fact]
+    public async Task Pending_levels_and_a_pending_hvac_change_do_not_replace_each_other()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 15 }""");
+        var jwt = await FetchJwtAsync();
+
+        (await _client.SendAsync(_renault.HvacStartRequest(jwt), Ct)).Dispose();
+        _renault.Time.Advance(TimeSpan.FromSeconds(5));
+        await SetLevelsAsync(jwt, """{"socMin":20,"socTarget":90}""");
+        _renault.Time.Advance(TimeSpan.FromSeconds(10));
+        var hvacChangedAt = _renault.Time.GetUtcNow();
+        using var hvac = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
+        using var levelsBefore = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+        _renault.Time.Advance(TimeSpan.FromSeconds(5));
+        using var levelsAfter = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+
+        await AssertStatusAsync(hvac, "kamereon/hvac-status.on.json", hvacChangedAt);
+        await AssertFixtureAsync(levelsBefore, HttpStatusCode.OK, "kamereon/soc-levels.json");
+        await AssertLevelsAsync(levelsAfter, "2026-12-12T08:00:20Z", socMin: 20, socTarget: 90);
+    }
+
+    [Fact]
+    public async Task A_car_that_ignores_commands_keeps_its_levels()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0, "confirmCommands": false }""");
+        var jwt = await FetchJwtAsync();
+
+        await SetLevelsAsync(jwt, """{"socMin":20,"socTarget":90}""");
+        using var levels = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+
+        await AssertFixtureAsync(levels, HttpStatusCode.OK, "kamereon/soc-levels.json");
+    }
+
+    [Fact]
+    public async Task The_levels_knob_is_reported_as_is()
+    {
+        _renault.WriteState("""{ "latencyMs": 0, "levels": { "socMin": 25, "socTarget": 70, "changedAt": "2026-12-12T07:30:00+00:00" } }""");
+        var jwt = await FetchJwtAsync();
+
+        using var levels = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
+
+        await AssertLevelsAsync(levels, "2026-12-12T07:30:00Z", socMin: 25, socTarget: 70);
+    }
+
+    [Fact]
     public async Task Each_request_takes_at_least_the_configured_latency()
     {
         _renault.WriteState("""{ "latencyMs": 500 }""");
@@ -324,6 +403,7 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 401 }] }""", "fixture")]
     [InlineData("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0 } }""", "chargingRemainingTime")]
     [InlineData("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "power": 7 } }""", "power")]
+    [InlineData("""{ "latencyMs": 0, "levels": { "socMin": 20, "socTarget": 80 } }""", "changedAt")]
     public async Task An_invalid_state_file_fails_every_request_loudly(string state, string reason)
     {
         _renault.WriteState(state);
@@ -346,6 +426,20 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         Assert.NotEqual(Fixtures.Read(fixture), expected);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(expected, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private async Task SetLevelsAsync(string jwt, string body)
+    {
+        using var response = await _client.SendAsync(_renault.SetLevelsRequest(jwt, body), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static async Task AssertLevelsAsync(HttpResponseMessage response, string timestamp, int socMin, int socTarget)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            $$"""{"lastEnergyUpdateTimestamp":"{{timestamp}}","socMin":{{socMin}},"socTarget":{{socTarget}}}""",
+            await response.Content.ReadAsStringAsync(Ct));
     }
 
     private static async Task<JsonElement> BatteryAttributesAsync(HttpResponseMessage response)

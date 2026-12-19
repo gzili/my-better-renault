@@ -46,6 +46,16 @@ public sealed class KamereonAttributesReaderTests
         Assert.Equal(85, attributes.BatteryLevel);
     }
 
+    [Fact]
+    public void Levels_are_read_from_a_body_without_the_envelope()
+    {
+        var (levels, logged) = ReadLevels(Fixtures.Response("kamereon/soc-levels.json").Body);
+
+        Assert.Equal(new KamereonSocLevelsResponse(new(2026, 12, 7, 20, 31, 44, TimeSpan.Zero), SocMin: 15, SocTarget: 80), levels);
+        Assert.Equal("""{"lastEnergyUpdateTimestamp":"2026-12-07T20:31:44Z","socMin":15,"socTarget":80}""", logged);
+        Assert.Empty(Logs());
+    }
+
     public static TheoryData<string, string> UnexpectedOutputs => new()
     {
         // The envelope
@@ -74,6 +84,20 @@ public sealed class KamereonAttributesReaderTests
         { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingStatus": "1.0"}""") },
         { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTime": "85"}""") },
         { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTimeLastUpdateDateTime": 5}""") },
+
+        // The levels: a flat object, every field required
+        { "soc-levels", "" },
+        { "soc-levels", "not json" },
+        { "soc-levels", "null" },
+        { "soc-levels", "[]" },
+        { "soc-levels", "15" },
+        { "soc-levels", "{}" },
+        { "soc-levels", Envelope("""{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": 80}""") },
+        { "soc-levels", """{"socMin": 15, "socTarget": 80}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socTarget": 80}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": null}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": "15", "socTarget": 80}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": 1, "socMin": 15, "socTarget": 80}""" },
 
         // hvacStatus is "on" or "off", nothing else
         { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "pending", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
@@ -161,6 +185,32 @@ public sealed class KamereonAttributesReaderTests
         AssertVinNeverLogged();
     }
 
+    [Fact]
+    public void Levels_that_break_the_contract_are_logged_redacted_with_the_reason()
+    {
+        Assert.Throws<RenaultException>(() => ReadLevels(
+            $$"""{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socTarget": 80, "vin": "{{Vin}}"}"""));
+
+        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
+        Assert.Equal("soc-levels", warning.GetStructuredStateValue("Operation"));
+        Assert.Equal(
+            """{"lastEnergyUpdateTimestamp":"2026-12-07T20:31:44Z","socTarget":80,"vin":"[VIN]"}""",
+            warning.GetStructuredStateValue("Attributes"));
+        Assert.Contains("socMin", warning.GetStructuredStateValue("Reason"), StringComparison.Ordinal);
+        AssertVinNeverLogged();
+    }
+
+    [Fact]
+    public void Levels_that_are_not_an_object_log_only_length_and_redacted_start()
+    {
+        Assert.Throws<RenaultException>(() => ReadLevels($"{Vin} " + new string('x', 500)));
+
+        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
+        Assert.Equal("518", warning.GetStructuredStateValue("BodyLength"));
+        Assert.StartsWith("[VIN] xxx", warning.GetStructuredStateValue("BodyStart"), StringComparison.Ordinal);
+        AssertVinNeverLogged();
+    }
+
     /// <summary>The Kamereon envelope around the given attributes, shaped like the real captures.</summary>
     private static string Envelope(string attributes) =>
         $$"""{"data": {"id": "{{Vin}}", "attributes": """ + attributes + "}}";
@@ -168,6 +218,9 @@ public sealed class KamereonAttributesReaderTests
     private (T Value, string LoggedAttributes) Read<T>(string body)
         where T : class =>
         KamereonAttributesReader.Read<T>(body, "hvac-status", _logger);
+
+    private (KamereonSocLevelsResponse Value, string Logged) ReadLevels(string body) =>
+        KamereonAttributesReader.ReadWithoutEnvelope<KamereonSocLevelsResponse>(body, "soc-levels", _logger);
 
     private void ReadStatus(string operation, string body)
     {
@@ -178,6 +231,9 @@ public sealed class KamereonAttributesReaderTests
                 break;
             case "battery-status":
                 KamereonAttributesReader.Read<BatteryStatusAttributes>(body, operation, _logger);
+                break;
+            case "soc-levels":
+                ReadLevels(body);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(operation));

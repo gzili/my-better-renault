@@ -62,9 +62,16 @@ public sealed class FakeRenaultFactory : WebApplicationFactory<FakeRenault.Progr
     }
 
     /// <summary>A Kamereon request exactly as the contract has it, for a car-adapter endpoint such as <c>v1/cars/{vin}/hvac-status</c>.</summary>
-    public HttpRequestMessage KamereonRequest(HttpMethod method, string endpoint, string jwt, string body = "")
+    public HttpRequestMessage KamereonRequest(HttpMethod method, string endpoint, string jwt, string body = "") =>
+        KamereonRequestTo(method, $"{KamereonBase}/{endpoint}", jwt, body);
+
+    /// <summary>The same for a KCM endpoint such as <c>v1/vehicles/{vin}/ev/soc-levels</c>.</summary>
+    public HttpRequestMessage KcmRequest(HttpMethod method, string endpoint, string jwt, string body = "") =>
+        KamereonRequestTo(method, $"/commerce/v1/accounts/{Credentials.AccountId}/kamereon/kcm/{endpoint}", jwt, body);
+
+    private HttpRequestMessage KamereonRequestTo(HttpMethod method, string path, string jwt, string body)
     {
-        var request = new HttpRequestMessage(method, $"{KamereonBase}/{endpoint}?country={Credentials.Country}")
+        var request = new HttpRequestMessage(method, $"{path}?country={Credentials.Country}")
         {
             Content = new StringContent(body, Encoding.UTF8),
         };
@@ -84,6 +91,12 @@ public sealed class FakeRenaultFactory : WebApplicationFactory<FakeRenault.Progr
         KamereonRequest(HttpMethod.Post, $"v1/cars/{Credentials.Vin}/actions/hvac-start", jwt, body);
 
     public HttpRequestMessage HvacStopRequest(string jwt) => HvacStartRequest(jwt, StopBody);
+
+    public HttpRequestMessage LevelsRequest(string jwt) =>
+        KcmRequest(HttpMethod.Get, $"v1/vehicles/{Credentials.Vin}/ev/soc-levels", jwt);
+
+    public HttpRequestMessage SetLevelsRequest(string jwt, string body) =>
+        KcmRequest(HttpMethod.Post, $"v1/vehicles/{Credentials.Vin}/ev/soc-levels", jwt, body);
 
     public const string StartBody = """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
 

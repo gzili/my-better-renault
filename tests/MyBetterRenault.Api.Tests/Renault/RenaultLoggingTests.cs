@@ -58,12 +58,16 @@ public sealed class RenaultLoggingTests : IDisposable
         _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
         _kamereon.Respond(200, """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
         _kamereon.RespondFixture("kamereon/hvac-status.on.json");
+        _kamereon.RespondFixture("kamereon/soc-levels.json");
+        _kamereon.Respond(200, "not json VF1AAAAA000000000");
 
         await _client.StartHvacAsync(21);
         await _client.GetHvacStatusAsync(Ct);
+        await _client.GetBatteryLevelsAsync(Ct);
+        await _client.SetBatteryLevelsAsync(20, 80);
 
         Assert.Equal(2, _gigya.Requests.Count);
-        Assert.Equal(3, _kamereon.Requests.Count);
+        Assert.Equal(5, _kamereon.Requests.Count);
         var records = _logs.GetSnapshot();
         Assert.Contains(records, record => record.Category == typeof(GigyaJwtProvider).FullName);
         Assert.Contains(records, record => record.Category == typeof(HttpRenaultClient).FullName);

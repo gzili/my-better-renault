@@ -14,6 +14,15 @@ internal static class BatteryEndpoints
             .WithName("GetBatteryStatus")
             .ProducesRenaultProblems();
 
+        battery.MapGet("/levels", GetLevelsAsync)
+            .WithName("GetBatteryLevels")
+            .ProducesRenaultProblems();
+
+        battery.MapPut("/levels", SetLevelsAsync)
+            .WithName("SetBatteryLevels")
+            .ProducesValidationProblem()
+            .ProducesRenaultProblems();
+
         return endpoints;
     }
 
@@ -23,4 +32,14 @@ internal static class BatteryEndpoints
         TypedResults.Ok(BatteryStatusMapping.ToResponse(
             await renault.GetBatteryStatusAsync(cancellationToken),
             loggers.CreateLogger(typeof(BatteryStatusMapping).FullName!)));
+
+    private static async Task<Ok<BatteryLevelsResponse>> GetLevelsAsync(
+        IRenaultClient renault, CancellationToken cancellationToken) =>
+        TypedResults.Ok(BatteryLevelsMapping.ToResponse(await renault.GetBatteryLevelsAsync(cancellationToken)));
+
+    private static async Task<Accepted> SetLevelsAsync(SetBatteryLevelsRequest request, IRenaultClient renault)
+    {
+        await renault.SetBatteryLevelsAsync(request.ReserveLevel, request.ChargeLimit);
+        return TypedResults.Accepted((string?)null);
+    }
 }

@@ -35,12 +35,12 @@ Key properties:
 | Component | Responsibility |
 |---|---|
 | `Features/Hvac`, `Features/Battery` | Endpoints, request validation, response records, Kamereon → response mapping |
-| `IRenaultClient` | The seam to Renault. Queries return the unwrapped Kamereon attributes (`data.attributes`) as-is; commands return nothing. Throws `RenaultException(code)` |
+| `IRenaultClient` | The seam to Renault. Queries return the Kamereon attributes as-is, without their envelope; commands return nothing. Throws `RenaultException(code)` |
 | `HttpRenaultClient` | Kamereon requests per operation, the command queue, the operation timeout, the retry after a rejected JWT, the operation log line |
 | `GigyaJwtProvider` | Fetches the Gigya JWT, caches it in memory until shortly before it expires, one fetch at a time |
 | `CredentialFile` | Reads the CLI's credential file, re-reading it whenever it changes |
 | `RenaultErrorClassifier` | Kamereon HTTP status and `errorCode` → error code |
-| `KamereonAttributesReader` | Strict reading of a status response's `data.attributes` |
+| `KamereonAttributesReader` | Strict reading of a read's attributes, with or without the `data.attributes` envelope |
 | `RenaultHealthCheck` | `/health`: the credential file, a Gigya JWT and the target, never Kamereon ([below](#health)) |
 | `LogRedactor` | Masks VIN, account/car path segments and tokens before anything is logged |
 | `ProblemDetailsSetup`, `RenaultExceptionHandler` | Map exceptions and binding failures to `ProblemDetails` with `code` |
@@ -76,6 +76,17 @@ Schema in `openapi.json`; behaviour pinned by `BatteryStatusMappingTests` and
 - Values are passed through unrounded; the view formats them.
 - `chargeState` and `chargeTimeRemaining` never fail the read: Renault's charge fields degrade to `unknown` or a null remaining time ([why](renault-contract.md#parsing)).
 - `chargeTimeRemaining` is the car's figure with the time it was reported, not an end time, so the frontend can later count it down or show an end time without an API change.
+
+### `GET /api/battery/levels` → 200, `PUT /api/battery/levels` → 202 (no body)
+
+The reserve level and the charge limit. Schema in `openapi.json`; behaviour pinned by
+`BatteryLevelsMappingTests` and `BatteryLevelsEndpointTests`. What neither says:
+
+- The `PUT` is a command like start and stop: it waits in the same queue, is never cancelled by a client disconnect, and its `202` means accepted, not applied.
+- It always takes both levels, because Renault's request does. A client changing one sends the other as last read.
+- Both levels go in steps of 5; `openapi.json` only has their ranges. Only the write is validated; the read passes on whatever the car has ([ranges](renault-contract.md#battery-levels)).
+- `reserveLevel` and HVAC's `socThreshold` are separate values, [probably not linked](renault-contract.md#battery-levels).
+- `lastUpdateTime` is there to confirm a change ([rule](roadmap.md#m12--battery-levels)); only compare it with other values of this same field.
 
 ### Errors
 

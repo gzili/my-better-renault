@@ -15,7 +15,12 @@ internal sealed class ThrowingRenaultClient(Exception exception) : IRenaultClien
     public Task<BatteryStatusAttributes> GetBatteryStatusAsync(CancellationToken cancellationToken) =>
         Task.FromException<BatteryStatusAttributes>(exception);
 
+    public Task<KamereonSocLevelsResponse> GetBatteryLevelsAsync(CancellationToken cancellationToken) =>
+        Task.FromException<KamereonSocLevelsResponse>(exception);
+
     public Task StartHvacAsync(int temperature) => Task.FromException(exception);
 
     public Task StopHvacAsync() => Task.FromException(exception);
+
+    public Task SetBatteryLevelsAsync(int reserveLevel, int chargeLimit) => Task.FromException(exception);
 }

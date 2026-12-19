@@ -10,6 +10,10 @@ namespace FakeRenault;
 ///   "pending": null,             // set by commands: { "hvac": "on", "at": "2026-12-06T10:00:15+00:00" }
 ///   "hvacChangedAt": null,       // set when a command takes effect; hvac-status reports it as
 ///                                //   lastUpdateTime (null = the capture's own timestamp)
+///   "levels": null,              // { "socMin": 20, "socTarget": 90, "changedAt": "2026-12-06T10:00:15+00:00" }:
+///                                //   what soc-levels reports. Set when a command takes effect, or by hand
+///                                //   to act as the official app (null = the capture)
+///   "pendingLevels": null,       // set by commands: { "socMin": 20, "socTarget": 90, "at": "…" }
 ///   "confirmAfterSeconds": 15,   // delay before a command's change is reported; 0 = immediately
 ///   "confirmCommands": true,     // false = commands are accepted but the car never changes state
 ///   "latencyMs": 500,            // per request, between Kamereon's ~0.2 s (reused connection) and
@@ -57,6 +61,11 @@ public sealed record CarState
     /// older than on's) would never confirm a stop.
     /// </summary>
     public DateTimeOffset? HvacChangedAt { get; init; }
+
+    public SimulatedLevels? Levels { get; init; }
+
+    /// <summary>Separate from <see cref="Pending"/>: new levels and an HVAC change don't replace each other.</summary>
+    public PendingLevels? PendingLevels { get; init; }
 
     public int ConfirmAfterSeconds { get; init; } = 15;
 
@@ -129,6 +138,10 @@ public sealed record SimulatedCharge(
     DateTimeOffset? ReportedAt = null);
 
 public sealed record PendingChange(string Hvac, DateTimeOffset At);
+
+public sealed record SimulatedLevels(int SocMin, int SocTarget, DateTimeOffset ChangedAt);
+
+public sealed record PendingLevels(int SocMin, int SocTarget, DateTimeOffset At);
 
 public sealed record SimulatedFailure(string Service, string Fixture, int? Status = null)
 {

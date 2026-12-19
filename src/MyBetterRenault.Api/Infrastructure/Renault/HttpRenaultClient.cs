@@ -14,8 +14,8 @@ namespace MyBetterRenault.Api.Infrastructure.Renault;
 /// <remarks>
 /// Status reads run concurrently and cancel with the caller. Commands wait in one queue and
 /// ignore the caller (they take no token): a half-sent command is the worst outcome. No failure but
-/// the JWT rejection is retried: a rejected request never reached the car adapter, any other might
-/// have. Never log URLs or headers: they hold the account ID, VIN, API key and JWT.
+/// the JWT rejection is retried: a request with a rejected JWT was never carried out, any other might
+/// have been. Never log URLs or headers: they hold the account ID, VIN, API key and JWT.
 /// </remarks>
 internal sealed partial class HttpRenaultClient(
     IHttpClientFactory httpClientFactory,
@@ -39,37 +39,50 @@ internal sealed partial class HttpRenaultClient(
     internal const string HvacStartPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/actions/hvac-start";
 
+    internal const string SocLevelsPath =
+        "/commerce/v1/accounts/{account_id}/kamereon/kcm/v1/vehicles/{vin}/ev/soc-levels";
+
     private const string JsonApiMediaType = "application/vnd.api+json";
     private const int MaxLoggedBodyLength = 2048;
 
     private readonly SemaphoreSlim _commandQueue = new(1, 1);
 
     public Task<HvacStatusAttributes> GetHvacStatusAsync(CancellationToken cancellationToken) =>
-        ReadAsync<HvacStatusAttributes>("hvac-status", HvacStatusPath, cancellationToken);
+        ReadAsync("hvac-status", HvacStatusPath, KamereonAttributesReader.Read<HvacStatusAttributes>, cancellationToken);
 
     public Task<BatteryStatusAttributes> GetBatteryStatusAsync(CancellationToken cancellationToken) =>
-        ReadAsync<BatteryStatusAttributes>("battery-status", BatteryStatusPath, cancellationToken);
+        ReadAsync("battery-status", BatteryStatusPath, KamereonAttributesReader.Read<BatteryStatusAttributes>, cancellationToken);
+
+    public Task<KamereonSocLevelsResponse> GetBatteryLevelsAsync(CancellationToken cancellationToken) =>
+        ReadAsync("soc-levels", SocLevelsPath, KamereonAttributesReader.ReadWithoutEnvelope<KamereonSocLevelsResponse>, cancellationToken);
 
     public Task StartHvacAsync(int temperature) =>
-        CommandAsync("hvac-start", KamereonHvacStartRequest.Start(temperature));
+        CommandAsync("hvac-start", HvacStartPath, KamereonHvacStartRequest.Start(temperature));
 
     public Task StopHvacAsync() =>
-        CommandAsync("hvac-stop", KamereonHvacStartRequest.Stop());
+        CommandAsync("hvac-stop", HvacStartPath, KamereonHvacStartRequest.Stop());
+
+    public Task SetBatteryLevelsAsync(int reserveLevel, int chargeLimit) =>
+        CommandAsync("soc-levels-set", SocLevelsPath, KamereonSocLevelsRequest.Create(reserveLevel, chargeLimit));
 
     public void Dispose() => _commandQueue.Dispose();
 
-    private Task<T> ReadAsync<T>(string operation, string path, CancellationToken cancellationToken)
+    private Task<T> ReadAsync<T>(
+        string operation,
+        string path,
+        Func<string, string, ILogger, (T Value, string LoggedResponse)> read,
+        CancellationToken cancellationToken)
         where T : class =>
         ExecuteAsync(
             operation, HttpMethod.Get, path, requestBody: null,
-            body => KamereonAttributesReader.Read<T>(body, operation, logger),
+            body => read(body, operation, logger),
             cancellationToken);
 
     // A command's 2xx is success; its body is logged, not parsed: an odd body must never turn an
     // accepted command into an error the user retries.
-    private Task<bool> CommandAsync(string operation, string requestBody) =>
+    private Task<bool> CommandAsync(string operation, string path, string requestBody) =>
         ExecuteAsync(
-            operation, HttpMethod.Post, HvacStartPath, requestBody,
+            operation, HttpMethod.Post, path, requestBody,
             body => (true, LogRedactor.RedactAndTruncate(body, MaxLoggedBodyLength)),
             CancellationToken.None);
 

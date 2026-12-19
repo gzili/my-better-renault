@@ -31,6 +31,9 @@ public sealed partial class Simulator(
     private const int MinTemperature = 18;
     private const int MaxTemperature = 25;
 
+    private const string LevelsFixture = "kamereon/soc-levels.json";
+    private const int LevelStep = 5;
+
     private enum Operation
     {
         FetchJwt,
@@ -38,6 +41,8 @@ public sealed partial class Simulator(
         BatteryStatus,
         HvacStart,
         HvacStop,
+        Levels,
+        SetLevels,
     }
 
     public async Task HandleAsync(HttpContext context)
@@ -102,6 +107,11 @@ public sealed partial class Simulator(
             state = state with { Hvac = pending.Hvac, Pending = null, HvacChangedAt = pending.At };
         }
 
+        if (state.PendingLevels is { } pendingLevels && pendingLevels.At <= now)
+        {
+            state = ChangeLevels(state, pendingLevels);
+        }
+
         var service = isGigya ? SimulatedFailure.Gigya : SimulatedFailure.Kamereon;
         var failure = state.FailNext.FirstOrDefault(entry => entry.Service == service);
         if (failure is not null)
@@ -128,6 +138,20 @@ public sealed partial class Simulator(
                 }
 
                 reply = BatteryStatus(state.Charge);
+                break;
+            case Operation.Levels:
+                reply = Levels(state.Levels);
+                break;
+            case Operation.SetLevels:
+                if (state.ConfirmCommands)
+                {
+                    var (socMin, socTarget) = ReadLevels(body);
+                    var change = new PendingLevels(socMin, socTarget, now.AddSeconds(state.ConfirmAfterSeconds));
+                    state = state.ConfirmAfterSeconds == 0 ? ChangeLevels(state, change) : state with { PendingLevels = change };
+                }
+
+                // renault-api's, like the HVAC commands' responses below.
+                reply = Reply.Json(fixtures.Response("upstream/kamereon/soc-levels.set.json", StatusCodes.Status200OK));
                 break;
             default:
                 var start = valid == Operation.HvacStart;
@@ -161,8 +185,7 @@ public sealed partial class Simulator(
             return Reply.Json(capture);
         }
 
-        // The captures' format: UTC, whole seconds, "Z".
-        var timestamp = changedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var timestamp = Timestamp(changedAt);
         var matches = LastUpdateTime().Matches(capture.Body);
         if (matches.Count != 1)
         {
@@ -185,13 +208,55 @@ public sealed partial class Simulator(
 
         var body = JsonNode.Parse(capture.Body)!;
         var attributes = body["data"]!["attributes"]!.AsObject();
-        var reportedAt = charge.ReportedAt!.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var reportedAt = Timestamp(charge.ReportedAt!.Value);
         attributes["timestamp"] = reportedAt;
         attributes["plugStatus"] = charge.PlugStatus;
         attributes["chargingStatus"] = charge.ChargingStatus;
         attributes["chargingRemainingTime"] = charge.ChargingRemainingTime;
         attributes["chargingRemainingTimeLastUpdateDateTime"] = reportedAt;
         return Reply.Json(capture with { Body = body.ToJsonString() });
+    }
+
+    // Assumed, not captured: saving the levels the car already has doesn't move their timestamp. The
+    // pessimistic guess, so a client that waits for it to move fails here rather than on the car
+    // (docs/renault-contract.md#open-probes).
+    private CarState ChangeLevels(CarState state, PendingLevels change)
+    {
+        var current = state.Levels is { } levels
+            ? (levels.SocMin, levels.SocTarget)
+            : ReadLevels(fixtures.Response(LevelsFixture).Body);
+        return state with
+        {
+            PendingLevels = null,
+            Levels = current == (change.SocMin, change.SocTarget)
+                ? state.Levels
+                : new SimulatedLevels(change.SocMin, change.SocTarget, change.At),
+        };
+    }
+
+    private Reply Levels(SimulatedLevels? levels)
+    {
+        var capture = fixtures.Response(LevelsFixture);
+        if (levels is null)
+        {
+            return Reply.Json(capture);
+        }
+
+        var body = JsonNode.Parse(capture.Body)!.AsObject();
+        body["lastEnergyUpdateTimestamp"] = Timestamp(levels.ChangedAt);
+        body["socMin"] = levels.SocMin;
+        body["socTarget"] = levels.SocTarget;
+        return Reply.Json(capture with { Body = body.ToJsonString() });
+    }
+
+    // The captures' format: UTC, whole seconds, "Z".
+    private static string Timestamp(DateTimeOffset time) =>
+        time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static (int SocMin, int SocTarget) ReadLevels(string body)
+    {
+        var levels = JsonNode.Parse(body)!;
+        return (levels["socMin"]!.GetValue<int>(), levels["socTarget"]!.GetValue<int>());
     }
 
     [GeneratedRegex("""(?<prefix>"lastUpdateTime":\s*")[^"]*"(?=\s*[,}])""")]
@@ -256,23 +321,33 @@ public sealed partial class Simulator(
     private (Operation? Operation, string? Problem) CheckKamereon(HttpRequest request, string body)
     {
         var path = request.Path.Value ?? "";
-        if (path.Split('/') is not ["", "commerce", "v1", "accounts", var account, "kamereon", "kca", "car-adapter", var version, "cars", var vin, .. var rest])
+        string account, version, vin, endpoint;
+        bool isKcm;
+        switch (path.Split('/'))
         {
-            return Problem($"{path} is neither Gigya {GigyaJwtPath} nor a Kamereon car-adapter path.");
+            case ["", "commerce", "v1", "accounts", var a, "kamereon", "kca", "car-adapter", var v, "cars", var car, .. var rest]:
+                (account, version, vin, endpoint, isKcm) = (a, v, car, string.Join('/', rest), false);
+                break;
+            case ["", "commerce", "v1", "accounts", var a, "kamereon", "kcm", var v, "vehicles", var car, .. var rest]:
+                (account, version, vin, endpoint, isKcm) = (a, v, car, string.Join('/', rest), true);
+                break;
+            default:
+                return Problem($"{path} is neither Gigya {GigyaJwtPath} nor a Kamereon car-adapter or KCM path.");
         }
 
-        var endpoint = string.Join('/', rest);
-        (Operation Operation, string Version, string Method)? expected = endpoint switch
+        // The operation per method the endpoint takes.
+        (string Version, Operation? Get, Operation? Post)? expected = (isKcm, endpoint) switch
         {
-            "hvac-status" => (Operation.HvacStatus, "v1", HttpMethods.Get),
-            "battery-status" => (Operation.BatteryStatus, "v2", HttpMethods.Get),
-            "actions/hvac-start" => (Operation.HvacStart, "v1", HttpMethods.Post),
+            (false, "hvac-status") => ("v1", Operation.HvacStatus, null),
+            (false, "battery-status") => ("v2", Operation.BatteryStatus, null),
+            (false, "actions/hvac-start") => ("v1", null, Operation.HvacStart),
+            (true, "ev/soc-levels") => ("v1", Operation.Levels, Operation.SetLevels),
             _ => null,
         };
 
         if (expected is not { } contract)
         {
-            return Problem($"\"{endpoint}\" is not a Kamereon endpoint the app uses (hvac-status, battery-status, actions/hvac-start).");
+            return Problem($"\"{endpoint}\" is not a Kamereon endpoint the app uses (car adapter: hvac-status, battery-status, actions/hvac-start; KCM: ev/soc-levels).");
         }
 
         if (version != contract.Version)
@@ -290,9 +365,16 @@ public sealed partial class Simulator(
             return Problem("the VIN in the path is not the fake credential file's \"vin\".");
         }
 
-        if (request.Method != contract.Method)
+        var requested = HttpMethods.IsGet(request.Method) ? contract.Get : HttpMethods.IsPost(request.Method) ? contract.Post : null;
+        if (requested is not { } operation)
         {
-            return Problem($"Kamereon {endpoint} takes {contract.Method}, not {request.Method}.");
+            var methods = (contract.Get, contract.Post) switch
+            {
+                (not null, not null) => "GET or POST",
+                (not null, null) => "GET",
+                _ => "POST",
+            };
+            return Problem($"Kamereon {endpoint} takes {methods}, not {request.Method}.");
         }
 
         if (request.Query.Count != 1 || !request.Query.TryGetValue("country", out var country) || country.Count != 1)
@@ -322,29 +404,24 @@ public sealed partial class Simulator(
             return Problem("Kamereon requests carry one x-gigya-id_token header with the JWT from Gigya.");
         }
 
-        if (contract.Operation != Operation.HvacStart)
+        return operation switch
         {
-            return body.Length == 0 ? (contract.Operation, null) : Problem($"Kamereon {endpoint} takes no body.");
-        }
-
-        return CheckCommand(body);
+            Operation.HvacStart => CheckHvacStart(body),
+            Operation.SetLevels => CheckSetLevels(body),
+            _ when body.Length == 0 => (operation, null),
+            _ => Problem($"Kamereon {endpoint} {request.Method} takes no body."),
+        };
     }
 
     // The JSON must match exactly; whitespace is not part of the contract.
-    private static (Operation? Operation, string? Problem) CheckCommand(string body)
+    private static (Operation? Operation, string? Problem) CheckHvacStart(string body)
     {
         const string Shape =
             """{"data":{"type":"HvacStart","attributes":{"action":"stop"}}} or {"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":<integer>}}}""";
 
-        JsonElement root;
-        try
+        if (!TryParse(body, out var root, out var reason))
         {
-            using var document = JsonDocument.Parse(body);
-            root = document.RootElement.Clone();
-        }
-        catch (JsonException ex)
-        {
-            return Problem($"the hvac-start body is not JSON ({ex.Message}).");
+            return Problem($"the hvac-start body is not JSON ({reason}).");
         }
 
         if (!HasExactly(root, "data") || !HasExactly(root.GetProperty("data"), "attributes", "type")
@@ -366,15 +443,59 @@ public sealed partial class Simulator(
         }
 
         var temperature = attributes.GetProperty("targetTemperature");
-        var raw = temperature.GetRawText();
-        if (temperature.ValueKind != JsonValueKind.Number || !raw.All(char.IsAsciiDigit)
-            || !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var degrees)
-            || degrees is < MinTemperature or > MaxTemperature)
+        if (!IsInteger(temperature, out var degrees) || degrees is < MinTemperature or > MaxTemperature)
         {
-            return Problem($"targetTemperature must be an integer from {MinTemperature} to {MaxTemperature}, not {raw}.");
+            return Problem($"targetTemperature must be an integer from {MinTemperature} to {MaxTemperature}, not {temperature.GetRawText()}.");
         }
 
         return (Operation.HvacStart, null);
+    }
+
+    private static (Operation? Operation, string? Problem) CheckSetLevels(string body)
+    {
+        if (!TryParse(body, out var root, out var reason))
+        {
+            return Problem($"the soc-levels body is not JSON ({reason}).");
+        }
+
+        if (!HasExactly(root, "socMin", "socTarget"))
+        {
+            return Problem("""the soc-levels body must be {"socMin":<integer>,"socTarget":<integer>}.""");
+        }
+
+        foreach (var (name, min, max) in new[] { ("socMin", 15, 45), ("socTarget", 55, 100) })
+        {
+            var level = root.GetProperty(name);
+            if (!IsInteger(level, out var percent) || percent < min || percent > max || percent % LevelStep != 0)
+            {
+                return Problem($"{name} must be an integer from {min} to {max} in steps of {LevelStep}, not {level.GetRawText()}.");
+            }
+        }
+
+        return (Operation.SetLevels, null);
+    }
+
+    private static bool TryParse(string body, out JsonElement root, out string reason)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            (root, reason) = (document.RootElement.Clone(), "");
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            (root, reason) = (default, ex.Message);
+            return false;
+        }
+    }
+
+    // Digits only: 21.0 and 2.1e1 are not what renault-api sends.
+    private static bool IsInteger(JsonElement element, out int value)
+    {
+        value = 0;
+        return element.ValueKind == JsonValueKind.Number
+            && int.TryParse(element.GetRawText(), NumberStyles.None, CultureInfo.InvariantCulture, out value);
     }
 
     private static bool HasExactly(JsonElement element, params string[] names) =>

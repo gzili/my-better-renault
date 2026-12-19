@@ -15,6 +15,8 @@ namespace MyBetterRenault.Api.Tests.Renault;
 public sealed class HttpRenaultClientTests : IDisposable
 {
     private const string Base = "https://kamereon.example.test/commerce/v1/accounts/ACCOUNT_ID/kamereon/kca/car-adapter";
+    private const string LevelsUrl =
+        "https://kamereon.example.test/commerce/v1/accounts/ACCOUNT_ID/kamereon/kcm/v1/vehicles/VF1AAAAA000000000/ev/soc-levels?country=FR";
     private const string StartBody = """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
     private const string StopBody = """{"data":{"type":"HvacStart","attributes":{"action":"stop"}}}""";
 
@@ -101,6 +103,34 @@ public sealed class HttpRenaultClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Battery_levels_gets_the_kcm_soc_levels_endpoint()
+    {
+        _kamereon.RespondFixture("kamereon/soc-levels.json");
+
+        var levels = await _client.GetBatteryLevelsAsync(Ct);
+
+        Assert.Equal(80, levels.SocTarget);
+        var request = Assert.Single(_kamereon.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(LevelsUrl, request.Uri.ToString());
+        AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task Setting_battery_levels_posts_both_to_the_same_endpoint_without_an_envelope()
+    {
+        _kamereon.RespondFixture("upstream/kamereon/soc-levels.set.json", 200);
+
+        await _client.SetBatteryLevelsAsync(reserveLevel: 20, chargeLimit: 85);
+
+        var request = Assert.Single(_kamereon.Requests);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal(LevelsUrl, request.Uri.ToString());
+        Assert.Equal("""{"socMin":20,"socTarget":85}""", request.Body);
+        AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
     public async Task Hvac_status_returns_the_attributes()
     {
         _kamereon.RespondFixture("kamereon/hvac-status.on.json");
@@ -123,6 +153,7 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Theory]
     [InlineData("hvac-status")]
     [InlineData("battery-status")]
+    [InlineData("soc-levels")]
     public async Task A_status_body_that_breaks_the_contract_is_unexpected_response(string operation)
     {
         // What breaks the contract is specified by KamereonAttributesReaderTests.
@@ -141,9 +172,11 @@ public sealed class HttpRenaultClientTests : IDisposable
     {
         _kamereon.Respond(status, body);
         _kamereon.Respond(status, body);
+        _kamereon.Respond(status, body);
 
         await _client.StartHvacAsync(21);
         await _client.StopHvacAsync();
+        await _client.SetBatteryLevelsAsync(20, 80);
 
         Assert.DoesNotContain(Logs(), record => record.Level >= LogLevel.Warning);
     }
@@ -177,6 +210,8 @@ public sealed class HttpRenaultClientTests : IDisposable
     [InlineData("battery-status")]
     [InlineData("hvac-start")]
     [InlineData("hvac-stop")]
+    [InlineData("soc-levels")]
+    [InlineData("soc-levels-set")]
     public async Task Unauthorized_invalidates_the_rejected_jwt_and_retries_once_with_a_fresh_one(string operation)
     {
         _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
@@ -224,6 +259,7 @@ public sealed class HttpRenaultClientTests : IDisposable
     [InlineData("hvac-status")]
     [InlineData("hvac-start")]
     [InlineData("hvac-stop")]
+    [InlineData("soc-levels-set")]
     public async Task Another_failure_is_upstream_error_without_a_retry(string operation)
     {
         _kamereon.Respond(502, "<html><body>Bad Gateway</body></html>");
@@ -238,6 +274,7 @@ public sealed class HttpRenaultClientTests : IDisposable
     [InlineData("hvac-status")]
     [InlineData("hvac-start")]
     [InlineData("hvac-stop")]
+    [InlineData("soc-levels-set")]
     public async Task A_network_failure_is_upstream_error_without_a_retry(string operation)
     {
         // For a command it may have reached the car, so it is never sent twice.
@@ -305,6 +342,24 @@ public sealed class HttpRenaultClientTests : IDisposable
 
         Assert.Equal(2, _kamereon.Requests.Count);
         Assert.Equal(StopBody, _kamereon.Requests[1].Body);
+    }
+
+    [Fact]
+    public async Task Setting_battery_levels_waits_in_the_same_queue_as_hvac_commands()
+    {
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        _kamereon.RespondAfter(release.Task, started, 200, "{}");
+        _kamereon.Respond(200, "{}");
+
+        var start = _client.StartHvacAsync(21);
+        await started.Task.WaitAsync(Guard, Ct);
+        var setLevels = _client.SetBatteryLevelsAsync(20, 80);
+        Assert.Single(_kamereon.Requests);
+        release.SetResult();
+        await Task.WhenAll(start, setLevels);
+
+        Assert.Equal(2, _kamereon.Requests.Count);
     }
 
     [Fact]
@@ -470,6 +525,19 @@ public sealed class HttpRenaultClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Setting_battery_levels_logs_its_request_and_response_bodies()
+    {
+        _kamereon.Respond(200, """{"commandId":"commandId-1234","vin":"VF1AAAAA000000000"}""");
+
+        await _client.SetBatteryLevelsAsync(20, 80);
+
+        var entry = Assert.Single(Logs());
+        Assert.Equal("soc-levels-set", entry.GetStructuredStateValue("Operation"));
+        Assert.Equal("""{"socMin":20,"socTarget":80}""", entry.GetStructuredStateValue("RequestBody"));
+        Assert.Equal("""{"commandId":"commandId-1234","vin":"[VIN]"}""", entry.GetStructuredStateValue("Response"));
+    }
+
+    [Fact]
     public async Task A_retried_operation_logs_two_attempts_and_a_warning_for_the_rejection()
     {
         _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
@@ -562,6 +630,9 @@ public sealed class HttpRenaultClientTests : IDisposable
             case "battery-status":
                 _kamereon.RespondFixture("kamereon/battery-status.unplugged.json");
                 break;
+            case "soc-levels":
+                _kamereon.RespondFixture("kamereon/soc-levels.json");
+                break;
             default:
                 _kamereon.Respond(200, "{}");
                 break;
@@ -574,6 +645,8 @@ public sealed class HttpRenaultClientTests : IDisposable
         "battery-status" => _client.GetBatteryStatusAsync(Ct),
         "hvac-start" => _client.StartHvacAsync(21),
         "hvac-stop" => _client.StopHvacAsync(),
+        "soc-levels" => _client.GetBatteryLevelsAsync(Ct),
+        "soc-levels-set" => _client.SetBatteryLevelsAsync(20, 80),
         _ => throw new ArgumentOutOfRangeException(nameof(operation)),
     };
 

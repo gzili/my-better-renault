@@ -26,12 +26,13 @@ Technical, comfortable with SSH for rare maintenance.
 
 - HVAC status, start (with a target temperature), stop.
 - Battery level and estimated range.
+- Reserve level and charge limit: show and change them (backend only so far, [M12](roadmap.md#m12--battery-levels)).
 - Blocking screen for misconfiguration (Renault settings unreadable, not logged in).
 - Installable to the home screen (web manifest only).
 
 ## Non-goals (v1)
 
-- Charging control, charge schedules, HVAC schedules, location, mileage, notifications.
+- Starting or stopping a charge, charge schedules, HVAC schedules, location, mileage, notifications.
 - Multiple cars or users, app-level authentication.
 - Offline support, background refresh, push updates.
 - Light mode, localisation.

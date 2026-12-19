@@ -52,7 +52,8 @@ IDs, …). A missing login token is `auth_required`; anything else missing or un
 
 ## Kamereon requests
 
-- Base: `{kamereon-root-url}/commerce/v1/accounts/{accound-id}/kamereon/kca/car-adapter`.
+- Two bases: the car adapter, `{kca}` = `{kamereon}/kca/car-adapter`, and KCM, `{kcm}` =
+  `{kamereon}/kcm`, where `{kamereon}` = `{kamereon-root-url}/commerce/v1/accounts/{accound-id}/kamereon`.
 - Every request carries the query `country={country}` and the headers
   `Content-Type: application/vnd.api+json` (GETs included, with an empty body), `apikey:
   {kamereon-api-key}` and `x-gigya-id_token: {jwt}`.
@@ -60,10 +61,12 @@ IDs, …). A missing login token is `auth_required`; anything else missing or un
 
 | Operation | Request | Success |
 |---|---|---|
-| HVAC status | `GET {base}/v1/cars/{vin}/hvac-status` | Kamereon envelope (below) |
-| Battery status | `GET {base}/v2/cars/{vin}/battery-status` | Kamereon envelope (below) |
-| HVAC start | `POST {base}/v1/cars/{vin}/actions/hvac-start` with `{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}` | 2xx; body logged, not parsed |
+| HVAC status | `GET {kca}/v1/cars/{vin}/hvac-status` | Kamereon envelope (below) |
+| Battery status | `GET {kca}/v2/cars/{vin}/battery-status` | Kamereon envelope (below) |
+| HVAC start | `POST {kca}/v1/cars/{vin}/actions/hvac-start` with `{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}` | 2xx; body logged, not parsed |
 | HVAC stop | the same URL with `{"data":{"type":"HvacStart","attributes":{"action":"stop"}}}` | 2xx; body logged, not parsed |
+| Battery levels | `GET {kcm}/v1/vehicles/{vin}/ev/soc-levels` | a flat object, no envelope ([below](#battery-levels)) |
+| Set battery levels | `POST` to the same URL with `{"socMin":20,"socTarget":80}`, always both | 2xx; body logged, not parsed |
 
 Notes:
 
@@ -79,7 +82,7 @@ Notes:
   (`vehicle_kcm_data/ev-settings.*.json`); not used by the app.
 - Stop is the `stop` action on the `hvac-start` endpoint: what renault-api 0.6.3 sends for this car's model (`R5E1VE`, `kca-stop` mode), verified with the CLI in M9. Hard-coded: there is one car.
 - A 2xx on a command means Renault **accepted** it, not that the car executed it. Commands are **idempotent** in practice: stopping twice succeeded both times.
-- No capture of our own command responses yet; the simulator serves renault-api's (`upstream/kamereon/hvac-start.*.json`).
+- No capture of our own command responses yet; the simulator serves renault-api's (`upstream/kamereon/hvac-start.*.json`, `soc-levels.set.json`).
 - **Never used:** `renault-api status` or any location endpoint (GPS).
 - The simulated Renault (`tests/FakeRenault`, [ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)) accepts exactly these requests and rejects everything else. Change it together with this section.
 
@@ -87,8 +90,9 @@ Notes:
 
 Strict by default. Every attribute the app reads is required, non-null and of the observed type,
 and `hvacStatus` is `on` or `off`. A status read's 2xx that breaks this (not JSON, no
-`data.attributes`, a missing, null or mistyped field, another `hvacStatus` value) is
-`unexpected_response`. Attributes the app doesn't read are ignored, and logged like the rest.
+`data.attributes` where the endpoint has that envelope, a missing, null or mistyped field, another
+`hvacStatus` value) is `unexpected_response`. Attributes the app doesn't read are ignored, and
+logged like the rest.
 
 Why: Renault's contract is stable in practice (car and app updates are rare). The only change
 seen during the project was `chargingRemainingTimeLastUpdateDateTime`, absent from renault-api's
@@ -154,14 +158,18 @@ Points to the outside temperature:
 Points to the cabin, or to a sensor warmed by the car:
 
 - About an hour after a drive, a high value while it was near 0 °C outside.
-- 12.0 in every report from 2026-12-06 to 12-12: an evening parked on the street, then several moves into and inside a repair shop. Each move advanced `lastUpdateTime`; the value never changed. A shop at exactly the street evening's temperature is possible, but a coincidence.
+- 12.0 in every report from 2026-12-06 to 12-18: an evening parked at home, the street next to a repair shop from the 7th, then several moves into and inside the shop, and seemingly back on the street on the 18th, at 5 °C or less outside. The car's moves and wake-ups advanced `lastUpdateTime`; the value never changed.
 - The name. Older ZOEs send a separate `externalTemperature` (renault-api fixtures), and a Scenic E-Tech reported `internalTemperature: 41` at rest through the MyRenault app gateway (renault-api `docs/myr-gateway.rst`).
 
 Not re-measured on every report:
 
 - The report for an HVAC start repeated 4.0 from two days earlier.
-- The 2026-12-06 → 12-12 reports above, if the real temperature moved.
+- The 2026-12-06 → 12-18 reports above.
 - It does change sometimes ([`lastUpdateTime`](#lastupdatetime-is-change-driven) table), so some events refresh it, but drives apparently don't. A fresh `lastUpdateTime` therefore does not mean a fresh temperature.
+
+**Leading theory:** the timestamp advances whenever the car wakes, but the temperature is only
+measured while manually started HVAC runs. Not settled; it doesn't explain the `1.0 → 0.0` change while off
+([table](#lastupdatetime-is-change-driven)), or the HVAC start that repeated a two-day-old 4.0.
 
 ### `lastUpdateTime` is change-driven
 
@@ -249,6 +257,27 @@ Deliberately `unknown` until captured:
 **Unknown on this car:** whether a charge in progress reports 1.0 and a remaining time that moves,
 and whether a charge programme (flags 954/955) reports 0.1. Captures to take are in the
 [open probes](#open-probes).
+
+## Battery levels
+
+Two levels the driver sets in the official app, read and written through `ev/soc-levels`. Our
+capture, with no envelope around it:
+
+```json
+{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": 80}
+```
+
+| Field | Meaning | Mapped to |
+|---|---|---|
+| `socMin` | The reserve: below it, scheduled preconditioning no longer starts. Whether it also stops a manual HVAC start is untested | `reserveLevel` |
+| `socTarget` | Charging stops at this battery % | `chargeLimit` |
+| `lastEnergyUpdateTimestamp` | UTC, whole seconds. When the levels were last changed (see below) | `lastUpdateTime` |
+
+- **Accepted values:** `socMin` 15–45, `socTarget` 55–100, both in steps of 5. renault-api's `const.py` (v0.6.4-7-ga143645) has them as the mobile apps' constraints, adding that Renault's API checks poorly; the official app offers the same for our car. So the app validates writes itself, and passes reads through unchecked.
+- **The write is not verified on our car yet.** The request is renault-api's `set_battery_soc`, which maps `soc-levels` for `R5E1VE`; another Renault 5 owner reports changing the levels with plain `curl` ([renault-api#1443](https://github.com/hacf-fr/renault-api/issues/1443)).
+- **How long a change takes is unknown.** renault-api's CLI says "up to a few minutes", without a source; the official app reports success within seconds, which may only mean accepted.
+- **The timestamp moves when a level changes:** the capture's is the moment the user changed only the charge limit in the official app, and twelve days of moves and wake-ups at the repair shop, which did advance `hvac-status`'s `lastUpdateTime`, left it alone. Whether charging or saving unchanged levels moves it is an [open probe](#open-probes).
+- **`socThreshold` ([HVAC status](#hvac-status)) is probably not `socMin`.** Both are 15 on our car, but a Dacia Spring reported 30 with a `socMin` of 20 (renault-api#2419), and one Renault 5 had a `socMin` of 20 (renault-api#1613) and a `socThreshold` of 15 six days later (renault-api#1625). So the app doesn't derive one from the other.
 
 ## Vehicle capabilities
 
@@ -356,6 +385,7 @@ errors, a wrong VIN, a missing `apikey`.
 3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
 4. **Charge states** (car back from the shop): `battery-status` during a charge (twice, minutes apart: does `chargingRemainingTime` move?), with a charge programme pending, after the home charger tripped mid-charge, and with a V2L adapter if one is used.
 5. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.
+6. **Battery levels** (car back from the shop): `PUT` a reserve of 20 and a limit of 80 through the app, then re-read until both values and the timestamp change, noting how long it takes. Compare with the official app and the car's screen, and see whether `socThreshold` moved too. Then save the same levels again: does the timestamp move? Keep Renault's reply from the app's log for a fixture. Also note whether a charge moves the timestamp.
 
 ## Fixtures
 
@@ -363,11 +393,11 @@ Fixtures are HTTP responses: a body plus a mandatory sibling `.meta.json` record
 from ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#fixtures)).
 `FixtureMetaTests` enforces the meta format and the layout; its failure messages say what to fix.
 
-- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm), and its `charge` knob patches the charge fields over the unplugged capture (only two charge states are captured).
+- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm) or `soc-levels` to the new levels and that moment, and its `charge` knob patches the charge fields over the unplugged capture (only two charge states are captured).
 - **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. The current ones came through `renault-api http get --json`, which re-serializes Renault's body (one line, Python's float formatting), so they are not Renault's raw bytes.
 - **renault-api's fixtures:** only under `upstream/<service>/`, copied byte-for-byte with `git show v<version>:<path>` from the pinned version. Meta: `{ "source": "upstream", "status": null, "upstream": { "version": "…", "path": "…" } }`. They record no HTTP status, so whoever serves one passes it (`Fixtures.Response(name, status)`). Our own capture of the same case replaces the upstream one.
 - Never invent fields or values. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
-- Present so far: `hvac-status` on/off and `battery-status` unplugged and charge ended from our car (the samples above, pretty-printed; charge ended's attributes came from the CLI's `status --json`, inside the unplugged capture's envelope); upstream `battery-status` charging (another model's, VIN replaced); upstream Kamereon `unauthorized`, `quota-limit` and the `hvac-start` start/stop responses (the HTTP simulator serves them as command successes), Gigya `get-jwt` success and 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
+- Present so far: `hvac-status` on/off and `battery-status` unplugged and charge ended from our car (the samples above, pretty-printed; charge ended's attributes came from the CLI's `status --json`, inside the unplugged capture's envelope) and `soc-levels`; upstream `battery-status` charging (another model's, VIN replaced); upstream Kamereon `unauthorized`, `quota-limit` and the `hvac-start` start/stop and `soc-levels` write responses (the HTTP simulator serves them as command successes), Gigya `get-jwt` success and 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
 
 ### Capture and sanitization procedure
 
