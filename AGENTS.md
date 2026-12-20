@@ -19,14 +19,14 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M0 and M2–M10 done, M1 probes still open, M11 (charge state) built against the simulator, M12 (battery levels) built against the simulator: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
+M0–M11 done, M12 (battery levels) built against the simulator, its real-car check still open: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
 battery overview and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, shows and saves the battery levels in a card behind the bolt button, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 M10 (native Renault client) is deployed (2026-12-13): the app runs on the native client
 everywhere, Development on the HTTP simulator, and `/health` backs the deploy smoke check. Status
-reads work against the real car; the user's real start/stop cycle on the Pi is still open
-([roadmap](docs/roadmap.md#m10--native-renault-client)).
+reads work against the real car; the user's real start/stop cycle on the Pi is still an
+[open probe](docs/renault-contract.md#open-probes).
 
 ## Map
 
@@ -34,9 +34,9 @@ reads work against the real car; the user's real start/stop cycle on the Pi is s
 |---|---|
 | [docs/product.md](docs/product.md) | Problem, v1 scope, UX states, copy, non-goals |
 | [docs/architecture.md](docs/architecture.md) | Components, flows, HTTP API, error contract, fetch rules |
-| [docs/renault-contract.md](docs/renault-contract.md) | Everything about Renault: the credential file, Gigya and Kamereon requests, payloads, quirks, error rules, fixtures |
+| [docs/renault-contract.md](docs/renault-contract.md) | Everything about Renault: the credential file, Gigya and Kamereon requests, payloads, quirks, error rules, fixtures, open probes |
 | [docs/deployment.md](docs/deployment.md) | Pi provisioning, Tailscale, systemd, deploy and rollback |
-| [docs/roadmap.md](docs/roadmap.md) | Milestones, open probes, later ideas, rejected ideas |
+| [docs/roadmap.md](docs/roadmap.md) | Milestones, later ideas, rejected ideas |
 | [docs/adr/README.md](docs/adr/README.md) | Index of architecture decision records |
 | `src/MyBetterRenault.Api/` | Backend; also serves the built SPA |
 | `src/web/` | Frontend (Vite + React) |

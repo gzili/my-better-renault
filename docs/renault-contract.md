@@ -379,9 +379,12 @@ errors, a wrong VIN, a missing `apikey`.
 
 ## Open probes
 
+Unanswered questions about Renault or the car. Add one when a feature raises it. Once it is
+answered, move the answer to the section it concerns and delete the probe.
+
 1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target. The flags predict it doesn't. The API can't settle it ([`internalTemperature` is unsettled](#internaltemperature-meaning-unsettled)), so judge the cabin by feel or a thermometer.
    If it is ignored: set an extreme `preconditioningTemperature` in the official app's programme screen and do an instant start, to see whether instant HVAC uses that value instead.
-2. **Command responses:** sanitized start and stop response bodies, from the app's log on the first real use.
+2. **First real start and stop through the native client** (car back from the shop): a start → confirmed → stop → confirmed cycle on the Pi; so far only the CLI's commands are verified on the car. Keep both response bodies from the app's log for fixtures.
 3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
 4. **Charge states** (car back from the shop): `battery-status` during a charge (twice, minutes apart: does `chargingRemainingTime` move?), with a charge programme pending, after the home charger tripped mid-charge, and with a V2L adapter if one is used.
 5. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.

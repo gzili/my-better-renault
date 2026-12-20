@@ -8,23 +8,11 @@ doc specs it implemented are pruned ([Documentation rules](../AGENTS.md#document
 
 This doc set: `AGENTS.md` files, product, architecture, CLI contract, deployment, roadmap, ADRs.
 
-## M1 — Probes and fixtures (user-driven)
+## M1 — Probes and fixtures ✅
 
-The user runs the commands; an agent sanitizes outputs into `tests/fixtures/` and updates
-[renault-contract.md](renault-contract.md). Agents never send car commands themselves.
-
-Since M10 the app sends the requests itself, so the CLI-era probes (`--log` request bodies, the
-broken-install stderr) are moot; the remaining ones are listed in
-[the contract's open probes](renault-contract.md#open-probes).
-
-- [ ] Target temperature: Renault's response to 17 and 26 (reveals the real accepted range); 18 vs 25 sessions to see whether the car honours it. Feature flags say it most likely doesn't ([capabilities](renault-contract.md#vehicle-capabilities)).
-- [ ] `internalTemperature`: cabin or outside, and which events refresh it ([contract](renault-contract.md#internaltemperature-meaning-unsettled)). Decides the [product question](product.md#open-questions) on the card's label.
-- [x] Battery timestamp: UTC.
-- [ ] Error captures of our own (`curl`): a garbage JWT, a bogus login token, a wrong VIN, a missing `apikey`. Until then the error rules rest on renault-api's fixtures.
-- [ ] Success fixtures: start and stop response bodies, from the app's log on the first real use. (`hvac-status` on/off, `battery-status` unplugged: done.)
-
-**Done when:** fixtures exist for every success case and at least the auth errors; the contract's
-"Errors" and "Open probes" sections are updated.
+The first captures from our car: HVAC status on and off, battery status unplugged, timestamps in
+UTC. Closed without answering every question, because new features keep raising new ones: open
+probes live in [the contract](renault-contract.md#open-probes), not in a milestone.
 
 ## M2 — Skeleton ✅
 
@@ -93,7 +81,7 @@ refetched once at the end of each command.
 `scripts/deploy.ps1` (+ `-Rollback`), web manifest + app icon, first deployment. Installed on the
 phone; a real start → confirmed → stop → confirmed cycle works.
 
-## M10 — Native Renault client
+## M10 — Native Renault client ✅
 
 The backend calls Gigya and Kamereon over HTTP, and the CLI only logs in
 ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md)). Development runs against an HTTP
@@ -108,26 +96,19 @@ simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md))
 **Result:** opening the app went from 7–8 s (two CLI calls in a row) to 0.2–0.9 s (both cards at
 once), measured on the Pi on 2026-12-13 ([figures](renault-contract.md#observed-behaviour)).
 
-Open: deployed and reading the real car since 2026-12-13; the real start → confirmed → stop →
-confirmed cycle waits until the car is back from the repair shop. The CLI rollback path
-(`Renault__CliPath` in the Pi's unit) was retired without waiting for it, on 2026-12-13.
+Deployed and reading the real car since 2026-12-13. The first real start and stop through the native
+client is an [open probe](renault-contract.md#open-probes).
 
-**Done when:** the simulated car passes a start → confirmed → stop → confirmed cycle with both
-cards loading in parallel. The same cycle on the Pi is the open check above.
-
-## M11 — Charge state
+## M11 — Charge state ✅
 
 The battery card says whether the car is plugged in and charging, and how long a charge has left:
 `chargeState` and `chargeTimeRemaining` on `GET /api/battery/status`, and a charge line with a
-state icon under the range, only while plugged in. Built while the car is at the
+state icon under the range. Built while the car is at the
 repair shop, so only unplugged and charge ended are captured from our car
 ([mapping and evidence](renault-contract.md#charge-state)).
 
-Open, once the car is back: the charge-state captures in
-[the contract's open probes](renault-contract.md#open-probes), then mapping what they show.
-
-**Done when:** the simulated car shows every charge state on the card, and the mapping, the
-degrading charge fields and the remaining time are covered by tests.
+The states not yet seen on our car are an [open probe](renault-contract.md#open-probes); map what
+the captures show.
 
 ## M12 — Battery levels
 
