@@ -13,11 +13,15 @@ indent_size = 4
 
 [*.{csproj,props,targets,slnx,xml}]
 indent_size = 2
+max_line_length = 120
 
 [*.md]
 trim_trailing_whitespace = false
 
 [*.cs]
+# Read by CSharpier; scripts/format-json.cs has the same limit.
+max_line_length = 120
+
 # Language conventions
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_style_var_for_built_in_types = true:suggestion

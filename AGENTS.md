@@ -58,7 +58,7 @@ Otherwise ask the user for it.
 
 - **Backend:** .NET 10, ASP.NET Core minimal APIs, built-in minimal-API validation (`AddValidation()` + Data Annotations), `ProblemDetails`, `Microsoft.AspNetCore.OpenApi` with build-time document generation, xUnit v3 with plain `Assert`, `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`) for log assertions.
 - **Frontend:** React 19, TypeScript (strict), Vite, React Router (declarative mode), TanStack Query, `openapi-fetch` + `openapi-typescript`, Tailwind CSS v4, shadcn/ui (Radix), `lucide-react`, Vitest + React Testing Library + MSW + `vitest-axe`, Storybook (workbench only, [ADR 0007](docs/adr/0007-storybook-workbench-and-pure-views.md)), ESLint, Prettier.
-- **Tooling:** pnpm (pinned via `packageManager`), Node 26 LTS, `.slnx` solution, central package management.
+- **Tooling:** pnpm (pinned via `packageManager`), Node 26 LTS, `.slnx` solution, central package management, CSharpier for C# and project files (local .NET tool, pinned in `dotnet-tools.json`).
 
 ## Commands
 

@@ -40,7 +40,7 @@ function Get-FileHashOrNull([string] $Path) {
     if (Test-Path $Path) { (Get-FileHash $Path -Algorithm SHA256).Hash } else { $null }
 }
 
-function Get-FileHashes([string] $PathSpec) {
+function Get-FileHashes([string[]] $PathSpec) {
     $hashes = @{}
     git -c core.quotepath=off ls-files --cached --others --exclude-standard -- $PathSpec |
         Where-Object { Test-Path -LiteralPath $_ } |
@@ -49,7 +49,7 @@ function Get-FileHashes([string] $PathSpec) {
 }
 
 function Invoke-FormatStep {
-    param([string] $Name, [string] $PathSpec, [scriptblock] $Format, [scriptblock] $Verify)
+    param([string] $Name, [string[]] $PathSpec, [scriptblock] $Format, [scriptblock] $Verify)
     if ($env:CI) {
         Invoke-Step "$Name (verify only)" $Verify
         return
@@ -64,15 +64,18 @@ function Invoke-FormatStep {
 Push-Location $root
 try {
     if ($Scope -in 'all', 'backend') {
+        Invoke-Step 'backend: restore tools' { dotnet tool restore }
         # Not plain `dotnet format`: it also applies analyzer fixes, which can rewrite code. Those
-        # stay build errors.
-        Invoke-FormatStep 'backend: format' '*.cs' -Format {
-            dotnet format whitespace MyBetterRenault.slnx
-            if ($LASTEXITCODE -eq 0) { dotnet format style MyBetterRenault.slnx --no-restore }
+        # stay build errors. CSharpier owns the layout. It runs again after format-json.cs because
+        # JSON that shrank to one line can let the call around it do the same.
+        Invoke-FormatStep 'backend: format' '*.cs', '*.csproj', '*.props', '*.targets', '*.slnx' -Format {
+            dotnet format style MyBetterRenault.slnx
+            if ($LASTEXITCODE -eq 0) { dotnet csharpier format . }
             if ($LASTEXITCODE -eq 0) { dotnet run scripts/format-json.cs }
+            if ($LASTEXITCODE -eq 0) { dotnet csharpier format . }
         } -Verify {
-            dotnet format whitespace MyBetterRenault.slnx --verify-no-changes
-            if ($LASTEXITCODE -eq 0) { dotnet format style MyBetterRenault.slnx --no-restore --verify-no-changes }
+            dotnet format style MyBetterRenault.slnx --verify-no-changes
+            if ($LASTEXITCODE -eq 0) { dotnet csharpier check . }
             if ($LASTEXITCODE -eq 0) { dotnet run scripts/format-json.cs -- --verify }
         }
         $openApiBefore = Get-FileHashOrNull $openApi

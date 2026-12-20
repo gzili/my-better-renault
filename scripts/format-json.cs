@@ -68,6 +68,7 @@ static string[] ListRepositoryFiles()
 
 internal static class JsonLiteralFormatter
 {
+    // Same as max_line_length in .editorconfig, or this and CSharpier undo each other's layout.
     private const int MaxLineLength = 120;
     private const string OffComment = "// json-format: off";
 
