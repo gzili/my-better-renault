@@ -7,14 +7,14 @@ namespace MyBetterRenault.Api.Features.Battery;
 /// Kamereon battery-status → our response. Spec: BatteryStatusMappingTests; which codes are mapped
 /// and why: docs/renault-contract.md#charge-state.
 /// </summary>
-internal static partial class BatteryStatusMapping
+internal sealed partial class BatteryStatusMapping(ILogger<BatteryStatusMapping> logger)
 {
-    public static BatteryStatusResponse ToResponse(BatteryStatusAttributes attributes, ILogger logger)
+    public BatteryStatusResponse ToResponse(BatteryStatusAttributes attributes)
     {
         var chargeState = ChargeStateOf(attributes.PlugStatus, attributes.ChargingStatus);
         if (chargeState == ChargeState.Unknown)
         {
-            LogUnmappedChargeState(logger, Logged(attributes.PlugStatus), Logged(attributes.ChargingStatus));
+            LogUnmappedChargeState(Logged(attributes.PlugStatus), Logged(attributes.ChargingStatus));
         }
 
         BatteryStatusResponse.ChargeTimeRemainingObject? chargeTimeRemaining = null;
@@ -23,7 +23,7 @@ internal static partial class BatteryStatusMapping
             chargeTimeRemaining = ChargeTimeRemainingOf(attributes);
             if (chargeTimeRemaining is null)
             {
-                LogMissingRemainingTime(logger);
+                LogMissingRemainingTime();
             }
         }
 
@@ -67,10 +67,10 @@ internal static partial class BatteryStatusMapping
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Battery status has a charge state the app doesn't map (plugStatus {PlugStatus}, chargingStatus {ChargingStatus}); showing it as unknown.")]
-    private static partial void LogUnmappedChargeState(ILogger logger, string plugStatus, string chargingStatus);
+    private partial void LogUnmappedChargeState(string plugStatus, string chargingStatus);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Battery status reports charging without a chargingRemainingTime; no remaining time.")]
-    private static partial void LogMissingRemainingTime(ILogger logger);
+    private partial void LogMissingRemainingTime();
 }

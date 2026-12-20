@@ -36,6 +36,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 builder.Services.AddRenaultClient();
 builder.Services.AddRenaultHealthCheck();
+builder.Services.AddSingleton<BatteryStatusMapping>();
 
 // Development defaults to throwing on binding failures (a 500-ish developer page); keep the
 // production behaviour everywhere so bad bodies are always our `validation` ProblemDetails.

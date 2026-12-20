@@ -28,10 +28,8 @@ internal static class BatteryEndpoints
 
     // The request's abort token, like the HVAC status query: see AGENTS.md "Cancellation".
     private static async Task<Ok<BatteryStatusResponse>> GetStatusAsync(
-        IRenaultClient renault, ILoggerFactory loggers, CancellationToken cancellationToken) =>
-        TypedResults.Ok(BatteryStatusMapping.ToResponse(
-            await renault.GetBatteryStatusAsync(cancellationToken),
-            loggers.CreateLogger(typeof(BatteryStatusMapping).FullName!)));
+        IRenaultClient renault, BatteryStatusMapping mapping, CancellationToken cancellationToken) =>
+        TypedResults.Ok(mapping.ToResponse(await renault.GetBatteryStatusAsync(cancellationToken)));
 
     private static async Task<Ok<BatteryLevelsResponse>> GetLevelsAsync(
         IRenaultClient renault, CancellationToken cancellationToken) =>

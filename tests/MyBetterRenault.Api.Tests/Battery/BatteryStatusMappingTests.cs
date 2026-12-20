@@ -16,14 +16,17 @@ public sealed class BatteryStatusMappingTests
 {
     private static readonly DateTimeOffset Timestamp = new(2026, 11, 30, 14, 42, 22, TimeSpan.Zero);
 
-    private readonly FakeLogger _logger = new();
+    private readonly FakeLogger<BatteryStatusMapping> _logger = new();
+    private readonly BatteryStatusMapping _mapping;
+
+    public BatteryStatusMappingTests() => _mapping = new BatteryStatusMapping(_logger);
 
     private BatteryStatusResponse MapFixture(string name)
     {
         var envelope = JsonSerializer.Deserialize<KamereonResponse<BatteryStatusAttributes>>(
             Fixtures.Read(name), KamereonJson.Options);
         Assert.NotNull(envelope);
-        return BatteryStatusMapping.ToResponse(envelope.Data.Attributes, _logger);
+        return _mapping.ToResponse(envelope.Data.Attributes);
     }
 
     // Attributes as Renault sends them: the read fields fixed, the charge fields given as raw JSON
@@ -34,7 +37,7 @@ public sealed class BatteryStatusMappingTests
             $$"""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241{{chargeMembers}}}""",
             KamereonJson.Options);
         Assert.NotNull(attributes);
-        return BatteryStatusMapping.ToResponse(attributes, _logger);
+        return _mapping.ToResponse(attributes);
     }
 
     [Fact]
@@ -82,7 +85,7 @@ public sealed class BatteryStatusMappingTests
     [Fact]
     public void Status_maps_battery_autonomy_to_range_km()
     {
-        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(Timestamp, 85, 199), _logger);
+        var response = _mapping.ToResponse(new BatteryStatusAttributes(Timestamp, 85, 199));
 
         Assert.Equal(199, response.RangeKm);
     }
@@ -90,7 +93,7 @@ public sealed class BatteryStatusMappingTests
     [Fact]
     public void Status_passes_fractional_values_through_unrounded()
     {
-        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(Timestamp, 84.6, 240.5), _logger);
+        var response = _mapping.ToResponse(new BatteryStatusAttributes(Timestamp, 84.6, 240.5));
 
         Assert.Equal(84.6, response.BatteryLevel);
         Assert.Equal(240.5, response.RangeKm);
@@ -109,7 +112,7 @@ public sealed class BatteryStatusMappingTests
     {
         var withOffset = new DateTimeOffset(2026, 11, 30, 16, 42, 22, TimeSpan.FromHours(2));
 
-        var response = BatteryStatusMapping.ToResponse(new BatteryStatusAttributes(withOffset, 85, 241), _logger);
+        var response = _mapping.ToResponse(new BatteryStatusAttributes(withOffset, 85, 241));
 
         Assert.Equal(new DateTime(2026, 11, 30, 14, 42, 22, DateTimeKind.Utc), response.LastUpdateTime);
         Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);
