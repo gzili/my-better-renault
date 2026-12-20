@@ -14,6 +14,8 @@ internal static class ProblemDetailsSetup
                     return;
                 }
 
+                // Statuses without a case (405, 415) get no code on purpose: only a frontend bug causes
+                // them, and development catches that.
                 switch (context.ProblemDetails.Status)
                 {
                     // Unhandled exceptions: generic message, no details leaked.
@@ -32,9 +34,6 @@ internal static class ProblemDetailsSetup
                     case StatusCodes.Status404NotFound:
                         extensions[CodeExtension] = ApiErrorCodes.NotFound;
                         break;
-
-                    // Other statuses (405, 415) get no code on purpose: only a frontend bug
-                    // causes them, and development catches that.
                 }
             });
 

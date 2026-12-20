@@ -2,6 +2,10 @@
 .SYNOPSIS
   The definition-of-done check. Run from anywhere; `-Scope all` before declaring work done.
 
+.DESCRIPTION
+  Formats the code in place and lists the files it changed. In CI it only verifies the format:
+  formatting the throwaway checkout there would hide unformatted commits.
+
 .EXAMPLE
   ./scripts/check.ps1
   ./scripts/check.ps1 -Scope backend
@@ -36,9 +40,39 @@ function Get-FileHashOrNull([string] $Path) {
     if (Test-Path $Path) { (Get-FileHash $Path -Algorithm SHA256).Hash } else { $null }
 }
 
+function Get-FileHashes([string] $PathSpec) {
+    $hashes = @{}
+    git -c core.quotepath=off ls-files --cached --others --exclude-standard -- $PathSpec |
+        Where-Object { Test-Path -LiteralPath $_ } |
+        ForEach-Object { $hashes[$_] = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }
+    $hashes
+}
+
+function Invoke-FormatStep {
+    param([string] $Name, [string] $PathSpec, [scriptblock] $Format, [scriptblock] $Verify)
+    if ($env:CI) {
+        Invoke-Step "$Name (verify only)" $Verify
+        return
+    }
+    $before = Get-FileHashes $PathSpec
+    Invoke-Step $Name $Format
+    $after = Get-FileHashes $PathSpec
+    $after.Keys | Where-Object { $after[$_] -ne $before[$_] } | Sort-Object |
+        ForEach-Object { Write-Host "    formatted $_" -ForegroundColor Yellow }
+}
+
 Push-Location $root
 try {
     if ($Scope -in 'all', 'backend') {
+        # Not plain `dotnet format`: it also applies analyzer fixes, which can rewrite code. Those
+        # stay build errors.
+        Invoke-FormatStep 'backend: format' '*.cs' -Format {
+            dotnet format whitespace MyBetterRenault.slnx
+            if ($LASTEXITCODE -eq 0) { dotnet format style MyBetterRenault.slnx --no-restore }
+        } -Verify {
+            dotnet format whitespace MyBetterRenault.slnx --verify-no-changes
+            if ($LASTEXITCODE -eq 0) { dotnet format style MyBetterRenault.slnx --no-restore --verify-no-changes }
+        }
         $openApiBefore = Get-FileHashOrNull $openApi
         Invoke-Step 'backend: build (warnings are errors; regenerates openapi.json)' {
             dotnet build MyBetterRenault.slnx --configuration Release --nologo
@@ -58,7 +92,11 @@ try {
     if ($Scope -in 'all', 'frontend') {
         Invoke-Step 'frontend: install (frozen lockfile)' { pnpm --dir $web install --frozen-lockfile }
         Invoke-Step 'frontend: api types match openapi.json' { pnpm --dir $web api:check }
-        Invoke-Step 'frontend: format' { pnpm --dir $web format:check }
+        Invoke-FormatStep 'frontend: format' 'src/web' -Format {
+            pnpm --dir $web format --log-level warn
+        } -Verify {
+            pnpm --dir $web format:check
+        }
         Invoke-Step 'frontend: lint' { pnpm --dir $web lint }
         Invoke-Step 'frontend: typecheck' { pnpm --dir $web typecheck }
         Invoke-Step 'frontend: tests' { pnpm --dir $web test }

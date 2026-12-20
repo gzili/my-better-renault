@@ -66,7 +66,7 @@ All commands run from the repository root in PowerShell.
 
 | Purpose | Command |
 |---|---|
-| Full check (definition of done) | `./scripts/check.ps1` |
+| Full check (definition of done); formats the code in place | `./scripts/check.ps1` |
 | Scoped check while iterating | `./scripts/check.ps1 -Scope backend` / `-Scope frontend` |
 | Run the simulated Renault (dev, start first) | `dotnet run --project tests/FakeRenault` (agents: `preview_start` `fake-renault`) |
 | Run backend (dev, simulated car) | `dotnet watch --project src/MyBetterRenault.Api` (agents: `preview_start` `api`, see below) |
