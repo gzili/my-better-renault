@@ -8,7 +8,16 @@ public sealed class FixtureMetaTests : IDisposable
         """{ "source": "car", "status": 200, "capturedAt": "2026-12-01", "capturedWith": "renault-api CLI 0.6.3" }""";
 
     private const string UpstreamMeta =
-        """{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3", "path": "tests/fixtures/x.json" } }""";
+        """
+        {
+          "source": "upstream",
+          "status": null,
+          "upstream": {
+            "version": "0.6.3",
+            "path": "tests/fixtures/x.json"
+          }
+        }
+        """;
 
     private readonly string _root = Directory.CreateTempSubdirectory("fixtures-").FullName;
 
@@ -56,22 +65,49 @@ public sealed class FixtureMetaTests : IDisposable
     [InlineData("""{ "status": 200, "capturedAt": "2026-12-01", "capturedWith": "x" }""", "\"source\" must be")]
     [InlineData("""{ "source": "made-up", "status": 200 }""", "\"source\" must be")]
     [InlineData("""{ "source": "car", "capturedAt": "2026-12-01", "capturedWith": "x" }""", "\"status\" must be")]
-    [InlineData("""{ "source": "car", "status": null, "capturedAt": "2026-12-01", "capturedWith": "x" }""", "\"status\" must be")]
+    [InlineData("""
+        {
+          "source": "car",
+          "status": null,
+          "capturedAt": "2026-12-01",
+          "capturedWith": "x"
+        }
+        """, "\"status\" must be")]
     [InlineData("""{ "source": "car", "status": 200, "capturedWith": "x" }""", "\"capturedAt\" must be")]
-    [InlineData("""{ "source": "car", "status": 200, "capturedAt": "1 Dec", "capturedWith": "x" }""", "\"capturedAt\" must be")]
+    [InlineData(
+        """{ "source": "car", "status": 200, "capturedAt": "1 Dec", "capturedWith": "x" }""", "\"capturedAt\" must be")]
     [InlineData("""{ "source": "car", "status": 200, "capturedAt": "2026-12-01" }""", "\"capturedWith\" must")]
-    [InlineData("""{ "source": "car", "status": 200, "capturedAt": "2026-12-01", "capturedWith": "x", "exitCode": 0 }""", "unknown key \"exitCode\"")]
+    [InlineData("""
+        {
+          "source": "car",
+          "status": 200,
+          "capturedAt": "2026-12-01",
+          "capturedWith": "x",
+          "exitCode": 0
+        }
+        """, "unknown key \"exitCode\"")]
     [InlineData("""not json""", "not valid JSON")]
     [InlineData("""[]""", "must be a JSON object")]
     public void Invalid_car_meta_is_reported(string meta, string expected) =>
         Assert.Contains(expected, Assert.Single(FixtureMetaRules.CheckMeta("kamereon/hvac-status.on.json", meta)));
 
     [Theory]
-    [InlineData("""{ "source": "upstream", "upstream": { "version": "0.6.3", "path": "p" } }""", "\"status\" must be present")]
-    [InlineData("""{ "source": "upstream", "status": "403", "upstream": { "version": "0.6.3", "path": "p" } }""", "\"status\" must be present")]
+    [InlineData(
+        """{ "source": "upstream", "upstream": { "version": "0.6.3", "path": "p" } }""", "\"status\" must be present")]
+    [InlineData("""
+        {
+          "source": "upstream",
+          "status": "403",
+          "upstream": {
+            "version": "0.6.3",
+            "path": "p"
+          }
+        }
+        """, "\"status\" must be present")]
     [InlineData("""{ "source": "upstream", "status": null }""", "\"upstream\" must hold")]
     [InlineData("""{ "source": "upstream", "status": null, "upstream": { "path": "p" } }""", "\"upstream\" must hold")]
-    [InlineData("""{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3" } }""", "\"upstream\" must hold")]
+    [InlineData(
+        """{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3" } }""", "\"upstream\" must hold")]
     public void Invalid_upstream_meta_is_reported(string meta, string expected) =>
         Assert.Contains(expected, Assert.Single(FixtureMetaRules.CheckMeta("upstream/kamereon/unauthorized.json", meta)));
 

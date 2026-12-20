@@ -58,7 +58,17 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
     public async Task Command_recovers_invisibly_when_kamereon_rejects_the_jwt()
     {
         _factory.WriteRenaultState("""
-            { "latencyMs": 0, "confirmAfterSeconds": 0, "failNext": [{ "service": "kamereon", "status": 401, "fixture": "upstream/kamereon/unauthorized.json" }] }
+            {
+              "latencyMs": 0,
+              "confirmAfterSeconds": 0,
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "status": 401,
+                  "fixture": "upstream/kamereon/unauthorized.json"
+                }
+              ]
+            }
             """);
         using var client = _factory.CreateClient();
 
@@ -73,7 +83,16 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
     public async Task Command_is_auth_required_when_gigya_rejects_the_login_token()
     {
         _factory.WriteRenaultState("""
-            { "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "upstream/gigya/get-jwt.403005.json" }] }
+            {
+              "latencyMs": 0,
+              "failNext": [
+                {
+                  "service": "gigya",
+                  "status": 200,
+                  "fixture": "upstream/gigya/get-jwt.403005.json"
+                }
+              ]
+            }
             """);
 
         await AssertCommandProblemAsync(_factory, "start", HttpStatusCode.ServiceUnavailable, ApiErrorCodes.AuthRequired);

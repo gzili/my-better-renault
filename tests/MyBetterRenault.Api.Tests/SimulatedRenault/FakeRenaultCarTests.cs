@@ -66,7 +66,16 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task The_charge_knob_patches_its_fields_over_the_unplugged_capture_and_reports_them_now()
     {
-        _renault.WriteState("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85 } }""");
+        _renault.WriteState("""
+            {
+              "latencyMs": 0,
+              "charge": {
+                "plugStatus": 1,
+                "chargingStatus": 1.0,
+                "chargingRemainingTime": 85
+              }
+            }
+            """);
         var jwt = await FetchJwtAsync();
 
         using var response = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
@@ -84,7 +93,16 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task The_charge_report_time_is_kept_in_the_state_file_and_survives_later_reads()
     {
-        _renault.WriteState("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85 } }""");
+        _renault.WriteState("""
+            {
+              "latencyMs": 0,
+              "charge": {
+                "plugStatus": 1,
+                "chargingStatus": 1.0,
+                "chargingRemainingTime": 85
+              }
+            }
+            """);
         var jwt = await FetchJwtAsync();
         (await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct)).Dispose();
         _renault.Time.Advance(TimeSpan.FromMinutes(5));
@@ -101,7 +119,17 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task The_charge_knob_serves_unmapped_codes_and_a_missing_remaining_time()
     {
-        _renault.WriteState("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": -1.4, "chargingRemainingTime": null, "reportedAt": "2026-12-12T07:30:00+00:00" } }""");
+        _renault.WriteState("""
+            {
+              "latencyMs": 0,
+              "charge": {
+                "plugStatus": 1,
+                "chargingStatus": -1.4,
+                "chargingRemainingTime": null,
+                "reportedAt": "2026-12-12T07:30:00+00:00"
+              }
+            }
+            """);
         var jwt = await FetchJwtAsync();
 
         using var response = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
@@ -228,7 +256,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 15 }""");
         var jwt = await FetchJwtAsync();
 
-        using var accepted = await _client.SendAsync(_renault.SetLevelsRequest(jwt, """{"socMin":20,"socTarget":90}"""), Ct);
+        using var accepted = await _client.SendAsync(
+            _renault.SetLevelsRequest(jwt, """{"socMin":20,"socTarget":90}"""), Ct);
         _renault.Time.Advance(TimeSpan.FromSeconds(14));
         using var before = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
         _renault.Time.Advance(TimeSpan.FromSeconds(6));
@@ -293,7 +322,16 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task The_levels_knob_is_reported_as_is()
     {
-        _renault.WriteState("""{ "latencyMs": 0, "levels": { "socMin": 25, "socTarget": 70, "changedAt": "2026-12-12T07:30:00+00:00" } }""");
+        _renault.WriteState("""
+            {
+              "latencyMs": 0,
+              "levels": {
+                "socMin": 25,
+                "socTarget": 70,
+                "changedAt": "2026-12-12T07:30:00+00:00"
+              }
+            }
+            """);
         var jwt = await FetchJwtAsync();
 
         using var levels = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
@@ -319,10 +357,21 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         _renault.WriteState("""{ "latencyMs": 0 }""");
         var jwt = await FetchJwtAsync();
         _renault.WriteState("""
-            { "latencyMs": 0, "failNext": [
-              { "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" },
-              { "service": "kamereon", "status": 401, "fixture": "upstream/kamereon/unauthorized.json" }
-            ] }
+            {
+              "latencyMs": 0,
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "status": 429,
+                  "fixture": "upstream/kamereon/quota-limit.json"
+                },
+                {
+                  "service": "kamereon",
+                  "status": 401,
+                  "fixture": "upstream/kamereon/unauthorized.json"
+                }
+              ]
+            }
             """);
 
         using var first = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
@@ -338,10 +387,21 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     public async Task A_queued_failure_waits_for_a_request_to_its_own_service()
     {
         _renault.WriteState("""
-            { "latencyMs": 0, "failNext": [
-              { "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" },
-              { "service": "gigya", "status": 200, "fixture": "upstream/gigya/get-jwt.403013.json" }
-            ] }
+            {
+              "latencyMs": 0,
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "status": 429,
+                  "fixture": "upstream/kamereon/quota-limit.json"
+                },
+                {
+                  "service": "gigya",
+                  "status": 200,
+                  "fixture": "upstream/gigya/get-jwt.403013.json"
+                }
+              ]
+            }
             """);
 
         using var gigyaFailure = await _client.SendAsync(_renault.FetchJwtRequest(), Ct);
@@ -358,7 +418,16 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         _renault.WriteState("""{ "latencyMs": 0 }""");
         var jwt = await FetchJwtAsync();
         _renault.WriteState("""
-            { "latencyMs": 0, "hvac": "off", "failNext": [{ "service": "kamereon", "fixture": "kamereon/hvac-status.on.json" }] }
+            {
+              "latencyMs": 0,
+              "hvac": "off",
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "fixture": "kamereon/hvac-status.on.json"
+                }
+              ]
+            }
             """);
 
         using var response = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
@@ -372,13 +441,22 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0 }""");
         var jwt = await FetchJwtAsync();
         _renault.WriteState("""
-            { "latencyMs": 0, "confirmAfterSeconds": 0, "failNext": [
-              { "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" }
-            ] }
+            {
+              "latencyMs": 0,
+              "confirmAfterSeconds": 0,
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "status": 429,
+                  "fixture": "upstream/kamereon/quota-limit.json"
+                }
+              ]
+            }
             """);
 
         using var rejected = await _client.SendAsync(
-            _renault.HvacStartRequest(jwt, """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":30}}}"""), Ct);
+            _renault.HvacStartRequest(jwt,
+                """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":30}}}"""), Ct);
         using var failure = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
         using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
 
@@ -394,15 +472,91 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [InlineData("""{ "latencyMs": -1 }""", "\"latencyMs\"")]
     [InlineData("""{ "latencyMs": 0, "confirmAfterSeconds": -1 }""", "\"confirmAfterSeconds\"")]
     [InlineData("""{ "latencyMs": 0, "jwtLifetimeSeconds": 0 }""", "\"jwtLifetimeSeconds\"")]
-    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "car", "status": 401, "fixture": "upstream/kamereon/unauthorized.json" }] }""", "service")]
-    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "fixture": "upstream/kamereon/unauthorized.json" }] }""", "records no HTTP status")]
-    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 500, "fixture": "kamereon/hvac-status.on.json" }] }""", "captured with status 200")]
-    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 99, "fixture": "upstream/kamereon/unauthorized.json" }] }""", "HTTP status")]
-    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 500, "fixture": "upstream/kamereon/missing.json" }] }""", "does not exist")]
-    [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 500, "fixture": "../FakeRenault/fake-credentials.json" }] }""", "relative to tests/fixtures")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "failNext": [
+            {
+              "service": "car",
+              "status": 401,
+              "fixture": "upstream/kamereon/unauthorized.json"
+            }
+          ]
+        }
+        """, "service")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "failNext": [
+            {
+              "service": "kamereon",
+              "fixture": "upstream/kamereon/unauthorized.json"
+            }
+          ]
+        }
+        """, "records no HTTP status")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "failNext": [
+            {
+              "service": "kamereon",
+              "status": 500,
+              "fixture": "kamereon/hvac-status.on.json"
+            }
+          ]
+        }
+        """, "captured with status 200")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "failNext": [
+            {
+              "service": "kamereon",
+              "status": 99,
+              "fixture": "upstream/kamereon/unauthorized.json"
+            }
+          ]
+        }
+        """, "HTTP status")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "failNext": [
+            {
+              "service": "kamereon",
+              "status": 500,
+              "fixture": "upstream/kamereon/missing.json"
+            }
+          ]
+        }
+        """, "does not exist")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "failNext": [
+            {
+              "service": "kamereon",
+              "status": 500,
+              "fixture": "../FakeRenault/fake-credentials.json"
+            }
+          ]
+        }
+        """, "relative to tests/fixtures")]
     [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 401 }] }""", "fixture")]
-    [InlineData("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0 } }""", "chargingRemainingTime")]
-    [InlineData("""{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "power": 7 } }""", "power")]
+    [InlineData(
+        """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0 } }""", "chargingRemainingTime")]
+    [InlineData("""
+        {
+          "latencyMs": 0,
+          "charge": {
+            "plugStatus": 1,
+            "chargingStatus": 1.0,
+            "chargingRemainingTime": 85,
+            "power": 7
+          }
+        }
+        """, "power")]
     [InlineData("""{ "latencyMs": 0, "levels": { "socMin": 20, "socTarget": 80 } }""", "changedAt")]
     public async Task An_invalid_state_file_fails_every_request_loudly(string state, string reason)
     {

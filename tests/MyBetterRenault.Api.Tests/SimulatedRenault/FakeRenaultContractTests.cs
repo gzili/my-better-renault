@@ -70,7 +70,8 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":18}}}""")]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":25}}}""")]
     [InlineData(FakeRenaultFactory.StopBody)]
-    [InlineData("""{ "data": { "attributes": { "targetTemperature": 21, "action": "start" }, "type": "HvacStart" } }""")]
+    [InlineData(
+        """{ "data": { "attributes": { "targetTemperature": 21, "action": "start" }, "type": "HvacStart" } }""")]
     public async Task Command_bodies_of_the_contract_are_accepted_whatever_their_whitespace_and_property_order(string body)
     {
         var jwt = await FetchJwtAsync();
@@ -141,19 +142,81 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
 
     [Theory]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"cancel"}}}""", "hvac-start body")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":17}}}""", "targetTemperature")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":26}}}""", "targetTemperature")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21.0}}}""", "targetTemperature")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":2.1e1}}}""", "targetTemperature")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":"21"}}}""", "targetTemperature")]
+    [InlineData("""
+        {
+          "data": {
+            "type": "HvacStart",
+            "attributes": {
+              "action": "start",
+              "targetTemperature": 17
+            }
+          }
+        }
+        """, "targetTemperature")]
+    [InlineData("""
+        {
+          "data": {
+            "type": "HvacStart",
+            "attributes": {
+              "action": "start",
+              "targetTemperature": 26
+            }
+          }
+        }
+        """, "targetTemperature")]
+    [InlineData("""
+        {
+          "data": {
+            "type": "HvacStart",
+            "attributes": {
+              "action": "start",
+              "targetTemperature": 21.0
+            }
+          }
+        }
+        """, "targetTemperature")]
+    [InlineData("""
+        {
+          "data": {
+            "type": "HvacStart",
+            "attributes": {
+              "action": "start",
+              "targetTemperature": 2.1e1
+            }
+          }
+        }
+        """, "targetTemperature")]
+    [InlineData("""
+        {
+          "data": {
+            "type": "HvacStart",
+            "attributes": {
+              "action": "start",
+              "targetTemperature": "21"
+            }
+          }
+        }
+        """, "targetTemperature")]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start"}}}""", "hvac-start body")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop","targetTemperature":21}}}""", "hvac-start body")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop","startDateTime":"2026-12-12T08:00:00Z"}}}""", "hvac-start body")]
+    [InlineData(
+        """{"data":{"type":"HvacStart","attributes":{"action":"stop","targetTemperature":21}}}""", "hvac-start body")]
+    [InlineData("""
+        {
+          "data": {
+            "type": "HvacStart",
+            "attributes": {
+              "action": "stop",
+              "startDateTime": "2026-12-12T08:00:00Z"
+            }
+          }
+        }
+        """, "hvac-start body")]
     [InlineData("""{"data":{"type":"ChargingStart","attributes":{"action":"stop"}}}""", "hvac-start body")]
     [InlineData("""{"data":{"attributes":{"action":"stop"}}}""", "hvac-start body")]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop"}},"meta":{}}""", "hvac-start body")]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop"},"id":"guid"}}""", "hvac-start body")]
-    [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop"},"type":"HvacStart"}}""", "hvac-start body")]
+    [InlineData(
+        """{"data":{"type":"HvacStart","attributes":{"action":"stop"},"type":"HvacStart"}}""", "hvac-start body")]
     [InlineData("", "not JSON")]
     public async Task Command_bodies_off_the_contract_are_rejected(string body, string reason)
     {

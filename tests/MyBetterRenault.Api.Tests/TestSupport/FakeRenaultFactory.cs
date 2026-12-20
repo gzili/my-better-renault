@@ -98,7 +98,8 @@ public sealed class FakeRenaultFactory : WebApplicationFactory<FakeRenault.Progr
     public HttpRequestMessage SetLevelsRequest(string jwt, string body) =>
         KcmRequest(HttpMethod.Post, $"v1/vehicles/{Credentials.Vin}/ev/soc-levels", jwt, body);
 
-    public const string StartBody = """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
+    public const string StartBody =
+        """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
 
     public const string StopBody = """{"data":{"type":"HvacStart","attributes":{"action":"stop"}}}""";
 

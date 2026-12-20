@@ -47,7 +47,13 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
         Assert.Empty(await response.Content.ReadAsStringAsync(Ct));
         using var after = await client.GetAsync(LevelsUri, Ct);
         JsonAssert.Equal(
-            $$"""{"reserveLevel":{{reserveLevel}},"chargeLimit":{{chargeLimit}},"lastUpdateTime":"2026-12-12T08:00:00Z"}""",
+            $$"""
+            {
+              "reserveLevel": {{reserveLevel}},
+              "chargeLimit": {{chargeLimit}},
+              "lastUpdateTime": "2026-12-12T08:00:00Z"
+            }
+            """,
             await after.Content.ReadAsStringAsync(Ct));
     }
 

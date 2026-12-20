@@ -25,8 +25,10 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     [Theory]
-    [InlineData("on", """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","internalTemperature":-5,"socThreshold":15}""")]
-    [InlineData("off", """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","internalTemperature":-4,"socThreshold":15}""")]
+    [InlineData("on",
+        """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","internalTemperature":-5,"socThreshold":15}""")]
+    [InlineData("off",
+        """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","internalTemperature":-4,"socThreshold":15}""")]
     public async Task Status_returns_the_mapped_capture_of_the_car_state(string hvac, string expectedJson)
     {
         _factory.WriteRenaultState($$"""{ "hvac": "{{hvac}}", "latencyMs": 0 }""");
@@ -43,7 +45,16 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public async Task Status_recovers_invisibly_when_kamereon_rejects_the_jwt()
     {
         _factory.WriteRenaultState("""
-            { "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 401, "fixture": "upstream/kamereon/unauthorized.json" }] }
+            {
+              "latencyMs": 0,
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "status": 401,
+                  "fixture": "upstream/kamereon/unauthorized.json"
+                }
+              ]
+            }
             """);
         using var client = _factory.CreateClient();
 
@@ -59,9 +70,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     [InlineData("upstream/gigya/get-jwt.403013.json")]
     public async Task Status_is_auth_required_when_gigya_rejects_the_login_token(string fixture)
     {
-        _factory.WriteRenaultState($$"""
-            { "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }
-            """);
+        _factory.WriteRenaultState(
+            $$"""{ "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }""");
 
         await AssertProblemAsync(_factory, HttpStatusCode.ServiceUnavailable, ApiErrorCodes.AuthRequired);
 
@@ -84,7 +94,16 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     {
         // The status is our pick: renault-api's fixture records none, and the code decides.
         _factory.WriteRenaultState("""
-            { "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 429, "fixture": "upstream/kamereon/quota-limit.json" }] }
+            {
+              "latencyMs": 0,
+              "failNext": [
+                {
+                  "service": "kamereon",
+                  "status": 429,
+                  "fixture": "upstream/kamereon/quota-limit.json"
+                }
+              ]
+            }
             """);
 
         await AssertProblemAsync(_factory, HttpStatusCode.TooManyRequests, ApiErrorCodes.RateLimited);

@@ -18,7 +18,8 @@ public sealed class HttpRenaultClientTests : IDisposable
     private const string Base = "https://kamereon.example.test/commerce/v1/accounts/ACCOUNT_ID/kamereon/kca/car-adapter";
     private const string LevelsUrl =
         "https://kamereon.example.test/commerce/v1/accounts/ACCOUNT_ID/kamereon/kcm/v1/vehicles/VF1AAAAA000000000/ev/soc-levels?country=FR";
-    private const string StartBody = """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
+    private const string StartBody =
+        """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":21}}}""";
     private const string StopBody = """{"data":{"type":"HvacStart","attributes":{"action":"stop"}}}""";
 
     private readonly TestCredentialFile _file = new();
@@ -156,7 +157,18 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Fact]
     public async Task Status_accepts_fields_the_app_does_not_read()
     {
-        _kamereon.Respond(200, Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z", "newField": [1, 2]}"""));
+        _kamereon.Respond(200, Envelope("""
+            {
+              "internalTemperature": -5.0,
+              "hvacStatus": "on",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z",
+              "newField": [
+                1,
+                2
+              ]
+            }
+            """));
 
         var attributes = await _client.GetHvacStatusAsync(Ct);
 
@@ -169,7 +181,13 @@ public sealed class HttpRenaultClientTests : IDisposable
     public async Task Battery_status_reads_missing_or_null_charge_fields(string chargeMembers)
     {
         // The mapping turns them into an unknown charge state; the battery values must survive.
-        _kamereon.Respond(200, Envelope($$"""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241{{chargeMembers}}}"""));
+        _kamereon.Respond(200, Envelope($$"""
+            {
+              "timestamp": "2026-11-30T14:42:22Z",
+              "batteryLevel": 85,
+              "batteryAutonomy": 241{{chargeMembers}}
+            }
+            """));
 
         var attributes = await _client.GetBatteryStatusAsync(Ct);
 
@@ -190,20 +208,65 @@ public sealed class HttpRenaultClientTests : IDisposable
         { "battery-status", """{"data": {"attributes": null}}""" },
 
         // A field the app reads is missing, null or of the wrong type
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": null, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope(
+            """{"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""
+            {
+              "internalTemperature": null,
+              "hvacStatus": "on",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+            """) },
         { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": "cold", "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""
+            {
+              "internalTemperature": "cold",
+              "hvacStatus": "on",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+            """) },
         { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryAutonomy": 241}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": null}""") },
+        { "battery-status", Envelope(
+            """{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": null}""") },
         { "battery-status", Envelope("""{"timestamp": 1, "batteryLevel": 85, "batteryAutonomy": 241}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": "full", "batteryAutonomy": 241}""") },
+        { "battery-status", Envelope(
+            """{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": "full", "batteryAutonomy": 241}""") },
 
         // A charge field may be missing or null, but not of another type
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "plugStatus": "plugged"}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingStatus": "1.0"}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTime": "85"}""") },
-        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTimeLastUpdateDateTime": 5}""") },
+        { "battery-status", Envelope("""
+            {
+              "timestamp": "2026-11-30T14:42:22Z",
+              "batteryLevel": 85,
+              "batteryAutonomy": 241,
+              "plugStatus": "plugged"
+            }
+            """) },
+        { "battery-status", Envelope("""
+            {
+              "timestamp": "2026-11-30T14:42:22Z",
+              "batteryLevel": 85,
+              "batteryAutonomy": 241,
+              "chargingStatus": "1.0"
+            }
+            """) },
+        { "battery-status", Envelope("""
+            {
+              "timestamp": "2026-11-30T14:42:22Z",
+              "batteryLevel": 85,
+              "batteryAutonomy": 241,
+              "chargingRemainingTime": "85"
+            }
+            """) },
+        { "battery-status", Envelope("""
+            {
+              "timestamp": "2026-11-30T14:42:22Z",
+              "batteryLevel": 85,
+              "batteryAutonomy": 241,
+              "chargingRemainingTimeLastUpdateDateTime": 5
+            }
+            """) },
 
         // The levels: a flat object, every field required
         { "soc-levels", "" },
@@ -212,7 +275,8 @@ public sealed class HttpRenaultClientTests : IDisposable
         { "soc-levels", "[]" },
         { "soc-levels", "15" },
         { "soc-levels", "{}" },
-        { "soc-levels", Envelope("""{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": 80}""") },
+        { "soc-levels", Envelope(
+            """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": 80}""") },
         { "soc-levels", """{"socMin": 15, "socTarget": 80}""" },
         { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socTarget": 80}""" },
         { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": null}""" },
@@ -220,10 +284,38 @@ public sealed class HttpRenaultClientTests : IDisposable
         { "soc-levels", """{"lastEnergyUpdateTimestamp": 1, "socMin": 15, "socTarget": 80}""" },
 
         // hvacStatus is "on" or "off", nothing else
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "pending", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": 1, "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
-        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "1", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""
+            {
+              "internalTemperature": -5.0,
+              "hvacStatus": "pending",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+            """) },
+        { "hvac-status", Envelope("""
+            {
+              "internalTemperature": -5.0,
+              "hvacStatus": "",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+            """) },
+        { "hvac-status", Envelope("""
+            {
+              "internalTemperature": -5.0,
+              "hvacStatus": 1,
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+            """) },
+        { "hvac-status", Envelope("""
+            {
+              "internalTemperature": -5.0,
+              "hvacStatus": "1",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+            """) },
     };
 
     [Theory]
@@ -572,7 +664,18 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Fact]
     public async Task A_status_read_logs_fields_the_app_does_not_read_exactly_as_received()
     {
-        const string Attributes = """{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22+00:00", "newField": [1, 2]}""";
+        const string Attributes = """
+            {
+              "internalTemperature": -5.0,
+              "hvacStatus": "on",
+              "socThreshold": 15.0,
+              "lastUpdateTime": "2026-12-01T06:24:22+00:00",
+              "newField": [
+                1,
+                2
+              ]
+            }
+            """;
         _kamereon.Respond(200, Envelope(Attributes));
 
         await _client.GetHvacStatusAsync(Ct);
@@ -583,7 +686,18 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Theory]
     [InlineData(
         "hvac-status",
-        """{"data": {"id": "VF1AAAAA000000000", "attributes": {"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z"}}}""",
+        """
+        {
+          "data": {
+            "id": "VF1AAAAA000000000",
+            "attributes": {
+              "internalTemperature": -5.0,
+              "hvacStatus": "on",
+              "lastUpdateTime": "2026-12-01T06:24:22Z"
+            }
+          }
+        }
+        """,
         "socThreshold")]
     [InlineData(
         "soc-levels",
@@ -623,7 +737,8 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Fact]
     public async Task A_command_logs_one_line_with_its_request_body_and_the_redacted_response_body()
     {
-        _kamereon.Respond(200, """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
+        _kamereon.Respond(200,
+            """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
 
         await _client.StartHvacAsync(21);
 
@@ -695,7 +810,16 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Fact]
     public async Task A_failure_logs_one_warning_with_the_codes_and_the_redacted_truncated_body()
     {
-        _kamereon.Respond(500, $$"""{"errors":[{"errorCode":"err.tech.500","errorMessage":"car VF1AAAAA000000000 {{new string('x', 3000)}}"}]}""");
+        _kamereon.Respond(500, $$"""
+            {
+              "errors": [
+                {
+                  "errorCode": "err.tech.500",
+                  "errorMessage": "car VF1AAAAA000000000 {{new string('x', 3000)}}"
+                }
+              ]
+            }
+            """);
 
         await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
 

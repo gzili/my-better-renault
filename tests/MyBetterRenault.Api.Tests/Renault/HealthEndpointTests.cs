@@ -115,9 +115,8 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     [InlineData("upstream/gigya/get-jwt.403013.json")]
     public async Task Health_is_unhealthy_auth_required_when_gigya_rejects_the_login_token(string fixture)
     {
-        _factory.WriteRenaultState($$"""
-            { "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }
-            """);
+        _factory.WriteRenaultState(
+            $$"""{ "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }""");
 
         var (status, body) = await GetHealthAsync(_factory);
 
@@ -155,7 +154,16 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     {
         // Error code 0 with a failed HTTP status: Gigya's other errors, as the simulator can give them.
         _factory.WriteRenaultState("""
-            { "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 500, "fixture": "upstream/gigya/get-jwt.json" }] }
+            {
+              "latencyMs": 0,
+              "failNext": [
+                {
+                  "service": "gigya",
+                  "status": 500,
+                  "fixture": "upstream/gigya/get-jwt.json"
+                }
+              ]
+            }
             """);
 
         var (status, body) = await GetHealthAsync(_factory);

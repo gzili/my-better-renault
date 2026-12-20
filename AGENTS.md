@@ -43,7 +43,7 @@ reads work against the real car; the user's real start/stop cycle on the Pi is s
 | `tests/MyBetterRenault.Api.Tests/` | xUnit tests |
 | `tests/FakeRenault/` | Simulated Renault over HTTP for Development and the endpoint tests ([ADR 0010](docs/adr/0010-development-runs-against-a-simulated-renault.md)), with the committed fake credential file |
 | `tests/fixtures/` | HTTP response fixtures with provenance metas (our car's captures, renault-api's under `upstream/`), shared by backend and frontend tests and the simulated car |
-| `scripts/` | `check.ps1`, `deploy.ps1` (and its `deploy.example.json` template) |
+| `scripts/` | `check.ps1`, `format-json.cs` (lays out JSON in C# raw strings, run by `check.ps1`), `deploy.ps1` (and its `deploy.example.json` template) |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | CI: backend, frontend and secret-scanning jobs |
 | `.claude/` | Shared Claude Code permissions (car commands denied), the Prettier hook, preview launch configs |
 

@@ -69,9 +69,11 @@ try {
         Invoke-FormatStep 'backend: format' '*.cs' -Format {
             dotnet format whitespace MyBetterRenault.slnx
             if ($LASTEXITCODE -eq 0) { dotnet format style MyBetterRenault.slnx --no-restore }
+            if ($LASTEXITCODE -eq 0) { dotnet run scripts/format-json.cs }
         } -Verify {
             dotnet format whitespace MyBetterRenault.slnx --verify-no-changes
             if ($LASTEXITCODE -eq 0) { dotnet format style MyBetterRenault.slnx --no-restore --verify-no-changes }
+            if ($LASTEXITCODE -eq 0) { dotnet run scripts/format-json.cs -- --verify }
         }
         $openApiBefore = Get-FileHashOrNull $openApi
         Invoke-Step 'backend: build (warnings are errors; regenerates openapi.json)' {

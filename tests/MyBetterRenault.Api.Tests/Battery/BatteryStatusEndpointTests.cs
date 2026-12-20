@@ -32,7 +32,15 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         JsonAssert.Equal(
-            """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-11-30T14:42:22Z","chargeState":"unplugged","chargeTimeRemaining":null}""",
+            """
+            {
+              "batteryLevel": 85,
+              "rangeKm": 241,
+              "lastUpdateTime": "2026-11-30T14:42:22Z",
+              "chargeState": "unplugged",
+              "chargeTimeRemaining": null
+            }
+            """,
             await response.Content.ReadAsStringAsync(Ct));
     }
 
@@ -40,14 +48,35 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
     public async Task Status_returns_the_charge_state_and_remaining_time_of_a_charging_car()
     {
         _factory.WriteRenaultState(
-            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "reportedAt": "2026-12-12T08:00:00+00:00" } }""");
+            """
+            {
+              "latencyMs": 0,
+              "charge": {
+                "plugStatus": 1,
+                "chargingStatus": 1.0,
+                "chargingRemainingTime": 85,
+                "reportedAt": "2026-12-12T08:00:00+00:00"
+              }
+            }
+            """);
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         JsonAssert.Equal(
-            """{"batteryLevel":85,"rangeKm":241,"lastUpdateTime":"2026-12-12T08:00:00Z","chargeState":"charging","chargeTimeRemaining":{"minutes":85,"reportedAt":"2026-12-12T08:00:00Z"}}""",
+            """
+            {
+              "batteryLevel": 85,
+              "rangeKm": 241,
+              "lastUpdateTime": "2026-12-12T08:00:00Z",
+              "chargeState": "charging",
+              "chargeTimeRemaining": {
+                "minutes": 85,
+                "reportedAt": "2026-12-12T08:00:00Z"
+              }
+            }
+            """,
             await response.Content.ReadAsStringAsync(Ct));
     }
 
@@ -55,7 +84,16 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
     public async Task An_unmapped_charge_state_is_unknown_and_logged_as_a_warning()
     {
         _factory.WriteRenaultState(
-            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": -1.4, "chargingRemainingTime": 0 } }""");
+            """
+            {
+              "latencyMs": 0,
+              "charge": {
+                "plugStatus": 1,
+                "chargingStatus": -1.4,
+                "chargingRemainingTime": 0
+              }
+            }
+            """);
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);

@@ -56,7 +56,8 @@ public sealed class RenaultLoggingTests : IDisposable
         _gigya.Respond(200, TestJwt.GigyaSuccessBody(first));
         _gigya.Respond(200, TestJwt.GigyaSuccessBody(second));
         _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
-        _kamereon.Respond(200, """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
+        _kamereon.Respond(200,
+            """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
         _kamereon.RespondFixture("kamereon/hvac-status.on.json");
         _kamereon.RespondFixture("kamereon/soc-levels.json");
         _kamereon.Respond(200, "not json VF1AAAAA000000000");
@@ -79,7 +80,16 @@ public sealed class RenaultLoggingTests : IDisposable
     {
         var jwt = TestJwt.Create(JwtIssuedAt, JwtIssuedAt + 900);
         _gigya.Respond(200, TestJwt.GigyaSuccessBody(jwt));
-        _kamereon.Respond(500, """{"errors":[{"errorCode":"err.tech.500","errorMessage":"/accounts/ACCOUNT_ID/cars/VF1AAAAA000000000"}]}""");
+        _kamereon.Respond(500, """
+            {
+              "errors": [
+                {
+                  "errorCode": "err.tech.500",
+                  "errorMessage": "/accounts/ACCOUNT_ID/cars/VF1AAAAA000000000"
+                }
+              ]
+            }
+            """);
         _kamereon.Throw(new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (kamereon.example.test:443)"));
         _kamereon.Respond(200, "not json VF1AAAAA000000000");
 
