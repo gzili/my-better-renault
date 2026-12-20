@@ -35,15 +35,17 @@ public sealed class FakeRenaultJwtTests : IAsyncDisposable
         using var response = await _client.SendAsync(_renault.FetchJwtRequest(), Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!.AsObject();
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        var body = JsonNode.Parse(text)!.AsObject();
         var jwt = body["id_token"]!.GetValue<string>();
         Assert.Equal(3, jwt.Split('.').Length);
         Assert.NotEqual("sample-jwt-token", jwt);
         Assert.Equal(0, body["errorCode"]!.GetValue<int>());
 
+        // Only id_token differs from renault-api's success fixture.
         var expected = JsonNode.Parse(Fixtures.Read("upstream/gigya/get-jwt.json"))!.AsObject();
         expected["id_token"] = jwt;
-        Assert.True(JsonNode.DeepEquals(expected, body), "Only id_token differs from renault-api's success fixture.");
+        JsonAssert.Equal(expected.ToJsonString(), text);
     }
 
     [Fact]

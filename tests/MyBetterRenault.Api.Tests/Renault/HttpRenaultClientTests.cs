@@ -99,7 +99,7 @@ public sealed class HttpRenaultClientTests : IDisposable
         var request = Assert.Single(_kamereon.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
         Assert.Equal($"{Base}/v1/cars/VF1AAAAA000000000/actions/hvac-start?country=FR", request.Uri.ToString());
-        Assert.Equal(StopBody, request.Body);
+        JsonAssert.Equal(StopBody, request.Body);
         AssertKamereonHeaders(request, FakeJwtSource.Jwt(1));
     }
 
@@ -414,7 +414,7 @@ public sealed class HttpRenaultClientTests : IDisposable
         await Task.WhenAll(start, stop);
 
         Assert.Equal(2, _kamereon.Requests.Count);
-        Assert.Equal(StopBody, _kamereon.Requests[1].Body);
+        JsonAssert.Equal(StopBody, _kamereon.Requests[1].Body);
     }
 
     [Fact]

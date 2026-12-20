@@ -95,5 +95,6 @@ xUnit v3, plain `Assert` — no FluentAssertions, no Shouldly.
 | Simulated Renault | `tests/FakeRenault`: contract strictness, JWT issuing and expiry, state, queued failures (`SimulatedRenault/`) | `FakeRenaultFactory` hosts it in-process with a temporary state file and a `FakeTimeProvider` |
 
 - `ApiFactory` runs the app in the `Testing` environment (no Development or local settings) with the simulator's fake credential file; no test may use the real file or reach Renault.
+- Compare JSON bodies with `JsonAssert.Equal`. Use `Assert.Equal` only where the exact text matters: logged and redacted bodies, captures served byte for byte, and numbers sent to Renault, which must stay integers (`JsonAssert` treats `21.0` and `21` as equal).
 - Every wait on a signal or on a fake-clock outcome has a real-time limit (`WaitAsync(Guard, Ct)`), so a regression fails the test instead of hanging the run.
 - Test names describe behaviour (`Status_passes_internal_temperature_through`), never contain real data.

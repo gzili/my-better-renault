@@ -27,7 +27,7 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(
+        JsonAssert.Equal(
             """{"reserveLevel":15,"chargeLimit":80,"lastUpdateTime":"2026-12-07T20:31:44Z"}""",
             await response.Content.ReadAsStringAsync(Ct));
     }
@@ -46,7 +46,7 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync(Ct));
         using var after = await client.GetAsync(LevelsUri, Ct);
-        Assert.Equal(
+        JsonAssert.Equal(
             $$"""{"reserveLevel":{{reserveLevel}},"chargeLimit":{{chargeLimit}},"lastUpdateTime":"2026-12-12T08:00:00Z"}""",
             await after.Content.ReadAsStringAsync(Ct));
     }

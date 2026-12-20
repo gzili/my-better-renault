@@ -437,7 +437,7 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     private static async Task AssertLevelsAsync(HttpResponseMessage response, string timestamp, int socMin, int socTarget)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(
+        JsonAssert.Equal(
             $$"""{"lastEnergyUpdateTimestamp":"{{timestamp}}","socMin":{{socMin}},"socTarget":{{socTarget}}}""",
             await response.Content.ReadAsStringAsync(Ct));
     }

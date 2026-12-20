@@ -31,7 +31,7 @@ public sealed class HealthEndpointTests : IAsyncDisposable
         var (status, body) = await GetHealthAsync(_factory);
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal("""{"status":"Healthy","target":"simulated","code":null,"reason":null}""", body);
+        JsonAssert.Equal("""{"status":"Healthy","target":"simulated","code":null,"reason":null}""", body);
         Assert.Single(_factory.GigyaRequests);
         Assert.Empty(_factory.KamereonRequests);
     }
@@ -174,7 +174,7 @@ public sealed class HealthEndpointTests : IAsyncDisposable
         var (status, body) = await GetHealthAsync(factory);
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal("""{"status":"Healthy","target":"real","code":null,"reason":null}""", body);
+        JsonAssert.Equal("""{"status":"Healthy","target":"real","code":null,"reason":null}""", body);
         AssertNoCredentialValues(body);
     }
 

@@ -36,7 +36,7 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(expectedJson, await response.Content.ReadAsStringAsync(Ct));
+        JsonAssert.Equal(expectedJson, await response.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]
