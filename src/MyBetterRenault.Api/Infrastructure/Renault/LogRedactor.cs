@@ -12,7 +12,7 @@ internal static partial class LogRedactor
 
     public static string Redact(string text)
     {
-        text = QuotedSensitiveValue().Replace(text, $"${{prefix}}${{quote}}{Redacted}${{quote}}");
+        text = JsonSensitiveValue().Replace(text, Redacted);
         text = SensitiveKeyValue().Replace(text, $"${{key}}={Redacted}");
         text = JwtLike().Replace(text, "[JWT]");
         text = GigyaToken().Replace(text, "[TOKEN]");
@@ -28,11 +28,10 @@ internal static partial class LogRedactor
         return redacted.Length <= maxLength ? redacted : string.Concat(redacted.AsSpan(0, maxLength), "…");
     }
 
-    // "key": "value" (JSON) and 'key': 'value' (Python reprs in tracebacks).
     [GeneratedRegex(
-        """(?<prefix>(?<kq>["'])(?:accountId|login_token|id_token|cookie|password)\k<kq>\s*:\s*)(?<quote>["'])(?:\\.|[^\\])*?\k<quote>""",
+        """(?<="(?:accountId|login_token|id_token|cookie|password)"\s*:\s*")(?:\\.|[^"\\])*""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex QuotedSensitiveValue();
+    private static partial Regex JsonSensitiveValue();
 
     [GeneratedRegex(
         """\b(?<key>accountId|login_token|id_token|cookie|password)=[^\s&;,'"]+""",

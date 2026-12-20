@@ -73,14 +73,14 @@ public sealed class LogRedactorTests
     [InlineData("""{"accountId": "abc123", "x": 1}""", """{"accountId": "[REDACTED]", "x": 1}""")]
     [InlineData("""{"login_token":"abc"}""", """{"login_token":"[REDACTED]"}""")]
     [InlineData("""{"password": "with \"quotes\" inside"}""", """{"password": "[REDACTED]"}""")]
-    [InlineData("{'id_token': 'abc', 'cookie': 'xyz'}", "{'id_token': '[REDACTED]', 'cookie': '[REDACTED]'}")]
-    public void Redacts_sensitive_quoted_json_and_python_values(string input, string expected) =>
+    [InlineData("""{"id_token": "abc", "cookie": "xyz"}""", """{"id_token": "[REDACTED]", "cookie": "[REDACTED]"}""")]
+    [InlineData("""{"password": "cut off""", """{"password": "[REDACTED]""")]
+    public void Redacts_sensitive_json_values(string input, string expected) =>
         Assert.Equal(expected, LogRedactor.Redact(input));
 
     [Theory]
     [InlineData("request 3f2b8c1e-9a4d-4c5b-8e7f-0a1b2c3d4e5f failed")] // request IDs are useful
     [InlineData("apikey=3_fakePublicApiKey")] // Gigya apikey is public (in the library source)
-    [InlineData("Traceback (most recent call last):\n  File \"cli.py\", line 12\nKeyError: 'data'")]
     [InlineData("")]
     public void Keeps_non_sensitive_text(string input) =>
         Assert.Equal(input, LogRedactor.Redact(input));
