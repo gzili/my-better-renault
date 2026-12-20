@@ -29,7 +29,8 @@ public sealed class LogRedactorTests
 
         Assert.Equal(
             "GET https://example.invalid/commerce/v1/accounts/[REDACTED]/kamereon/kca/car-adapter/v1/cars/[REDACTED]/hvac-status failed",
-            LogRedactor.Redact(input));
+            LogRedactor.Redact(input)
+        );
     }
 
     [Fact]
@@ -82,8 +83,7 @@ public sealed class LogRedactorTests
     [InlineData("request 3f2b8c1e-9a4d-4c5b-8e7f-0a1b2c3d4e5f failed")] // request IDs are useful
     [InlineData("apikey=3_fakePublicApiKey")] // Gigya apikey is public (in the library source)
     [InlineData("")]
-    public void Keeps_non_sensitive_text(string input) =>
-        Assert.Equal(input, LogRedactor.Redact(input));
+    public void Keeps_non_sensitive_text(string input) => Assert.Equal(input, LogRedactor.Redact(input));
 
     [Fact]
     public void Truncates_after_redacting()

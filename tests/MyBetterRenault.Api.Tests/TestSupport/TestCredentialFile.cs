@@ -18,7 +18,10 @@ internal sealed class TestCredentialFile : IDisposable
     public const string AccountId = "ACCOUNT_ID";
     public const string Vin = "VF1AAAAA000000000";
 
-    private readonly string _directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mbr-credentials-" + Guid.NewGuid().ToString("N"));
+    private readonly string _directory = System.IO.Path.Combine(
+        System.IO.Path.GetTempPath(),
+        "mbr-credentials-" + Guid.NewGuid().ToString("N")
+    );
 
     public TestCredentialFile()
     {
@@ -30,22 +33,24 @@ internal sealed class TestCredentialFile : IDisposable
     public string Path { get; }
 
     /// <summary>Every key the CLI writes that the app reads, plus some it must ignore.</summary>
-    public static JsonObject Valid() => new()
-    {
-        ["locale"] = "fr_FR",
-        ["gigya-root-url"] = GigyaRootUrl,
-        ["gigya-api-key"] = GigyaApiKey,
-        ["kamereon-root-url"] = KamereonRootUrl,
-        ["kamereon-api-key"] = KamereonApiKey,
-        ["country"] = Country,
-        ["gigya_login_token"] = LoginToken,
-        ["gigya_jwt"] = "ignored-cli-jwt",
-        ["gigya_person_id"] = "ignored-person-id",
-        ["accound-id"] = AccountId,
-        ["vin"] = Vin,
-    };
+    public static JsonObject Valid() =>
+        new()
+        {
+            ["locale"] = "fr_FR",
+            ["gigya-root-url"] = GigyaRootUrl,
+            ["gigya-api-key"] = GigyaApiKey,
+            ["kamereon-root-url"] = KamereonRootUrl,
+            ["kamereon-api-key"] = KamereonApiKey,
+            ["country"] = Country,
+            ["gigya_login_token"] = LoginToken,
+            ["gigya_jwt"] = "ignored-cli-jwt",
+            ["gigya_person_id"] = "ignored-person-id",
+            ["accound-id"] = AccountId,
+            ["vin"] = Vin,
+        };
 
-    public void Write(JsonObject content) => WriteRaw(content.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    public void Write(JsonObject content) =>
+        WriteRaw(content.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
     public void WriteRaw(string content) => File.WriteAllText(Path, content);
 

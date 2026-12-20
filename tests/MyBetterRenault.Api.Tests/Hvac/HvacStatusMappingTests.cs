@@ -12,7 +12,9 @@ public sealed class HvacStatusMappingTests
     private static HvacStatusResponse MapFixture(string name)
     {
         var envelope = JsonSerializer.Deserialize<KamereonResponse<HvacStatusAttributes>>(
-            Fixtures.Read(name), KamereonJson.Options);
+            Fixtures.Read(name),
+            KamereonJson.Options
+        );
         Assert.NotNull(envelope);
         return HvacStatusMapping.ToResponse(envelope.Data.Attributes);
     }
@@ -27,8 +29,10 @@ public sealed class HvacStatusMappingTests
                 HvacState.On,
                 new DateTime(2026, 12, 1, 6, 24, 22, DateTimeKind.Utc),
                 InternalTemperature: -5.0,
-                SocThreshold: 15.0),
-            response);
+                SocThreshold: 15.0
+            ),
+            response
+        );
     }
 
     [Fact]
@@ -41,15 +45,18 @@ public sealed class HvacStatusMappingTests
                 HvacState.Off,
                 new DateTime(2026, 11, 30, 14, 6, 31, DateTimeKind.Utc),
                 InternalTemperature: -4.0,
-                SocThreshold: 15.0),
-            response);
+                SocThreshold: 15.0
+            ),
+            response
+        );
     }
 
     [Fact]
     public void Status_passes_internal_temperature_through()
     {
         var response = HvacStatusMapping.ToResponse(
-            new HvacStatusAttributes(-7.0, KamereonHvacStatus.Off, 15.0, LastUpdateTime));
+            new HvacStatusAttributes(-7.0, KamereonHvacStatus.Off, 15.0, LastUpdateTime)
+        );
 
         Assert.Equal(-7.0, response.InternalTemperature);
     }
@@ -68,7 +75,8 @@ public sealed class HvacStatusMappingTests
         var withOffset = new DateTimeOffset(2026, 12, 1, 8, 24, 22, TimeSpan.FromHours(2));
 
         var response = HvacStatusMapping.ToResponse(
-            new HvacStatusAttributes(-5.0, KamereonHvacStatus.On, 15.0, withOffset));
+            new HvacStatusAttributes(-5.0, KamereonHvacStatus.On, 15.0, withOffset)
+        );
 
         Assert.Equal(new DateTime(2026, 12, 1, 6, 24, 22, DateTimeKind.Utc), response.LastUpdateTime);
         Assert.Equal(DateTimeKind.Utc, response.LastUpdateTime.Kind);

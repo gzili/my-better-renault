@@ -60,10 +60,17 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
         Assert.Superset(
             new HashSet<string>
             {
-                "gigya-root-url", "gigya-api-key", "kamereon-root-url", "kamereon-api-key", "country",
-                "gigya_login_token", "accound-id", "vin",
+                "gigya-root-url",
+                "gigya-api-key",
+                "kamereon-root-url",
+                "kamereon-api-key",
+                "country",
+                "gigya_login_token",
+                "accound-id",
+                "vin",
             },
-            keys);
+            keys
+        );
     }
 
     [Theory]
@@ -71,8 +78,11 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":25}}}""")]
     [InlineData(FakeRenaultFactory.StopBody)]
     [InlineData(
-        """{ "data": { "attributes": { "targetTemperature": 21, "action": "start" }, "type": "HvacStart" } }""")]
-    public async Task Command_bodies_of_the_contract_are_accepted_whatever_their_whitespace_and_property_order(string body)
+        """{ "data": { "attributes": { "targetTemperature": 21, "action": "start" }, "type": "HvacStart" } }"""
+    )]
+    public async Task Command_bodies_of_the_contract_are_accepted_whatever_their_whitespace_and_property_order(
+        string body
+    )
     {
         var jwt = await FetchJwtAsync();
 
@@ -112,26 +122,51 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
             "unknown endpoint" => _renault.KamereonRequest(HttpMethod.Get, $"v1/cars/{vin}/charge-mode", jwt),
             "wrong version" => _renault.KamereonRequest(HttpMethod.Get, $"v2/cars/{vin}/hvac-status", jwt),
             "wrong levels version" => _renault.KcmRequest(HttpMethod.Get, $"v2/vehicles/{vin}/ev/soc-levels", jwt),
-            "levels on the car adapter" => _renault.KamereonRequest(HttpMethod.Get, $"v1/cars/{vin}/ev/soc-levels", jwt),
+            "levels on the car adapter" => _renault.KamereonRequest(
+                HttpMethod.Get,
+                $"v1/cars/{vin}/ev/soc-levels",
+                jwt
+            ),
             "wrong levels method" => _renault.KcmRequest(HttpMethod.Put, $"v1/vehicles/{vin}/ev/soc-levels", jwt),
-            "wrong levels VIN" => _renault.KcmRequest(HttpMethod.Get, "v1/vehicles/VF1BBBBB000000000/ev/soc-levels", jwt),
-            "levels read with a body" => _renault.KcmRequest(HttpMethod.Get, $"v1/vehicles/{vin}/ev/soc-levels", jwt, "{}"),
-            "wrong account" => _renault.HvacStatusRequest(jwt).WithUri(
-                $"/commerce/v1/accounts/OTHER_ACCOUNT/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status?country={_renault.Credentials.Country}"),
+            "wrong levels VIN" => _renault.KcmRequest(
+                HttpMethod.Get,
+                "v1/vehicles/VF1BBBBB000000000/ev/soc-levels",
+                jwt
+            ),
+            "levels read with a body" => _renault.KcmRequest(
+                HttpMethod.Get,
+                $"v1/vehicles/{vin}/ev/soc-levels",
+                jwt,
+                "{}"
+            ),
+            "wrong account" => _renault
+                .HvacStatusRequest(jwt)
+                .WithUri(
+                    $"/commerce/v1/accounts/OTHER_ACCOUNT/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status?country={_renault.Credentials.Country}"
+                ),
             "wrong VIN" => _renault.KamereonRequest(HttpMethod.Get, "v1/cars/VF1BBBBB000000000/hvac-status", jwt),
             "wrong method" => _renault.KamereonRequest(HttpMethod.Post, $"v1/cars/{vin}/hvac-status", jwt),
             "no country" => _renault.HvacStatusRequest(jwt).WithQuery(""),
             "wrong country" => _renault.HvacStatusRequest(jwt).WithQuery("?country=XX"),
-            "extra query parameter" => _renault.HvacStatusRequest(jwt).WithQuery($"?country={_renault.Credentials.Country}&locale=fr_FR"),
-            "charset in the content type" => _renault.HvacStatusRequest(jwt).With(r =>
-                r.Content!.Headers.ContentType = MediaTypeHeaderValue.Parse(FakeRenaultFactory.KamereonMediaType + "; charset=utf-8")),
+            "extra query parameter" => _renault
+                .HvacStatusRequest(jwt)
+                .WithQuery($"?country={_renault.Credentials.Country}&locale=fr_FR"),
+            "charset in the content type" => _renault
+                .HvacStatusRequest(jwt)
+                .With(r =>
+                    r.Content!.Headers.ContentType = MediaTypeHeaderValue.Parse(
+                        FakeRenaultFactory.KamereonMediaType + "; charset=utf-8"
+                    )
+                ),
             "no content type" => _renault.HvacStatusRequest(jwt).With(r => r.Content = null),
             "no apikey" => _renault.HvacStatusRequest(jwt).With(r => r.Headers.Remove("apikey")),
-            "wrong apikey" => _renault.HvacStatusRequest(jwt).With(r =>
-            {
-                r.Headers.Remove("apikey");
-                r.Headers.Add("apikey", "other-key");
-            }),
+            "wrong apikey" => _renault
+                .HvacStatusRequest(jwt)
+                .With(r =>
+                {
+                    r.Headers.Remove("apikey");
+                    r.Headers.Add("apikey", "other-key");
+                }),
             "no JWT" => _renault.HvacStatusRequest(jwt).With(r => r.Headers.Remove("x-gigya-id_token")),
             "status with a body" => _renault.KamereonRequest(HttpMethod.Get, $"v1/cars/{vin}/hvac-status", jwt, "{}"),
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
@@ -142,65 +177,33 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
 
     [Theory]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"cancel"}}}""", "hvac-start body")]
-    [InlineData("""
-        {
-          "data": {
-            "type": "HvacStart",
-            "attributes": {
-              "action": "start",
-              "targetTemperature": 17
-            }
-          }
-        }
-        """, "targetTemperature")]
-    [InlineData("""
-        {
-          "data": {
-            "type": "HvacStart",
-            "attributes": {
-              "action": "start",
-              "targetTemperature": 26
-            }
-          }
-        }
-        """, "targetTemperature")]
-    [InlineData("""
-        {
-          "data": {
-            "type": "HvacStart",
-            "attributes": {
-              "action": "start",
-              "targetTemperature": 21.0
-            }
-          }
-        }
-        """, "targetTemperature")]
-    [InlineData("""
-        {
-          "data": {
-            "type": "HvacStart",
-            "attributes": {
-              "action": "start",
-              "targetTemperature": 2.1e1
-            }
-          }
-        }
-        """, "targetTemperature")]
-    [InlineData("""
-        {
-          "data": {
-            "type": "HvacStart",
-            "attributes": {
-              "action": "start",
-              "targetTemperature": "21"
-            }
-          }
-        }
-        """, "targetTemperature")]
+    [InlineData(
+        """{ "data": { "type": "HvacStart", "attributes": { "action": "start", "targetTemperature": 17 } } }""",
+        "targetTemperature"
+    )]
+    [InlineData(
+        """{ "data": { "type": "HvacStart", "attributes": { "action": "start", "targetTemperature": 26 } } }""",
+        "targetTemperature"
+    )]
+    [InlineData(
+        """{ "data": { "type": "HvacStart", "attributes": { "action": "start", "targetTemperature": 21.0 } } }""",
+        "targetTemperature"
+    )]
+    [InlineData(
+        """{ "data": { "type": "HvacStart", "attributes": { "action": "start", "targetTemperature": 2.1e1 } } }""",
+        "targetTemperature"
+    )]
+    [InlineData(
+        """{ "data": { "type": "HvacStart", "attributes": { "action": "start", "targetTemperature": "21" } } }""",
+        "targetTemperature"
+    )]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"start"}}}""", "hvac-start body")]
     [InlineData(
-        """{"data":{"type":"HvacStart","attributes":{"action":"stop","targetTemperature":21}}}""", "hvac-start body")]
-    [InlineData("""
+        """{"data":{"type":"HvacStart","attributes":{"action":"stop","targetTemperature":21}}}""",
+        "hvac-start body"
+    )]
+    [InlineData(
+        """
         {
           "data": {
             "type": "HvacStart",
@@ -210,13 +213,17 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
             }
           }
         }
-        """, "hvac-start body")]
+        """,
+        "hvac-start body"
+    )]
     [InlineData("""{"data":{"type":"ChargingStart","attributes":{"action":"stop"}}}""", "hvac-start body")]
     [InlineData("""{"data":{"attributes":{"action":"stop"}}}""", "hvac-start body")]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop"}},"meta":{}}""", "hvac-start body")]
     [InlineData("""{"data":{"type":"HvacStart","attributes":{"action":"stop"},"id":"guid"}}""", "hvac-start body")]
     [InlineData(
-        """{"data":{"type":"HvacStart","attributes":{"action":"stop"},"type":"HvacStart"}}""", "hvac-start body")]
+        """{"data":{"type":"HvacStart","attributes":{"action":"stop"},"type":"HvacStart"}}""",
+        "hvac-start body"
+    )]
     [InlineData("", "not JSON")]
     public async Task Command_bodies_off_the_contract_are_rejected(string body, string reason)
     {
@@ -228,7 +235,9 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
     [Theory]
     [InlineData("""{"socMin":15,"socTarget":55}""")]
     [InlineData("""{ "socTarget": 100, "socMin": 45 }""")]
-    public async Task Level_bodies_of_the_contract_are_accepted_whatever_their_whitespace_and_property_order(string body)
+    public async Task Level_bodies_of_the_contract_are_accepted_whatever_their_whitespace_and_property_order(
+        string body
+    )
     {
         var jwt = await FetchJwtAsync();
 
@@ -274,8 +283,12 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
         var request = rule switch
         {
             "GET" => _renault.FetchJwtRequest().With(r => r.Method = HttpMethod.Get),
-            "query" => _renault.FetchJwtRequest().WithUri("/accounts.getJWT?ApiKey=" + _renault.Credentials.GigyaApiKey),
-            "JSON body" => _renault.FetchJwtRequest().With(r => r.Content = new StringContent("{}", Encoding.UTF8, "application/json")),
+            "query" => _renault
+                .FetchJwtRequest()
+                .WithUri("/accounts.getJWT?ApiKey=" + _renault.Credentials.GigyaApiKey),
+            "JSON body" => _renault
+                .FetchJwtRequest()
+                .With(r => r.Content = new StringContent("{}", Encoding.UTF8, "application/json")),
             "wrong ApiKey" => _renault.FetchJwtRequest(Replace(form, "ApiKey", "other-key")),
             "wrong login_token" => _renault.FetchJwtRequest(Replace(form, "login_token", "other-token")),
             "no fields" => _renault.FetchJwtRequest(form.Where(field => field.Key != "fields")),
@@ -290,8 +303,10 @@ public sealed class FakeRenaultContractTests : IAsyncDisposable
     }
 
     private static IEnumerable<KeyValuePair<string, string>> Replace(
-        IEnumerable<KeyValuePair<string, string>> form, string name, string value) =>
-        form.Select(field => field.Key == name ? new KeyValuePair<string, string>(name, value) : field);
+        IEnumerable<KeyValuePair<string, string>> form,
+        string name,
+        string value
+    ) => form.Select(field => field.Key == name ? new KeyValuePair<string, string>(name, value) : field);
 
     private async Task AssertRejectedAsync(HttpRequestMessage request, string reason)
     {

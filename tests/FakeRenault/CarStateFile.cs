@@ -55,7 +55,8 @@ public sealed class CarStateFile(string path, FixtureStore fixtures) : IDisposab
 
         try
         {
-            state = JsonSerializer.Deserialize<CarState>(json, JsonOptions) ?? throw new JsonException("The state is null.");
+            state = JsonSerializer.Deserialize<CarState>(json, JsonOptions)
+                ?? throw new JsonException("The state is null.");
         }
         catch (JsonException ex)
         {

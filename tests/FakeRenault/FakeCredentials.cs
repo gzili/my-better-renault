@@ -14,7 +14,8 @@ public sealed record FakeCredentials(
     string Country,
     string LoginToken,
     string AccountId,
-    string Vin)
+    string Vin
+)
 {
     public static FakeCredentials Load(string path)
     {
@@ -26,7 +27,10 @@ public sealed record FakeCredentials(
         }
         catch (Exception ex) when (ex is IOException or JsonException)
         {
-            throw new InvalidOperationException($"FakeRenault: cannot read the credential file {path}: {ex.Message}", ex);
+            throw new InvalidOperationException(
+                $"FakeRenault: cannot read the credential file {path}: {ex.Message}",
+                ex
+            );
         }
 
         string Get(string key) =>
@@ -42,6 +46,7 @@ public sealed record FakeCredentials(
             Country: Get("country"),
             LoginToken: Get("gigya_login_token"),
             AccountId: Get("accound-id"), // sic: renault-api's key
-            Vin: Get("vin"));
+            Vin: Get("vin")
+        );
     }
 }

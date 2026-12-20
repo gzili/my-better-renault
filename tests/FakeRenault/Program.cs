@@ -20,7 +20,9 @@ public sealed partial class Program
         builder.Services.AddSingleton(services => FakeCredentials.Load(PathSetting(services, "CredentialFile")));
         builder.Services.AddSingleton(services => new FixtureStore(PathSetting(services, "FixturesDirectory")));
         builder.Services.AddSingleton(services => new CarStateFile(
-            PathSetting(services, "StateFile"), services.GetRequiredService<FixtureStore>()));
+            PathSetting(services, "StateFile"),
+            services.GetRequiredService<FixtureStore>()
+        ));
         builder.Services.AddSingleton<JwtIssuer>();
         builder.Services.AddSingleton<Simulator>();
 

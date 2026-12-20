@@ -20,7 +20,13 @@ internal sealed class CredentialFile(string path)
     // The CLI's own key names, "accound-id" misspelling included.
     private static readonly string[] SettingsKeys =
     [
-        "gigya-root-url", "gigya-api-key", "kamereon-root-url", "kamereon-api-key", "country", "accound-id", "vin",
+        "gigya-root-url",
+        "gigya-api-key",
+        "kamereon-root-url",
+        "kamereon-api-key",
+        "country",
+        "accound-id",
+        "vin",
     ];
 
     private static readonly string[] UrlKeys = ["gigya-root-url", "kamereon-root-url"];
@@ -76,7 +82,8 @@ internal sealed class CredentialFile(string path)
                 throw NotConfigured($"The Renault credential file '{path}' is not a JSON object.");
             }
 
-            values = document.RootElement.EnumerateObject()
+            values = document
+                .RootElement.EnumerateObject()
                 .Where(property => property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() != "")
                 .GroupBy(property => property.Name, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.Last().Value.GetString()!, StringComparer.Ordinal);
@@ -90,21 +97,28 @@ internal sealed class CredentialFile(string path)
         if (missing.Count > 0)
         {
             throw NotConfigured(
-                $"The Renault credential file '{path}' lacks {string.Join(", ", missing)} (or has an empty or non-string value).");
+                $"The Renault credential file '{path}' lacks {string.Join(", ", missing)} (or has an empty or non-string value)."
+            );
         }
 
         var badUrls = UrlKeys
-            .Where(key => !Uri.TryCreate(values[key], UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            .Where(key =>
+                !Uri.TryCreate(values[key], UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
+            )
             .ToList();
         if (badUrls.Count > 0)
         {
-            throw NotConfigured($"The Renault credential file '{path}' has no absolute HTTP URL in {string.Join(", ", badUrls)}.");
+            throw NotConfigured(
+                $"The Renault credential file '{path}' has no absolute HTTP URL in {string.Join(", ", badUrls)}."
+            );
         }
 
         if (!values.TryGetValue(LoginTokenKey, out var loginToken))
         {
             throw new RenaultException(
-                ApiErrorCodes.AuthRequired, $"The Renault credential file '{path}' has no {LoginTokenKey}: run renault-api login.");
+                ApiErrorCodes.AuthRequired,
+                $"The Renault credential file '{path}' has no {LoginTokenKey}: run renault-api login."
+            );
         }
 
         return new RenaultCredentials(
@@ -115,7 +129,8 @@ internal sealed class CredentialFile(string path)
             values["country"],
             loginToken,
             values["accound-id"],
-            values["vin"]);
+            values["vin"]
+        );
     }
 
     private static RenaultException NotConfigured(string message) => new(ApiErrorCodes.RenaultNotConfigured, message);
@@ -132,7 +147,8 @@ internal sealed record RenaultCredentials(
     string Country,
     string LoginToken,
     string AccountId,
-    string Vin)
+    string Vin
+)
 {
     // A record's generated ToString prints every value; this one may end up in a log by accident.
     public override string ToString() => nameof(RenaultCredentials);

@@ -8,7 +8,8 @@ internal sealed record HvacStatusAttributes(
     double InternalTemperature,
     KamereonHvacStatus HvacStatus,
     double SocThreshold,
-    DateTimeOffset LastUpdateTime);
+    DateTimeOffset LastUpdateTime
+);
 
 internal enum KamereonHvacStatus
 {

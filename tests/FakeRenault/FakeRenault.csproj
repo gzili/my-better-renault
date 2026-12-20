@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
     <RootNamespace>FakeRenault</RootNamespace>
     <IsPackable>false</IsPackable>
@@ -11,7 +10,10 @@
     test project that hosts the simulator, next to the API's own appsettings.json.
   -->
   <ItemGroup>
-    <Content Update="appsettings.json;fake-credentials.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <Content
+      Update="appsettings.json;fake-credentials.json"
+      CopyToOutputDirectory="Never"
+      CopyToPublishDirectory="Never"
+    />
   </ItemGroup>
-
 </Project>

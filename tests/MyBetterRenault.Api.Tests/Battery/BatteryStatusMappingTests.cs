@@ -24,7 +24,9 @@ public sealed class BatteryStatusMappingTests
     private BatteryStatusResponse MapFixture(string name)
     {
         var envelope = JsonSerializer.Deserialize<KamereonResponse<BatteryStatusAttributes>>(
-            Fixtures.Read(name), KamereonJson.Options);
+            Fixtures.Read(name),
+            KamereonJson.Options
+        );
         Assert.NotNull(envelope);
         return _mapping.ToResponse(envelope.Data.Attributes);
     }
@@ -35,7 +37,8 @@ public sealed class BatteryStatusMappingTests
     {
         var attributes = JsonSerializer.Deserialize<BatteryStatusAttributes>(
             $$"""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241{{chargeMembers}}}""",
-            KamereonJson.Options);
+            KamereonJson.Options
+        );
         Assert.NotNull(attributes);
         return _mapping.ToResponse(attributes);
     }
@@ -51,8 +54,10 @@ public sealed class BatteryStatusMappingTests
                 RangeKm: 241,
                 LastUpdateTime: new DateTime(2026, 11, 30, 14, 42, 22, DateTimeKind.Utc),
                 ChargeState: ChargeState.Unplugged,
-                ChargeTimeRemaining: null),
-            response);
+                ChargeTimeRemaining: null
+            ),
+            response
+        );
     }
 
     [Fact]
@@ -66,8 +71,10 @@ public sealed class BatteryStatusMappingTests
                 RangeKm: 275,
                 LastUpdateTime: new DateTime(2026, 11, 30, 9, 3, 14, DateTimeKind.Utc),
                 ChargeState: ChargeState.Complete,
-                ChargeTimeRemaining: null),
-            response);
+                ChargeTimeRemaining: null
+            ),
+            response
+        );
     }
 
     [Fact]
@@ -78,8 +85,12 @@ public sealed class BatteryStatusMappingTests
 
         Assert.Equal(ChargeState.Charging, response.ChargeState);
         Assert.Equal(
-            new BatteryStatusResponse.ChargeTimeRemainingObject(Minutes: 145, ReportedAt: new DateTime(2020, 1, 12, 21, 40, 16, DateTimeKind.Utc)),
-            response.ChargeTimeRemaining);
+            new BatteryStatusResponse.ChargeTimeRemainingObject(
+                Minutes: 145,
+                ReportedAt: new DateTime(2020, 1, 12, 21, 40, 16, DateTimeKind.Utc)
+            ),
+            response.ChargeTimeRemaining
+        );
     }
 
     [Fact]
@@ -119,20 +130,23 @@ public sealed class BatteryStatusMappingTests
     }
 
     // State names, not ChargeState values: the enum is internal and theory parameters are public.
-    public static TheoryData<string, string> PluggedInStates => new()
-    {
-        { "1.0", nameof(ChargeState.Charging) },
-        { "0.2", nameof(ChargeState.Complete) },
-        { "0.1", nameof(ChargeState.Scheduled) },
-        { "0.0", nameof(ChargeState.NotCharging) },
-        { "-1.0", nameof(ChargeState.Problem) },
-    };
+    public static TheoryData<string, string> PluggedInStates =>
+        new()
+        {
+            { "1.0", nameof(ChargeState.Charging) },
+            { "0.2", nameof(ChargeState.Complete) },
+            { "0.1", nameof(ChargeState.Scheduled) },
+            { "0.0", nameof(ChargeState.NotCharging) },
+            { "-1.0", nameof(ChargeState.Problem) },
+        };
 
     [Theory]
     [MemberData(nameof(PluggedInStates))]
     public void Plugged_in_charging_status_maps_to_its_charge_state(string chargingStatus, string expected)
     {
-        var response = MapCharge($""", "plugStatus": 1, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 30""");
+        var response = MapCharge(
+            $""", "plugStatus": 1, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 30"""
+        );
 
         Assert.Equal(Enum.Parse<ChargeState>(expected), response.ChargeState);
         Assert.Empty(_logger.Collector.GetSnapshot());
@@ -146,7 +160,9 @@ public sealed class BatteryStatusMappingTests
     [InlineData("null")]
     public void Unplugged_wins_whatever_the_charging_status(string chargingStatus)
     {
-        var response = MapCharge($""", "plugStatus": 0, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 30""");
+        var response = MapCharge(
+            $""", "plugStatus": 0, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 30"""
+        );
 
         Assert.Equal(ChargeState.Unplugged, response.ChargeState);
         Assert.Null(response.ChargeTimeRemaining);
@@ -158,30 +174,33 @@ public sealed class BatteryStatusMappingTests
     [InlineData("null")]
     public void A_plug_error_is_a_problem_whatever_the_charging_status(string chargingStatus)
     {
-        var response = MapCharge($""", "plugStatus": -1, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 0""");
+        var response = MapCharge(
+            $""", "plugStatus": -1, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 0"""
+        );
 
         Assert.Equal(ChargeState.Problem, response.ChargeState);
     }
 
-    public static TheoryData<string> UnmappedChargeFields => new()
-    {
-        // Known codes, not observed on our car: waiting for current, flap open, V2L, unavailable
-        """, "plugStatus": 1, "chargingStatus": 0.3""",
-        """, "plugStatus": 1, "chargingStatus": 0.4""",
-        """, "plugStatus": 1, "chargingStatus": -1.4""",
-        """, "plugStatus": 1, "chargingStatus": -1.1""",
-        // Plug state unknown
-        """, "plugStatus": -2147483648, "chargingStatus": 0.0""",
-        // Codes nobody has documented
-        """, "plugStatus": 1, "chargingStatus": 0.7""",
-        """, "plugStatus": 2, "chargingStatus": 1.0""",
-        // Missing or null
-        """, "plugStatus": 1""",
-        """, "chargingStatus": 1.0""",
-        """, "plugStatus": 1, "chargingStatus": null""",
-        """, "plugStatus": null, "chargingStatus": 1.0""",
-        "",
-    };
+    public static TheoryData<string> UnmappedChargeFields =>
+        new()
+        {
+            // Known codes, not observed on our car: waiting for current, flap open, V2L, unavailable
+            """, "plugStatus": 1, "chargingStatus": 0.3""",
+            """, "plugStatus": 1, "chargingStatus": 0.4""",
+            """, "plugStatus": 1, "chargingStatus": -1.4""",
+            """, "plugStatus": 1, "chargingStatus": -1.1""",
+            // Plug state unknown
+            """, "plugStatus": -2147483648, "chargingStatus": 0.0""",
+            // Codes nobody has documented
+            """, "plugStatus": 1, "chargingStatus": 0.7""",
+            """, "plugStatus": 2, "chargingStatus": 1.0""",
+            // Missing or null
+            """, "plugStatus": 1""",
+            """, "chargingStatus": 1.0""",
+            """, "plugStatus": 1, "chargingStatus": null""",
+            """, "plugStatus": null, "chargingStatus": 1.0""",
+            "",
+        };
 
     [Theory]
     [MemberData(nameof(UnmappedChargeFields))]
@@ -220,11 +239,16 @@ public sealed class BatteryStatusMappingTests
     public void Charging_passes_the_remaining_time_through_with_its_own_update_time()
     {
         var response = MapCharge(
-            """, "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "chargingRemainingTimeLastUpdateDateTime": "2026-11-30T13:00:00Z" """);
+            """, "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "chargingRemainingTimeLastUpdateDateTime": "2026-11-30T13:00:00Z" """
+        );
 
         Assert.Equal(
-            new BatteryStatusResponse.ChargeTimeRemainingObject(Minutes: 85, ReportedAt: new DateTime(2026, 11, 30, 13, 0, 0, DateTimeKind.Utc)),
-            response.ChargeTimeRemaining);
+            new BatteryStatusResponse.ChargeTimeRemainingObject(
+                Minutes: 85,
+                ReportedAt: new DateTime(2026, 11, 30, 13, 0, 0, DateTimeKind.Utc)
+            ),
+            response.ChargeTimeRemaining
+        );
         Assert.Equal(DateTimeKind.Utc, response.ChargeTimeRemaining?.ReportedAt.Kind);
     }
 
@@ -232,7 +256,8 @@ public sealed class BatteryStatusMappingTests
     public void Charging_converts_a_remaining_time_update_time_with_offset_to_utc()
     {
         var response = MapCharge(
-            """, "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "chargingRemainingTimeLastUpdateDateTime": "2026-11-30T15:00:00+02:00" """);
+            """, "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "chargingRemainingTimeLastUpdateDateTime": "2026-11-30T15:00:00+02:00" """
+        );
 
         Assert.Equal(new DateTime(2026, 11, 30, 13, 0, 0, DateTimeKind.Utc), response.ChargeTimeRemaining?.ReportedAt);
     }
@@ -240,11 +265,18 @@ public sealed class BatteryStatusMappingTests
     [Theory]
     [InlineData("")]
     [InlineData(""", "chargingRemainingTimeLastUpdateDateTime": null""")]
-    public void Charging_remaining_time_is_reported_at_the_timestamp_without_its_own_update_time(string updateTimeMember)
+    public void Charging_remaining_time_is_reported_at_the_timestamp_without_its_own_update_time(
+        string updateTimeMember
+    )
     {
-        var response = MapCharge($""", "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85{updateTimeMember}""");
+        var response = MapCharge(
+            $""", "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85{updateTimeMember}"""
+        );
 
-        Assert.Equal(new DateTime(2026, 11, 30, 14, 42, 22, DateTimeKind.Utc), response.ChargeTimeRemaining?.ReportedAt);
+        Assert.Equal(
+            new DateTime(2026, 11, 30, 14, 42, 22, DateTimeKind.Utc),
+            response.ChargeTimeRemaining?.ReportedAt
+        );
         Assert.Empty(_logger.Collector.GetSnapshot());
     }
 
@@ -268,7 +300,9 @@ public sealed class BatteryStatusMappingTests
     public void Only_charging_has_a_remaining_time(string chargingStatus)
     {
         // The remaining time outlives the charge: the charge-ended capture still says 2 minutes.
-        var response = MapCharge($""", "plugStatus": 1, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 2""");
+        var response = MapCharge(
+            $""", "plugStatus": 1, "chargingStatus": {chargingStatus}, "chargingRemainingTime": 2"""
+        );
 
         Assert.Null(response.ChargeTimeRemaining);
     }

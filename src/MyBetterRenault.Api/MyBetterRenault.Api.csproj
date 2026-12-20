@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
     <RootNamespace>MyBetterRenault.Api</RootNamespace>
     <!-- 1 GB RAM on the Pi: workstation GC keeps the heap small. -->
@@ -52,10 +51,12 @@
     <ItemGroup>
       <_SpaDistFile Include="$(SpaRoot)dist/**" />
     </ItemGroup>
-    <Copy SourceFiles="@(_SpaDistFile)" DestinationFiles="@(_SpaDistFile->'$(MSBuildProjectDirectory)/wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy
+      SourceFiles="@(_SpaDistFile)"
+      DestinationFiles="@(_SpaDistFile->'$(MSBuildProjectDirectory)/wwwroot/%(RecursiveDir)%(Filename)%(Extension)')"
+    />
     <ItemGroup>
       <Content Include="wwwroot/**" />
     </ItemGroup>
   </Target>
-
 </Project>

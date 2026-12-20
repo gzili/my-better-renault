@@ -24,10 +24,15 @@ public sealed class FixtureStore(string root)
         response = new FixtureResponse(0, "");
         problem = "";
         var path = Path.GetFullPath(Path.Combine(_root, name));
-        if (Path.IsPathRooted(name) || !path.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            || !name.EndsWith(".json", StringComparison.Ordinal) || name.EndsWith(MetaSuffix, StringComparison.Ordinal))
+        if (
+            Path.IsPathRooted(name)
+            || !path.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            || !name.EndsWith(".json", StringComparison.Ordinal)
+            || name.EndsWith(MetaSuffix, StringComparison.Ordinal)
+        )
         {
-            problem = $"fixture \"{name}\" must be a body's path relative to tests/fixtures, such as \"upstream/kamereon/unauthorized.json\".";
+            problem =
+                $"fixture \"{name}\" must be a body's path relative to tests/fixtures, such as \"upstream/kamereon/unauthorized.json\".";
             return false;
         }
 
@@ -50,7 +55,8 @@ public sealed class FixtureStore(string root)
         }
         else if (status is { } chosen && chosen != recorded.GetInt32())
         {
-            problem = $"fixture \"{name}\" was captured with status {recorded.GetInt32()}; it can't be served as {chosen}.";
+            problem =
+                $"fixture \"{name}\" was captured with status {recorded.GetInt32()}; it can't be served as {chosen}.";
             return false;
         }
 

@@ -7,8 +7,7 @@ public sealed class FixtureMetaTests : IDisposable
     private const string CarMeta =
         """{ "source": "car", "status": 200, "capturedAt": "2026-12-01", "capturedWith": "renault-api CLI 0.6.3" }""";
 
-    private const string UpstreamMeta =
-        """
+    private const string UpstreamMeta = """
         {
           "source": "upstream",
           "status": null,
@@ -65,27 +64,20 @@ public sealed class FixtureMetaTests : IDisposable
     [InlineData("""{ "status": 200, "capturedAt": "2026-12-01", "capturedWith": "x" }""", "\"source\" must be")]
     [InlineData("""{ "source": "made-up", "status": 200 }""", "\"source\" must be")]
     [InlineData("""{ "source": "car", "capturedAt": "2026-12-01", "capturedWith": "x" }""", "\"status\" must be")]
-    [InlineData("""
-        {
-          "source": "car",
-          "status": null,
-          "capturedAt": "2026-12-01",
-          "capturedWith": "x"
-        }
-        """, "\"status\" must be")]
+    [InlineData(
+        """{ "source": "car", "status": null, "capturedAt": "2026-12-01", "capturedWith": "x" }""",
+        "\"status\" must be"
+    )]
     [InlineData("""{ "source": "car", "status": 200, "capturedWith": "x" }""", "\"capturedAt\" must be")]
     [InlineData(
-        """{ "source": "car", "status": 200, "capturedAt": "1 Dec", "capturedWith": "x" }""", "\"capturedAt\" must be")]
+        """{ "source": "car", "status": 200, "capturedAt": "1 Dec", "capturedWith": "x" }""",
+        "\"capturedAt\" must be"
+    )]
     [InlineData("""{ "source": "car", "status": 200, "capturedAt": "2026-12-01" }""", "\"capturedWith\" must")]
-    [InlineData("""
-        {
-          "source": "car",
-          "status": 200,
-          "capturedAt": "2026-12-01",
-          "capturedWith": "x",
-          "exitCode": 0
-        }
-        """, "unknown key \"exitCode\"")]
+    [InlineData(
+        """{ "source": "car", "status": 200, "capturedAt": "2026-12-01", "capturedWith": "x", "exitCode": 0 }""",
+        "unknown key \"exitCode\""
+    )]
     [InlineData("""not json""", "not valid JSON")]
     [InlineData("""[]""", "must be a JSON object")]
     public void Invalid_car_meta_is_reported(string meta, string expected) =>
@@ -93,37 +85,47 @@ public sealed class FixtureMetaTests : IDisposable
 
     [Theory]
     [InlineData(
-        """{ "source": "upstream", "upstream": { "version": "0.6.3", "path": "p" } }""", "\"status\" must be present")]
-    [InlineData("""
-        {
-          "source": "upstream",
-          "status": "403",
-          "upstream": {
-            "version": "0.6.3",
-            "path": "p"
-          }
-        }
-        """, "\"status\" must be present")]
+        """{ "source": "upstream", "upstream": { "version": "0.6.3", "path": "p" } }""",
+        "\"status\" must be present"
+    )]
+    [InlineData(
+        """{ "source": "upstream", "status": "403", "upstream": { "version": "0.6.3", "path": "p" } }""",
+        "\"status\" must be present"
+    )]
     [InlineData("""{ "source": "upstream", "status": null }""", "\"upstream\" must hold")]
     [InlineData("""{ "source": "upstream", "status": null, "upstream": { "path": "p" } }""", "\"upstream\" must hold")]
     [InlineData(
-        """{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3" } }""", "\"upstream\" must hold")]
+        """{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3" } }""",
+        "\"upstream\" must hold"
+    )]
     public void Invalid_upstream_meta_is_reported(string meta, string expected) =>
-        Assert.Contains(expected, Assert.Single(FixtureMetaRules.CheckMeta("upstream/kamereon/unauthorized.json", meta)));
+        Assert.Contains(
+            expected,
+            Assert.Single(FixtureMetaRules.CheckMeta("upstream/kamereon/unauthorized.json", meta))
+        );
 
     [Fact]
     public void Upstream_meta_with_a_recorded_status_is_valid() =>
-        Assert.Empty(FixtureMetaRules.CheckMeta(
-            "upstream/kamereon/unauthorized.json",
-            """{ "source": "upstream", "status": 401, "upstream": { "version": "0.6.3", "path": "p" } }"""));
+        Assert.Empty(
+            FixtureMetaRules.CheckMeta(
+                "upstream/kamereon/unauthorized.json",
+                """{ "source": "upstream", "status": 401, "upstream": { "version": "0.6.3", "path": "p" } }"""
+            )
+        );
 
     [Fact]
     public void Upstream_fixture_outside_the_upstream_folder_is_reported() =>
-        Assert.Contains("live only under upstream/", Assert.Single(FixtureMetaRules.CheckMeta("kamereon/unauthorized.json", UpstreamMeta)));
+        Assert.Contains(
+            "live only under upstream/",
+            Assert.Single(FixtureMetaRules.CheckMeta("kamereon/unauthorized.json", UpstreamMeta))
+        );
 
     [Fact]
     public void Car_fixture_inside_the_upstream_folder_is_reported() =>
-        Assert.Contains("can't live under upstream/", Assert.Single(FixtureMetaRules.CheckMeta("upstream/kamereon/hvac-status.on.json", CarMeta)));
+        Assert.Contains(
+            "can't live under upstream/",
+            Assert.Single(FixtureMetaRules.CheckMeta("upstream/kamereon/hvac-status.on.json", CarMeta))
+        );
 
     [Fact]
     public void Response_serves_a_car_capture_with_its_recorded_status()
@@ -154,7 +156,9 @@ public sealed class FixtureMetaTests : IDisposable
     [Fact]
     public void Response_requires_a_status_for_an_upstream_fixture()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => Fixtures.Response("upstream/kamereon/unauthorized.json"));
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Fixtures.Response("upstream/kamereon/unauthorized.json")
+        );
 
         Assert.Contains("Pass the status", exception.Message);
     }
@@ -168,7 +172,11 @@ public sealed class FixtureMetaTests : IDisposable
 
     private static string SourceFixturesFolder()
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            directory is not null;
+            directory = directory.Parent
+        )
         {
             var candidate = Path.Combine(directory.FullName, "tests", "fixtures");
             if (Directory.Exists(candidate))

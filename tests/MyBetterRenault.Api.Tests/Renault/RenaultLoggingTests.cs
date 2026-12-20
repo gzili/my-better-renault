@@ -23,20 +23,33 @@ public sealed class RenaultLoggingTests : IDisposable
 
     public RenaultLoggingTests()
     {
-        _loggerFactory = LoggerFactory.Create(builder => builder
-            .SetMinimumLevel(LogLevel.Trace)
-            .AddProvider(new FakeLoggerProvider(_logs)));
+        _loggerFactory = LoggerFactory.Create(builder =>
+            builder.SetMinimumLevel(LogLevel.Trace).AddProvider(new FakeLoggerProvider(_logs))
+        );
         var time = new FakeTimeProvider();
         var credentialFile = new CredentialFile(_file.Path);
-        var httpClientFactory = new StubHttpClientFactory(new Dictionary<string, HttpMessageHandler>
-        {
-            [GigyaJwtProvider.HttpClientName] = _gigya,
-            [HttpRenaultClient.HttpClientName] = _kamereon,
-        });
+        var httpClientFactory = new StubHttpClientFactory(
+            new Dictionary<string, HttpMessageHandler>
+            {
+                [GigyaJwtProvider.HttpClientName] = _gigya,
+                [HttpRenaultClient.HttpClientName] = _kamereon,
+            }
+        );
         var jwtProvider = new GigyaJwtProvider(
-            httpClientFactory, credentialFile, RenaultLimits.Default, time, _loggerFactory.CreateLogger<GigyaJwtProvider>());
+            httpClientFactory,
+            credentialFile,
+            RenaultLimits.Default,
+            time,
+            _loggerFactory.CreateLogger<GigyaJwtProvider>()
+        );
         _client = new HttpRenaultClient(
-            httpClientFactory, credentialFile, jwtProvider, RenaultLimits.Default, time, _loggerFactory.CreateLogger<HttpRenaultClient>());
+            httpClientFactory,
+            credentialFile,
+            jwtProvider,
+            RenaultLimits.Default,
+            time,
+            _loggerFactory.CreateLogger<HttpRenaultClient>()
+        );
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -56,8 +69,10 @@ public sealed class RenaultLoggingTests : IDisposable
         _gigya.Respond(200, TestJwt.GigyaSuccessBody(first));
         _gigya.Respond(200, TestJwt.GigyaSuccessBody(second));
         _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
-        _kamereon.Respond(200,
-            """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}""");
+        _kamereon.Respond(
+            200,
+            """{"data":{"type":"HvacStart","id":"VF1AAAAA000000000","attributes":{"action":"start"}}}"""
+        );
         _kamereon.RespondFixture("kamereon/hvac-status.on.json");
         _kamereon.RespondFixture("kamereon/soc-levels.json");
         _kamereon.Respond(200, "not json VF1AAAAA000000000");
@@ -80,7 +95,9 @@ public sealed class RenaultLoggingTests : IDisposable
     {
         var jwt = TestJwt.Create(JwtIssuedAt, JwtIssuedAt + 900);
         _gigya.Respond(200, TestJwt.GigyaSuccessBody(jwt));
-        _kamereon.Respond(500, """
+        _kamereon.Respond(
+            500,
+            """
             {
               "errors": [
                 {
@@ -89,8 +106,11 @@ public sealed class RenaultLoggingTests : IDisposable
                 }
               ]
             }
-            """);
-        _kamereon.Throw(new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (kamereon.example.test:443)"));
+            """
+        );
+        _kamereon.Throw(
+            new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (kamereon.example.test:443)")
+        );
         _kamereon.Respond(200, "not json VF1AAAAA000000000");
 
         await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));

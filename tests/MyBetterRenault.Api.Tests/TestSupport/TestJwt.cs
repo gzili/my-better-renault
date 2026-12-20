@@ -16,7 +16,9 @@ internal static class TestJwt
 
     /// <summary>Gigya's <c>accounts.getJWT</c> success body (the upstream fixture) carrying <paramref name="jwt"/>.</summary>
     public static string GigyaSuccessBody(string jwt) =>
-        Fixtures.Response("upstream/gigya/get-jwt.json", 200).Body.Replace("sample-jwt-token", jwt, StringComparison.Ordinal);
+        Fixtures
+            .Response("upstream/gigya/get-jwt.json", 200)
+            .Body.Replace("sample-jwt-token", jwt, StringComparison.Ordinal);
 
     private static string Encode(string json) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');

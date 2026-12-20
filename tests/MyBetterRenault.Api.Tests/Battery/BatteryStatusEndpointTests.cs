@@ -41,7 +41,8 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
               "chargeTimeRemaining": null
             }
             """,
-            await response.Content.ReadAsStringAsync(Ct));
+            await response.Content.ReadAsStringAsync(Ct)
+        );
     }
 
     [Fact]
@@ -58,7 +59,8 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
                 "reportedAt": "2026-12-12T08:00:00+00:00"
               }
             }
-            """);
+            """
+        );
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);
@@ -77,23 +79,16 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
               }
             }
             """,
-            await response.Content.ReadAsStringAsync(Ct));
+            await response.Content.ReadAsStringAsync(Ct)
+        );
     }
 
     [Fact]
     public async Task An_unmapped_charge_state_is_unknown_and_logged_as_a_warning()
     {
         _factory.WriteRenaultState(
-            """
-            {
-              "latencyMs": 0,
-              "charge": {
-                "plugStatus": 1,
-                "chargingStatus": -1.4,
-                "chargingRemainingTime": 0
-              }
-            }
-            """);
+            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": -1.4, "chargingRemainingTime": 0 } }"""
+        );
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);
@@ -101,7 +96,9 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
         var body = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(Ct));
         Assert.Equal("unknown", body.GetProperty("chargeState").GetString());
         Assert.Equal(85, body.GetProperty("batteryLevel").GetInt32());
-        var warning = Assert.Single(_factory.Logs.GetSnapshot(), record => record.Category == typeof(BatteryStatusMapping).FullName);
+        var warning = Assert.Single(_factory.Logs.GetSnapshot(), record =>
+            record.Category == typeof(BatteryStatusMapping).FullName
+        );
         Assert.Equal(LogLevel.Warning, warning.Level);
         Assert.Equal("-1.4", warning.GetStructuredStateValue("ChargingStatus"));
     }
@@ -136,7 +133,8 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
     public async Task Status_maps_renault_error_code_to_problem_details(string code, HttpStatusCode expectedStatus)
     {
         using var factory = _factory.WithRenaultClient(
-            new ThrowingRenaultClient(new RenaultException(code, "secret detail VF1AAAAA000000000")));
+            new ThrowingRenaultClient(new RenaultException(code, "secret detail VF1AAAAA000000000"))
+        );
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);
@@ -162,7 +160,10 @@ public sealed class BatteryStatusEndpointTests : IAsyncDisposable
         await requestCts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
-        Assert.Equal(RequestOutcome.Cancelled, await _factory.KamereonRequests[1].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(
+            RequestOutcome.Cancelled,
+            await _factory.KamereonRequests[1].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct)
+        );
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

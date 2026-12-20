@@ -93,7 +93,10 @@ public sealed class FakeRenaultJwtTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, beforeExpiry.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, atExpiry.StatusCode);
-        Assert.Equal(Fixtures.Read("upstream/kamereon/unauthorized.json"), await atExpiry.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(
+            Fixtures.Read("upstream/kamereon/unauthorized.json"),
+            await atExpiry.Content.ReadAsStringAsync(Ct)
+        );
         Assert.Equal(HttpStatusCode.OK, afterRenewal.StatusCode);
     }
 

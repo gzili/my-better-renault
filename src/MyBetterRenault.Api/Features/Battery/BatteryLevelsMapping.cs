@@ -10,5 +10,6 @@ internal static class BatteryLevelsMapping
         new(
             ReserveLevel: levels.SocMin,
             ChargeLimit: levels.SocTarget,
-            LastUpdateTime: levels.LastEnergyUpdateTimestamp.UtcDateTime);
+            LastUpdateTime: levels.LastEnergyUpdateTimestamp.UtcDateTime
+        );
 }

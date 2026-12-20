@@ -56,11 +56,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     /// <summary>The same app with <paramref name="client"/> in place of the native client.</summary>
     internal WebApplicationFactory<Program> WithRenaultClient(IRenaultClient client) =>
-        WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IRenaultClient>();
-            services.AddSingleton(client);
-        }));
+        WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IRenaultClient>();
+                services.AddSingleton(client);
+            })
+        );
 
     public override async ValueTask DisposeAsync()
     {
@@ -76,10 +78,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             // One handler per client for the factory's lifetime: a rotated handler would be disposed,
             // and the simulator's handler with it.
-            services.AddHttpClient(GigyaJwtProvider.HttpClientName)
+            services
+                .AddHttpClient(GigyaJwtProvider.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => _gigya)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-            services.AddHttpClient(HttpRenaultClient.HttpClientName)
+            services
+                .AddHttpClient(HttpRenaultClient.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => _kamereon)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddFakeLogging();

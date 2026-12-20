@@ -19,7 +19,10 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -40,11 +43,18 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
             using var spaFactory = factory.WithWebHostBuilder(builder => builder.UseWebRoot(webRoot));
             using var client = spaFactory.CreateClient();
 
-            using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+            using var response = await client.GetAsync(
+                new Uri(path, UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
-            Assert.Contains("<title>spa</title>", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            Assert.Contains(
+                "<title>spa</title>",
+                await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
+                StringComparison.Ordinal
+            );
         }
         finally
         {
@@ -58,14 +68,19 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var options = factory.Services.GetRequiredService<IOptions<RenaultOptions>>();
 
         Assert.Equal(factory.CredentialFile, options.Value.CredentialFile);
-        Assert.EndsWith(Path.Combine("tests", "FakeRenault", "fake-credentials.json"), options.Value.CredentialFile, StringComparison.Ordinal);
+        Assert.EndsWith(
+            Path.Combine("tests", "FakeRenault", "fake-credentials.json"),
+            options.Value.CredentialFile,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
     public void Startup_fails_without_a_credential_file_setting()
     {
-        using var factoryWithoutCredentialFile = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
+        using var factoryWithoutCredentialFile = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseEnvironment("Testing")
+        );
 
         var exception = Assert.Throws<OptionsValidationException>(() => factoryWithoutCredentialFile.CreateClient());
         Assert.Contains("CredentialFile", exception.Message, StringComparison.Ordinal);
@@ -74,8 +89,9 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public void Development_points_at_the_simulators_fake_credential_file()
     {
-        using var developmentFactory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var developmentFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseEnvironment("Development")
+        );
 
         var credentialFile = developmentFactory.Services.GetRequiredService<CredentialFile>();
 

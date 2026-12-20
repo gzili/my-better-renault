@@ -11,7 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Untracked per-developer overrides. Never a CredentialFile: that would make every launch, an
 // agent's included, reach the car. Real Renault is opt-in per launch (real-car profile, ADR 0010).
 builder.Configuration.AddJsonFile(
-    $"appsettings.{builder.Environment.EnvironmentName}.local.json", optional: true, reloadOnChange: true);
+    $"appsettings.{builder.Environment.EnvironmentName}.local.json",
+    optional: true,
+    reloadOnChange: true
+);
 
 builder.Host.UseSystemd();
 
@@ -19,7 +22,8 @@ builder.Host.UseSystemd();
 // validation only there.
 var isGeneratingOpenApiDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
-var renaultOptions = builder.Services.AddOptions<RenaultOptions>()
+var renaultOptions = builder
+    .Services.AddOptions<RenaultOptions>()
     .BindConfiguration(RenaultOptions.SectionName)
     .ValidateDataAnnotations();
 if (!isGeneratingOpenApiDocument)

@@ -10,15 +10,12 @@ internal static class BatteryEndpoints
     {
         var battery = endpoints.MapGroup("/api/battery").WithTags("Battery");
 
-        battery.MapGet("/status", GetStatusAsync)
-            .WithName("GetBatteryStatus")
-            .ProducesRenaultProblems();
+        battery.MapGet("/status", GetStatusAsync).WithName("GetBatteryStatus").ProducesRenaultProblems();
 
-        battery.MapGet("/levels", GetLevelsAsync)
-            .WithName("GetBatteryLevels")
-            .ProducesRenaultProblems();
+        battery.MapGet("/levels", GetLevelsAsync).WithName("GetBatteryLevels").ProducesRenaultProblems();
 
-        battery.MapPut("/levels", SetLevelsAsync)
+        battery
+            .MapPut("/levels", SetLevelsAsync)
             .WithName("SetBatteryLevels")
             .ProducesValidationProblem()
             .ProducesRenaultProblems();
@@ -28,12 +25,15 @@ internal static class BatteryEndpoints
 
     // The request's abort token, like the HVAC status query: see AGENTS.md "Cancellation".
     private static async Task<Ok<BatteryStatusResponse>> GetStatusAsync(
-        IRenaultClient renault, BatteryStatusMapping mapping, CancellationToken cancellationToken) =>
-        TypedResults.Ok(mapping.ToResponse(await renault.GetBatteryStatusAsync(cancellationToken)));
+        IRenaultClient renault,
+        BatteryStatusMapping mapping,
+        CancellationToken cancellationToken
+    ) => TypedResults.Ok(mapping.ToResponse(await renault.GetBatteryStatusAsync(cancellationToken)));
 
     private static async Task<Ok<BatteryLevelsResponse>> GetLevelsAsync(
-        IRenaultClient renault, CancellationToken cancellationToken) =>
-        TypedResults.Ok(BatteryLevelsMapping.ToResponse(await renault.GetBatteryLevelsAsync(cancellationToken)));
+        IRenaultClient renault,
+        CancellationToken cancellationToken
+    ) => TypedResults.Ok(BatteryLevelsMapping.ToResponse(await renault.GetBatteryLevelsAsync(cancellationToken)));
 
     private static async Task<Accepted> SetLevelsAsync(SetBatteryLevelsRequest request, IRenaultClient renault)
     {

@@ -18,7 +18,8 @@ public sealed partial class Simulator(
     CarStateFile stateFile,
     JwtIssuer jwts,
     TimeProvider time,
-    ILogger<Simulator> logger)
+    ILogger<Simulator> logger
+)
 {
     private const string GigyaJwtPath = "/accounts.getJWT";
     private const string FormMediaType = "application/x-www-form-urlencoded";
@@ -97,7 +98,9 @@ public sealed partial class Simulator(
             var jwt = request.Headers["x-gigya-id_token"].ToString();
             if (jwts.Check(jwt) != JwtCheck.Valid)
             {
-                return Reply.Json(fixtures.Response("upstream/kamereon/unauthorized.json", StatusCodes.Status401Unauthorized));
+                return Reply.Json(
+                    fixtures.Response("upstream/kamereon/unauthorized.json", StatusCodes.Status401Unauthorized)
+                );
             }
         }
 
@@ -147,7 +150,13 @@ public sealed partial class Simulator(
                 {
                     var (socMin, socTarget) = ReadLevels(body);
                     var change = new PendingLevels(socMin, socTarget, now.AddSeconds(state.ConfirmAfterSeconds));
-                    state = state.ConfirmAfterSeconds == 0 ? ChangeLevels(state, change) : state with { PendingLevels = change };
+                    state =
+                        state.ConfirmAfterSeconds == 0
+                            ? ChangeLevels(state, change)
+                            : state with
+                            {
+                                PendingLevels = change,
+                            };
                 }
 
                 // renault-api's, like the HVAC commands' responses below.
@@ -158,16 +167,28 @@ public sealed partial class Simulator(
                 var target = start ? "on" : "off";
                 if (state.ConfirmCommands)
                 {
-                    state = state.ConfirmAfterSeconds == 0
-                        ? state with { Hvac = target, Pending = null, HvacChangedAt = now }
-                        : state with { Pending = new PendingChange(target, now.AddSeconds(state.ConfirmAfterSeconds)) };
+                    state =
+                        state.ConfirmAfterSeconds == 0
+                            ? state with
+                            {
+                                Hvac = target,
+                                Pending = null,
+                                HvacChangedAt = now,
+                            }
+                            : state with
+                            {
+                                Pending = new PendingChange(target, now.AddSeconds(state.ConfirmAfterSeconds)),
+                            };
                 }
 
                 // No capture of our car's command responses yet; renault-api's are served with 200, as
                 // its own tests do. The backend ignores a command's success body.
-                reply = Reply.Json(fixtures.Response(
-                    start ? "upstream/kamereon/hvac-start.start.json" : "upstream/kamereon/hvac-start.stop.json",
-                    StatusCodes.Status200OK));
+                reply = Reply.Json(
+                    fixtures.Response(
+                        start ? "upstream/kamereon/hvac-start.start.json" : "upstream/kamereon/hvac-start.stop.json",
+                        StatusCodes.Status200OK
+                    )
+                );
                 break;
         }
 
@@ -189,7 +210,9 @@ public sealed partial class Simulator(
         var matches = LastUpdateTime().Matches(capture.Body);
         if (matches.Count != 1)
         {
-            throw new InvalidOperationException($"FakeRenault: the hvac-status.{state.Hvac} capture has {matches.Count} lastUpdateTime fields, not 1.");
+            throw new InvalidOperationException(
+                $"FakeRenault: the hvac-status.{state.Hvac} capture has {matches.Count} lastUpdateTime fields, not 1."
+            );
         }
 
         var body = LastUpdateTime().Replace(capture.Body, $"${{prefix}}{timestamp}\"");
@@ -228,9 +251,10 @@ public sealed partial class Simulator(
         return state with
         {
             PendingLevels = null,
-            Levels = current == (change.SocMin, change.SocTarget)
-                ? state.Levels
-                : new SimulatedLevels(change.SocMin, change.SocTarget, change.At),
+            Levels =
+                current == (change.SocMin, change.SocTarget)
+                    ? state.Levels
+                    : new SimulatedLevels(change.SocMin, change.SocTarget, change.At),
         };
     }
 
@@ -283,9 +307,14 @@ public sealed partial class Simulator(
             return Problem($"Gigya {GigyaJwtPath} takes its fields in a form body; the query must be empty.");
         }
 
-        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType) || mediaType.MediaType != FormMediaType)
+        if (
+            !MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
+            || mediaType.MediaType != FormMediaType
+        )
         {
-            return Problem($"Gigya {GigyaJwtPath} takes a form body ({FormMediaType}), not Content-Type \"{request.ContentType}\".");
+            return Problem(
+                $"Gigya {GigyaJwtPath} takes a form body ({FormMediaType}), not Content-Type \"{request.ContentType}\"."
+            );
         }
 
         var form = QueryHelpers.ParseQuery(body);
@@ -321,11 +350,27 @@ public sealed partial class Simulator(
     private (Operation? Operation, string? Problem) CheckKamereon(HttpRequest request, string body)
     {
         var path = request.Path.Value ?? "";
-        string account, version, vin, endpoint;
+        string account,
+            version,
+            vin,
+            endpoint;
         bool isKcm;
         switch (path.Split('/'))
         {
-            case ["", "commerce", "v1", "accounts", var a, "kamereon", "kca", "car-adapter", var v, "cars", var car, .. var rest]:
+            case [
+                "",
+                "commerce",
+                "v1",
+                "accounts",
+                var a,
+                "kamereon",
+                "kca",
+                "car-adapter",
+                var v,
+                "cars",
+                var car,
+                .. var rest,
+            ]:
                 (account, version, vin, endpoint, isKcm) = (a, v, car, string.Join('/', rest), false);
                 break;
             case ["", "commerce", "v1", "accounts", var a, "kamereon", "kcm", var v, "vehicles", var car, .. var rest]:
@@ -347,7 +392,9 @@ public sealed partial class Simulator(
 
         if (expected is not { } contract)
         {
-            return Problem($"\"{endpoint}\" is not a Kamereon endpoint the app uses (car adapter: hvac-status, battery-status, actions/hvac-start; KCM: ev/soc-levels).");
+            return Problem(
+                $"\"{endpoint}\" is not a Kamereon endpoint the app uses (car adapter: hvac-status, battery-status, actions/hvac-start; KCM: ev/soc-levels)."
+            );
         }
 
         if (version != contract.Version)
@@ -365,7 +412,10 @@ public sealed partial class Simulator(
             return Problem("the VIN in the path is not the fake credential file's \"vin\".");
         }
 
-        var requested = HttpMethods.IsGet(request.Method) ? contract.Get : HttpMethods.IsPost(request.Method) ? contract.Post : null;
+        var requested =
+            HttpMethods.IsGet(request.Method) ? contract.Get
+            : HttpMethods.IsPost(request.Method) ? contract.Post
+            : null;
         if (requested is not { } operation)
         {
             var methods = (contract.Get, contract.Post) switch
@@ -384,13 +434,17 @@ public sealed partial class Simulator(
 
         if (country.ToString() != credentials.Country)
         {
-            return Problem($"the country query must be the fake credential file's \"country\" ({credentials.Country}).");
+            return Problem(
+                $"the country query must be the fake credential file's \"country\" ({credentials.Country})."
+            );
         }
 
         var contentType = request.Headers.ContentType;
         if (contentType.Count != 1 || contentType.ToString() != KamereonMediaType)
         {
-            return Problem($"Kamereon requests carry Content-Type \"{KamereonMediaType}\" (no parameters, GETs included), not \"{contentType}\".");
+            return Problem(
+                $"Kamereon requests carry Content-Type \"{KamereonMediaType}\" (no parameters, GETs included), not \"{contentType}\"."
+            );
         }
 
         var apiKey = request.Headers["apikey"];
@@ -424,9 +478,12 @@ public sealed partial class Simulator(
             return Problem($"the hvac-start body is not JSON ({reason}).");
         }
 
-        if (!HasExactly(root, "data") || !HasExactly(root.GetProperty("data"), "attributes", "type")
+        if (
+            !HasExactly(root, "data")
+            || !HasExactly(root.GetProperty("data"), "attributes", "type")
             || root.GetProperty("data").GetProperty("type") is not { ValueKind: JsonValueKind.String } type
-            || type.GetString() != "HvacStart")
+            || type.GetString() != "HvacStart"
+        )
         {
             return Problem($"the hvac-start body must be {Shape}.");
         }
@@ -437,7 +494,10 @@ public sealed partial class Simulator(
             return (Operation.HvacStop, null);
         }
 
-        if (!HasExactly(attributes, "action", "targetTemperature") || !IsString(attributes.GetProperty("action"), "start"))
+        if (
+            !HasExactly(attributes, "action", "targetTemperature")
+            || !IsString(attributes.GetProperty("action"), "start")
+        )
         {
             return Problem($"the hvac-start body must be {Shape}.");
         }
@@ -445,7 +505,9 @@ public sealed partial class Simulator(
         var temperature = attributes.GetProperty("targetTemperature");
         if (!IsInteger(temperature, out var degrees) || degrees is < MinTemperature or > MaxTemperature)
         {
-            return Problem($"targetTemperature must be an integer from {MinTemperature} to {MaxTemperature}, not {temperature.GetRawText()}.");
+            return Problem(
+                $"targetTemperature must be an integer from {MinTemperature} to {MaxTemperature}, not {temperature.GetRawText()}."
+            );
         }
 
         return (Operation.HvacStart, null);
@@ -468,7 +530,9 @@ public sealed partial class Simulator(
             var level = root.GetProperty(name);
             if (!IsInteger(level, out var percent) || percent < min || percent > max || percent % LevelStep != 0)
             {
-                return Problem($"{name} must be an integer from {min} to {max} in steps of {LevelStep}, not {level.GetRawText()}.");
+                return Problem(
+                    $"{name} must be an integer from {min} to {max} in steps of {LevelStep}, not {level.GetRawText()}."
+                );
             }
         }
 
@@ -500,7 +564,10 @@ public sealed partial class Simulator(
 
     private static bool HasExactly(JsonElement element, params string[] names) =>
         element.ValueKind == JsonValueKind.Object
-        && element.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal)
+        && element
+            .EnumerateObject()
+            .Select(property => property.Name)
+            .Order(StringComparer.Ordinal)
             .SequenceEqual(names.Order(StringComparer.Ordinal));
 
     private static bool IsString(JsonElement element, string value) =>
@@ -517,7 +584,12 @@ public sealed partial class Simulator(
     private sealed record Reply(int Status, string ContentType, string Body, bool IsRejection = false)
     {
         public static Reply Rejected(string reason) =>
-            new(StatusCodes.Status400BadRequest, "text/plain; charset=utf-8", $"FakeRenault: {reason}", IsRejection: true);
+            new(
+                StatusCodes.Status400BadRequest,
+                "text/plain; charset=utf-8",
+                $"FakeRenault: {reason}",
+                IsRejection: true
+            );
 
         public static Reply Json(FixtureResponse fixture) =>
             new(fixture.Status, "application/json; charset=utf-8", fixture.Body);

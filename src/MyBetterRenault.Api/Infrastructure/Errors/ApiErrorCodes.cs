@@ -19,18 +19,19 @@ internal static class ApiErrorCodes
 
     /// <summary>HTTP status and a short fixed title per code, mirroring the table in docs/architecture.md#errors.</summary>
     /// <remarks>Titles are not product copy: the frontend switches on <c>code</c> and owns the wording.</remarks>
-    public static (int Status, string Title) Describe(string code) => code switch
-    {
-        RenaultNotConfigured => (StatusCodes.Status503ServiceUnavailable, "Renault access is not configured"),
-        AuthRequired => (StatusCodes.Status503ServiceUnavailable, "The Renault login needs renewing"),
-        Busy => (StatusCodes.Status503ServiceUnavailable, "Another Renault request is still running"),
-        RateLimited => (StatusCodes.Status429TooManyRequests, "Renault rate-limited the request"),
-        UpstreamError => (StatusCodes.Status502BadGateway, "The Renault request failed"),
-        UnexpectedResponse => (StatusCodes.Status502BadGateway, "Renault returned an unexpected response"),
-        UpstreamTimeout => (StatusCodes.Status504GatewayTimeout, "The Renault request timed out"),
-        Validation => (StatusCodes.Status400BadRequest, "The request is invalid"),
-        NotFound => (StatusCodes.Status404NotFound, "Not Found"),
-        Internal => (StatusCodes.Status500InternalServerError, "An unexpected error occurred"),
-        _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not an ApiErrorCodes value."),
-    };
+    public static (int Status, string Title) Describe(string code) =>
+        code switch
+        {
+            RenaultNotConfigured => (StatusCodes.Status503ServiceUnavailable, "Renault access is not configured"),
+            AuthRequired => (StatusCodes.Status503ServiceUnavailable, "The Renault login needs renewing"),
+            Busy => (StatusCodes.Status503ServiceUnavailable, "Another Renault request is still running"),
+            RateLimited => (StatusCodes.Status429TooManyRequests, "Renault rate-limited the request"),
+            UpstreamError => (StatusCodes.Status502BadGateway, "The Renault request failed"),
+            UnexpectedResponse => (StatusCodes.Status502BadGateway, "Renault returned an unexpected response"),
+            UpstreamTimeout => (StatusCodes.Status504GatewayTimeout, "The Renault request timed out"),
+            Validation => (StatusCodes.Status400BadRequest, "The request is invalid"),
+            NotFound => (StatusCodes.Status404NotFound, "Not Found"),
+            Internal => (StatusCodes.Status500InternalServerError, "An unexpected error occurred"),
+            _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not an ApiErrorCodes value."),
+        };
 }

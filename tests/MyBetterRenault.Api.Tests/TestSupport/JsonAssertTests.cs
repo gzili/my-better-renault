@@ -38,7 +38,8 @@ public sealed class JsonAssertTests
               "a": "é"
             }
             """,
-            exception.Message);
+            exception.Message
+        );
     }
 
     [Theory]
@@ -52,6 +53,10 @@ public sealed class JsonAssertTests
         var exception = Assert.Throws<FailException>(() => JsonAssert.Equal(expected, actual));
 
         Assert.StartsWith($"The {side} value is not valid JSON", exception.Message, StringComparison.Ordinal);
-        Assert.EndsWith((side == "expected" ? expected : actual) ?? "(null)", exception.Message, StringComparison.Ordinal);
+        Assert.EndsWith(
+            (side == "expected" ? expected : actual) ?? "(null)",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 }

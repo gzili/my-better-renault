@@ -35,7 +35,8 @@ internal static class ProblemDetailsSetup
                         extensions[CodeExtension] = ApiErrorCodes.NotFound;
                         break;
                 }
-            });
+            }
+        );
 
     /// <summary>
     /// Serves the SPA's index.html for client-side routes, but never under <c>/api</c>: unknown API

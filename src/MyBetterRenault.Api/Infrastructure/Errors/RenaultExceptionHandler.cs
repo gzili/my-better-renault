@@ -11,7 +11,10 @@ namespace MyBetterRenault.Api.Infrastructure.Errors;
 internal sealed class RenaultExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
-        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+        HttpContext httpContext,
+        Exception exception,
+        CancellationToken cancellationToken
+    )
     {
         if (exception is not RenaultException renaultException)
         {
@@ -20,16 +23,18 @@ internal sealed class RenaultExceptionHandler(IProblemDetailsService problemDeta
 
         var (status, title) = ApiErrorCodes.Describe(renaultException.Code);
         httpContext.Response.StatusCode = status;
-        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
-        {
-            HttpContext = httpContext,
-            Exception = exception,
-            ProblemDetails =
+        return await problemDetailsService.TryWriteAsync(
+            new ProblemDetailsContext
             {
-                Status = status,
-                Title = title,
-                Extensions = { [ProblemDetailsSetup.CodeExtension] = renaultException.Code },
-            },
-        });
+                HttpContext = httpContext,
+                Exception = exception,
+                ProblemDetails =
+                {
+                    Status = status,
+                    Title = title,
+                    Extensions = { [ProblemDetailsSetup.CodeExtension] = renaultException.Code },
+                },
+            }
+        );
     }
 }

@@ -28,7 +28,8 @@ internal sealed record BatteryStatusResponse(
     double RangeKm,
     DateTime LastUpdateTime,
     ChargeState ChargeState,
-    BatteryStatusResponse.ChargeTimeRemainingObject? ChargeTimeRemaining)
+    BatteryStatusResponse.ChargeTimeRemainingObject? ChargeTimeRemaining
+)
 {
     /// <param name="Minutes">Minutes left, as of <paramref name="ReportedAt"/>.</param>
     /// <param name="ReportedAt">

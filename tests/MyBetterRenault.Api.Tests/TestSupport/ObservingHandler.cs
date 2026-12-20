@@ -9,7 +9,10 @@ internal sealed class ObservingHandler(HttpMessageHandler inner) : DelegatingHan
 
     public IReadOnlyList<ObservedRequest> Requests => [.. _requests];
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
     {
         var observed = new ObservedRequest(request.Method, request.RequestUri?.AbsolutePath ?? "");
         _requests.Enqueue(observed);
@@ -18,7 +21,9 @@ internal sealed class ObservingHandler(HttpMessageHandler inner) : DelegatingHan
         try
         {
             var response = await base.SendAsync(request, cancellationToken);
-            observed.End(cancellationToken.IsCancellationRequested ? RequestOutcome.Cancelled : RequestOutcome.Answered);
+            observed.End(
+                cancellationToken.IsCancellationRequested ? RequestOutcome.Cancelled : RequestOutcome.Answered
+            );
             return response;
         }
         catch
@@ -38,7 +43,9 @@ internal enum RequestOutcome
 
 internal sealed class ObservedRequest(HttpMethod method, string path)
 {
-    private readonly TaskCompletionSource<RequestOutcome> _outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<RequestOutcome> _outcome = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
 
     public HttpMethod Method { get; } = method;
 

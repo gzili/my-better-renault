@@ -15,5 +15,6 @@ internal static class HvacStatusMapping
             },
             LastUpdateTime: attributes.LastUpdateTime.UtcDateTime,
             InternalTemperature: attributes.InternalTemperature,
-            SocThreshold: attributes.SocThreshold);
+            SocThreshold: attributes.SocThreshold
+        );
 }

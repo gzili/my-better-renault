@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>MyBetterRenault.Api.Tests</RootNamespace>
@@ -27,5 +26,4 @@
   <ItemGroup>
     <None Include="../fixtures/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-
 </Project>

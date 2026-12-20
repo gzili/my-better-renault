@@ -135,7 +135,8 @@ public sealed record SimulatedCharge(
     double PlugStatus,
     double ChargingStatus,
     double? ChargingRemainingTime,
-    DateTimeOffset? ReportedAt = null);
+    DateTimeOffset? ReportedAt = null
+);
 
 public sealed record PendingChange(string Hvac, DateTimeOffset At);
 

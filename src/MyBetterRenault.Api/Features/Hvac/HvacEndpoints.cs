@@ -10,18 +10,11 @@ internal static class HvacEndpoints
     {
         var hvac = endpoints.MapGroup("/api/hvac").WithTags("Hvac");
 
-        hvac.MapGet("/status", GetStatusAsync)
-            .WithName("GetHvacStatus")
-            .ProducesRenaultProblems();
+        hvac.MapGet("/status", GetStatusAsync).WithName("GetHvacStatus").ProducesRenaultProblems();
 
-        hvac.MapPost("/start", StartAsync)
-            .WithName("StartHvac")
-            .ProducesValidationProblem()
-            .ProducesRenaultProblems();
+        hvac.MapPost("/start", StartAsync).WithName("StartHvac").ProducesValidationProblem().ProducesRenaultProblems();
 
-        hvac.MapPost("/stop", StopAsync)
-            .WithName("StopHvac")
-            .ProducesRenaultProblems();
+        hvac.MapPost("/stop", StopAsync).WithName("StopHvac").ProducesRenaultProblems();
 
         return endpoints;
     }
@@ -29,8 +22,9 @@ internal static class HvacEndpoints
     // The request's abort token: a status query is pointless once the client has gone, so the
     // Renault request is cancelled (commands must not do this; see IRenaultClient).
     private static async Task<Ok<HvacStatusResponse>> GetStatusAsync(
-        IRenaultClient renault, CancellationToken cancellationToken) =>
-        TypedResults.Ok(HvacStatusMapping.ToResponse(await renault.GetHvacStatusAsync(cancellationToken)));
+        IRenaultClient renault,
+        CancellationToken cancellationToken
+    ) => TypedResults.Ok(HvacStatusMapping.ToResponse(await renault.GetHvacStatusAsync(cancellationToken)));
 
     private static async Task<Accepted> StartAsync(StartHvacRequest request, IRenaultClient renault)
     {

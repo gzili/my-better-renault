@@ -66,16 +66,9 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task The_charge_knob_patches_its_fields_over_the_unplugged_capture_and_reports_them_now()
     {
-        _renault.WriteState("""
-            {
-              "latencyMs": 0,
-              "charge": {
-                "plugStatus": 1,
-                "chargingStatus": 1.0,
-                "chargingRemainingTime": 85
-              }
-            }
-            """);
+        _renault.WriteState(
+            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85 } }"""
+        );
         var jwt = await FetchJwtAsync();
 
         using var response = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
@@ -86,40 +79,41 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         Assert.Equal(1.0, attributes.GetProperty("chargingStatus").GetDouble());
         Assert.Equal(85, attributes.GetProperty("chargingRemainingTime").GetDouble());
         Assert.Equal("2026-12-12T08:00:00Z", attributes.GetProperty("timestamp").GetString());
-        Assert.Equal("2026-12-12T08:00:00Z", attributes.GetProperty("chargingRemainingTimeLastUpdateDateTime").GetString());
+        Assert.Equal(
+            "2026-12-12T08:00:00Z",
+            attributes.GetProperty("chargingRemainingTimeLastUpdateDateTime").GetString()
+        );
         Assert.Equal(85, attributes.GetProperty("batteryLevel").GetInt32());
     }
 
     [Fact]
     public async Task The_charge_report_time_is_kept_in_the_state_file_and_survives_later_reads()
     {
-        _renault.WriteState("""
-            {
-              "latencyMs": 0,
-              "charge": {
-                "plugStatus": 1,
-                "chargingStatus": 1.0,
-                "chargingRemainingTime": 85
-              }
-            }
-            """);
+        _renault.WriteState(
+            """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85 } }"""
+        );
         var jwt = await FetchJwtAsync();
         (await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct)).Dispose();
         _renault.Time.Advance(TimeSpan.FromMinutes(5));
 
         using var response = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
 
-        Assert.Equal("2026-12-12T08:00:00Z", (await BatteryAttributesAsync(response)).GetProperty("timestamp").GetString());
+        Assert.Equal(
+            "2026-12-12T08:00:00Z",
+            (await BatteryAttributesAsync(response)).GetProperty("timestamp").GetString()
+        );
         using var state = JsonDocument.Parse(_renault.ReadState());
         Assert.Equal(
             new DateTimeOffset(2026, 12, 12, 8, 0, 0, TimeSpan.Zero),
-            state.RootElement.GetProperty("charge").GetProperty("reportedAt").GetDateTimeOffset());
+            state.RootElement.GetProperty("charge").GetProperty("reportedAt").GetDateTimeOffset()
+        );
     }
 
     [Fact]
     public async Task The_charge_knob_serves_unmapped_codes_and_a_missing_remaining_time()
     {
-        _renault.WriteState("""
+        _renault.WriteState(
+            """
             {
               "latencyMs": 0,
               "charge": {
@@ -129,7 +123,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
                 "reportedAt": "2026-12-12T07:30:00+00:00"
               }
             }
-            """);
+            """
+        );
         var jwt = await FetchJwtAsync();
 
         using var response = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
@@ -191,7 +186,10 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Theory]
     [InlineData("off", "on")]
     [InlineData("on", "off")]
-    public async Task A_confirmed_command_moves_the_reported_last_update_time_past_the_one_before(string from, string to)
+    public async Task A_confirmed_command_moves_the_reported_last_update_time_past_the_one_before(
+        string from,
+        string to
+    )
     {
         _renault.WriteState($$"""{ "hvac": "{{from}}", "latencyMs": 0, "confirmAfterSeconds": 15 }""");
         var jwt = await FetchJwtAsync();
@@ -207,7 +205,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         await AssertStatusAsync(after, $"kamereon/hvac-status.{to}.json", changedAt: takesEffectAt);
         Assert.True(
             await LastUpdateTimeAsync(after) > await LastUpdateTimeAsync(before),
-            "The confirmed command didn't move lastUpdateTime forward.");
+            "The confirmed command didn't move lastUpdateTime forward."
+        );
     }
 
     [Fact]
@@ -257,7 +256,9 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         var jwt = await FetchJwtAsync();
 
         using var accepted = await _client.SendAsync(
-            _renault.SetLevelsRequest(jwt, """{"socMin":20,"socTarget":90}"""), Ct);
+            _renault.SetLevelsRequest(jwt, """{"socMin":20,"socTarget":90}"""),
+            Ct
+        );
         _renault.Time.Advance(TimeSpan.FromSeconds(14));
         using var before = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
         _renault.Time.Advance(TimeSpan.FromSeconds(6));
@@ -322,7 +323,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task The_levels_knob_is_reported_as_is()
     {
-        _renault.WriteState("""
+        _renault.WriteState(
+            """
             {
               "latencyMs": 0,
               "levels": {
@@ -331,7 +333,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
                 "changedAt": "2026-12-12T07:30:00+00:00"
               }
             }
-            """);
+            """
+        );
         var jwt = await FetchJwtAsync();
 
         using var levels = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
@@ -356,7 +359,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     {
         _renault.WriteState("""{ "latencyMs": 0 }""");
         var jwt = await FetchJwtAsync();
-        _renault.WriteState("""
+        _renault.WriteState(
+            """
             {
               "latencyMs": 0,
               "failNext": [
@@ -372,7 +376,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
         using var first = await _client.SendAsync(_renault.BatteryStatusRequest(jwt), Ct);
         using var second = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
@@ -386,7 +391,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [Fact]
     public async Task A_queued_failure_waits_for_a_request_to_its_own_service()
     {
-        _renault.WriteState("""
+        _renault.WriteState(
+            """
             {
               "latencyMs": 0,
               "failNext": [
@@ -402,7 +408,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
         using var gigyaFailure = await _client.SendAsync(_renault.FetchJwtRequest(), Ct);
         var jwt = await FetchJwtAsync();
@@ -417,7 +424,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     {
         _renault.WriteState("""{ "latencyMs": 0 }""");
         var jwt = await FetchJwtAsync();
-        _renault.WriteState("""
+        _renault.WriteState(
+            """
             {
               "latencyMs": 0,
               "hvac": "off",
@@ -428,7 +436,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
         using var response = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
 
@@ -440,7 +449,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     {
         _renault.WriteState("""{ "latencyMs": 0, "confirmAfterSeconds": 0 }""");
         var jwt = await FetchJwtAsync();
-        _renault.WriteState("""
+        _renault.WriteState(
+            """
             {
               "latencyMs": 0,
               "confirmAfterSeconds": 0,
@@ -452,11 +462,16 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
         using var rejected = await _client.SendAsync(
-            _renault.HvacStartRequest(jwt,
-                """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":30}}}"""), Ct);
+            _renault.HvacStartRequest(
+                jwt,
+                """{"data":{"type":"HvacStart","attributes":{"action":"start","targetTemperature":30}}}"""
+            ),
+            Ct
+        );
         using var failure = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
         using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
 
@@ -472,7 +487,8 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     [InlineData("""{ "latencyMs": -1 }""", "\"latencyMs\"")]
     [InlineData("""{ "latencyMs": 0, "confirmAfterSeconds": -1 }""", "\"confirmAfterSeconds\"")]
     [InlineData("""{ "latencyMs": 0, "jwtLifetimeSeconds": 0 }""", "\"jwtLifetimeSeconds\"")]
-    [InlineData("""
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "failNext": [
@@ -483,8 +499,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             }
           ]
         }
-        """, "service")]
-    [InlineData("""
+        """,
+        "service"
+    )]
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "failNext": [
@@ -494,8 +513,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             }
           ]
         }
-        """, "records no HTTP status")]
-    [InlineData("""
+        """,
+        "records no HTTP status"
+    )]
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "failNext": [
@@ -506,8 +528,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             }
           ]
         }
-        """, "captured with status 200")]
-    [InlineData("""
+        """,
+        "captured with status 200"
+    )]
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "failNext": [
@@ -518,8 +543,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             }
           ]
         }
-        """, "HTTP status")]
-    [InlineData("""
+        """,
+        "HTTP status"
+    )]
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "failNext": [
@@ -530,8 +558,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             }
           ]
         }
-        """, "does not exist")]
-    [InlineData("""
+        """,
+        "does not exist"
+    )]
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "failNext": [
@@ -542,11 +573,16 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             }
           ]
         }
-        """, "relative to tests/fixtures")]
+        """,
+        "relative to tests/fixtures"
+    )]
     [InlineData("""{ "latencyMs": 0, "failNext": [{ "service": "kamereon", "status": 401 }] }""", "fixture")]
     [InlineData(
-        """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0 } }""", "chargingRemainingTime")]
-    [InlineData("""
+        """{ "latencyMs": 0, "charge": { "plugStatus": 1, "chargingStatus": 1.0 } }""",
+        "chargingRemainingTime"
+    )]
+    [InlineData(
+        """
         {
           "latencyMs": 0,
           "charge": {
@@ -556,7 +592,9 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
             "power": 7
           }
         }
-        """, "power")]
+        """,
+        "power"
+    )]
     [InlineData("""{ "latencyMs": 0, "levels": { "socMin": 20, "socTarget": 80 } }""", "changedAt")]
     public async Task An_invalid_state_file_fails_every_request_loudly(string state, string reason)
     {
@@ -576,7 +614,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     private static async Task AssertStatusAsync(HttpResponseMessage response, string fixture, DateTimeOffset changedAt)
     {
         var timestamp = changedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        var expected = Regex.Replace(Fixtures.Read(fixture), "(\"lastUpdateTime\": \")[^\"]*(\")", $"${{1}}{timestamp}${{2}}");
+        var expected = Regex.Replace(
+            Fixtures.Read(fixture),
+            "(\"lastUpdateTime\": \")[^\"]*(\")",
+            $"${{1}}{timestamp}${{2}}"
+        );
         Assert.NotEqual(Fixtures.Read(fixture), expected);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(expected, await response.Content.ReadAsStringAsync(Ct));
@@ -588,12 +630,18 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static async Task AssertLevelsAsync(HttpResponseMessage response, string timestamp, int socMin, int socTarget)
+    private static async Task AssertLevelsAsync(
+        HttpResponseMessage response,
+        string timestamp,
+        int socMin,
+        int socTarget
+    )
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         JsonAssert.Equal(
             $$"""{"lastEnergyUpdateTimestamp":"{{timestamp}}","socMin":{{socMin}},"socTarget":{{socTarget}}}""",
-            await response.Content.ReadAsStringAsync(Ct));
+            await response.Content.ReadAsStringAsync(Ct)
+        );
     }
 
     private static async Task<JsonElement> BatteryAttributesAsync(HttpResponseMessage response)
@@ -605,7 +653,11 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
     private static async Task<DateTimeOffset> LastUpdateTimeAsync(HttpResponseMessage response)
     {
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        return body.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("lastUpdateTime").GetDateTimeOffset();
+        return body
+            .RootElement.GetProperty("data")
+            .GetProperty("attributes")
+            .GetProperty("lastUpdateTime")
+            .GetDateTimeOffset();
     }
 
     private static async Task AssertFixtureAsync(HttpResponseMessage response, HttpStatusCode status, string fixture)

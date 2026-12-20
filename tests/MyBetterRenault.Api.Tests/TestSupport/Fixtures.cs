@@ -32,14 +32,16 @@ internal static class Fixtures
             return status is { } chosen
                 ? new FixtureResponse(chosen, body)
                 : throw new InvalidOperationException(
-                    $"Fixture '{name}' records no HTTP status (upstream). Pass the status to serve it with.");
+                    $"Fixture '{name}' records no HTTP status (upstream). Pass the status to serve it with."
+                );
         }
 
         var observed = recorded.GetInt32();
         return status is null || status == observed
             ? new FixtureResponse(observed, body)
             : throw new InvalidOperationException(
-                $"Fixture '{name}' was captured with status {observed}; it can't be served as {status}.");
+                $"Fixture '{name}' was captured with status {observed}; it can't be served as {status}."
+            );
     }
 }
 

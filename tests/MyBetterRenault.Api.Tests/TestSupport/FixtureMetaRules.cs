@@ -21,7 +21,8 @@ internal static class FixtureMetaRules
     public static IReadOnlyList<string> Check(string root)
     {
         var problems = new List<string>();
-        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        var files = Directory
+            .EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Where(name => !Path.GetFileName(name).Equals("README.md", StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.Ordinal)
@@ -72,17 +73,25 @@ internal static class FixtureMetaRules
         }
 
         var underUpstream = body.StartsWith(UpstreamFolder + "/", StringComparison.Ordinal);
-        var source = root.TryGetProperty("source", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+        var source =
+            root.TryGetProperty("source", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
 
         return source switch
         {
             "car" when underUpstream =>
-                [$"{meta}: a capture from our car can't live under {UpstreamFolder}/. Move it to a folder named after its service (e.g. kamereon/). {Help}"],
+            [
+                $"{meta}: a capture from our car can't live under {UpstreamFolder}/. Move it to a folder named after its service (e.g. kamereon/). {Help}",
+            ],
             "car" => CheckCar(meta, root),
             "upstream" when !underUpstream =>
-                [$"{meta}: renault-api's fixtures live only under {UpstreamFolder}/<service>/, apart from our captures. Move it there. {Help}"],
+            [
+                $"{meta}: renault-api's fixtures live only under {UpstreamFolder}/<service>/, apart from our captures. Move it there. {Help}",
+            ],
             "upstream" => CheckUpstream(meta, root),
-            _ => [$"{meta}: \"source\" must be \"car\" (our own sanitized capture) or \"upstream\" (renault-api's fixture). Never invent a fixture. {Help}"],
+            _ =>
+            [
+                $"{meta}: \"source\" must be \"car\" (our own sanitized capture) or \"upstream\" (renault-api's fixture). Never invent a fixture. {Help}",
+            ],
         };
     }
 
@@ -98,8 +107,11 @@ internal static class FixtureMetaRules
             yield return $"{meta}: \"status\" must be the HTTP status the capture came with (a number). {Help}";
         }
 
-        if (!root.TryGetProperty("capturedAt", out var at) || at.ValueKind != JsonValueKind.String
-            || !DateOnly.TryParseExact(at.GetString(), "yyyy-MM-dd", out _))
+        if (
+            !root.TryGetProperty("capturedAt", out var at)
+            || at.ValueKind != JsonValueKind.String
+            || !DateOnly.TryParseExact(at.GetString(), "yyyy-MM-dd", out _)
+        )
         {
             yield return $"{meta}: \"capturedAt\" must be the capture date as \"yyyy-MM-dd\". {Help}";
         }
@@ -117,14 +129,20 @@ internal static class FixtureMetaRules
             yield return $"{meta}: unknown key \"{unknown}\". An upstream meta has exactly {string.Join(", ", UpstreamKeys)}. {Help}";
         }
 
-        if (!root.TryGetProperty("status", out var status)
-            || status.ValueKind is not (JsonValueKind.Null or JsonValueKind.Number))
+        if (
+            !root.TryGetProperty("status", out var status)
+            || status.ValueKind is not (JsonValueKind.Null or JsonValueKind.Number)
+        )
         {
             yield return $"{meta}: \"status\" must be present: null when renault-api's fixture records no HTTP status, else that status. {Help}";
         }
 
-        if (!root.TryGetProperty("upstream", out var upstream) || upstream.ValueKind != JsonValueKind.Object
-            || !IsNonEmptyString(upstream, "version") || !IsNonEmptyString(upstream, "path"))
+        if (
+            !root.TryGetProperty("upstream", out var upstream)
+            || upstream.ValueKind != JsonValueKind.Object
+            || !IsNonEmptyString(upstream, "version")
+            || !IsNonEmptyString(upstream, "path")
+        )
         {
             yield return $"{meta}: \"upstream\" must hold the renault-api \"version\" and the fixture's \"path\" in that repository. {Help}";
         }
@@ -133,7 +151,8 @@ internal static class FixtureMetaRules
     private static bool IsMeta(string name) => name.EndsWith(MetaSuffix, StringComparison.Ordinal);
 
     private static bool IsNonEmptyString(JsonElement element, string key) =>
-        element.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
+        element.TryGetProperty(key, out var value)
+        && value.ValueKind == JsonValueKind.String
         && !string.IsNullOrWhiteSpace(value.GetString());
 
     private static IEnumerable<string> UnknownKeys(JsonElement root, HashSet<string> allowed) =>

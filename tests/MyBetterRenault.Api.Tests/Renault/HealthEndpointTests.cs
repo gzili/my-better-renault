@@ -59,7 +59,9 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     public async Task Health_is_unhealthy_renault_not_configured_without_the_credential_file()
     {
         var missing = Path.Combine(Path.GetTempPath(), $"mbr-missing-{Guid.NewGuid():N}", "renault-api.json");
-        using var factory = _factory.WithWebHostBuilder(builder => builder.UseSetting("Renault:CredentialFile", missing));
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Renault:CredentialFile", missing)
+        );
 
         var (status, body) = await GetHealthAsync(factory);
 
@@ -70,7 +72,11 @@ public sealed class HealthEndpointTests : IAsyncDisposable
         Assert.Equal(ApiErrorCodes.RenaultNotConfigured, health.Code);
         Assert.Contains("does not exist", health.Reason, StringComparison.Ordinal);
         // Unescaped, so deploy.ps1 prints the path as written.
-        Assert.Contains($"'{missing}' does not exist", body.Replace(@"\\", @"\", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains(
+            $"'{missing}' does not exist",
+            body.Replace(@"\\", @"\", StringComparison.Ordinal),
+            StringComparison.Ordinal
+        );
         Assert.Empty(_factory.GigyaRequests);
     }
 
@@ -116,7 +122,8 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     public async Task Health_is_unhealthy_auth_required_when_gigya_rejects_the_login_token(string fixture)
     {
         _factory.WriteRenaultState(
-            $$"""{ "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }""");
+            $$"""{ "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }"""
+        );
 
         var (status, body) = await GetHealthAsync(_factory);
 
@@ -134,10 +141,13 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     [InlineData(ApiErrorCodes.UpstreamTimeout)]
     public async Task Health_is_degraded_with_200_when_gigya_is_down(string code)
     {
-        using var factory = WithJwtSource(new FakeJwtSource
-        {
-            OnGet = (_, _) => throw new RenaultException(code, "The Gigya JWT fetch failed to connect (ConnectionError)."),
-        });
+        using var factory = WithJwtSource(
+            new FakeJwtSource
+            {
+                OnGet = (_, _) =>
+                    throw new RenaultException(code, "The Gigya JWT fetch failed to connect (ConnectionError)."),
+            }
+        );
 
         var (status, body) = await GetHealthAsync(factory);
 
@@ -153,7 +163,8 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     public async Task Health_is_degraded_when_the_simulated_gigya_fails()
     {
         // Error code 0 with a failed HTTP status: Gigya's other errors, as the simulator can give them.
-        _factory.WriteRenaultState("""
+        _factory.WriteRenaultState(
+            """
             {
               "latencyMs": 0,
               "failNext": [
@@ -164,7 +175,8 @@ public sealed class HealthEndpointTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
         var (status, body) = await GetHealthAsync(_factory);
 
@@ -189,10 +201,9 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     [Fact]
     public async Task Health_is_unhealthy_internal_without_details_on_an_unexpected_exception()
     {
-        using var factory = WithJwtSource(new FakeJwtSource
-        {
-            OnGet = (_, _) => throw new InvalidOperationException("secret detail"),
-        });
+        using var factory = WithJwtSource(
+            new FakeJwtSource { OnGet = (_, _) => throw new InvalidOperationException("secret detail") }
+        );
 
         var (status, body) = await GetHealthAsync(factory);
 
@@ -201,9 +212,9 @@ public sealed class HealthEndpointTests : IAsyncDisposable
         Assert.Equal("Unhealthy", health.Status);
         Assert.Equal(ApiErrorCodes.Internal, health.Code);
         Assert.DoesNotContain("secret detail", body, StringComparison.Ordinal);
-        Assert.Contains(
-            factory.Services.GetFakeLogCollector().GetSnapshot(),
-            record => record.Level == LogLevel.Error && record.Exception is InvalidOperationException);
+        Assert.Contains(factory.Services.GetFakeLogCollector().GetSnapshot(), record =>
+            record.Level == LogLevel.Error && record.Exception is InvalidOperationException
+        );
     }
 
     [Theory]
@@ -211,22 +222,25 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     [InlineData(ApiErrorCodes.AuthRequired, LogLevel.Error)]
     public async Task Health_logs_each_degraded_or_unhealthy_run_with_its_reason(string code, LogLevel expectedLevel)
     {
-        using var factory = WithJwtSource(new FakeJwtSource
-        {
-            OnGet = (_, _) => throw new RenaultException(code, "Reason for the journal."),
-        });
+        using var factory = WithJwtSource(
+            new FakeJwtSource { OnGet = (_, _) => throw new RenaultException(code, "Reason for the journal.") }
+        );
 
         await GetHealthAsync(factory);
         await GetHealthAsync(factory);
 
-        var records = factory.Services.GetFakeLogCollector().GetSnapshot()
+        var records = factory
+            .Services.GetFakeLogCollector()
+            .GetSnapshot()
             .Where(record => record.Message.Contains("Reason for the journal.", StringComparison.Ordinal))
             .ToList();
         Assert.Equal(2, records.Count);
         Assert.All(records, record => Assert.Equal(expectedLevel, record.Level));
     }
 
-    private static async Task<(HttpStatusCode Status, string Body)> GetHealthAsync(WebApplicationFactory<Program> factory)
+    private static async Task<(HttpStatusCode Status, string Body)> GetHealthAsync(
+        WebApplicationFactory<Program> factory
+    )
     {
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(HealthUri, Ct);
@@ -256,9 +270,14 @@ public sealed class HealthEndpointTests : IAsyncDisposable
     }
 
     private WebApplicationFactory<Program> WithJwtSource(IGigyaJwtSource source) =>
-        _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => ReplaceJwtSource(services, source)));
+        _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => ReplaceJwtSource(services, source))
+        );
 
-    private WebApplicationFactory<Program> WithCredentialFile(TestCredentialFile file, IGigyaJwtSource? source = null) =>
+    private WebApplicationFactory<Program> WithCredentialFile(
+        TestCredentialFile file,
+        IGigyaJwtSource? source = null
+    ) =>
         _factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Renault:CredentialFile", file.Path);

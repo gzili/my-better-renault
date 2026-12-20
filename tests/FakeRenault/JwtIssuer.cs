@@ -22,7 +22,14 @@ public sealed class JwtIssuer(TimeProvider time)
         var issuedAt = time.GetUtcNow().ToUnixTimeSeconds();
         var expiresAt = issuedAt + lifetimeSeconds;
         // jti keeps two JWTs issued in the same second apart.
-        var payload = JsonSerializer.SerializeToUtf8Bytes(new { iat = issuedAt, exp = expiresAt, jti = Guid.NewGuid().ToString("N") });
+        var payload = JsonSerializer.SerializeToUtf8Bytes(
+            new
+            {
+                iat = issuedAt,
+                exp = expiresAt,
+                jti = Guid.NewGuid().ToString("N"),
+            }
+        );
         var jwt = $"{Header}.{Encode(payload)}.{Signature}";
         _expiries[jwt] = expiresAt;
         return jwt;

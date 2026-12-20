@@ -19,4 +19,5 @@ internal sealed record HvacStatusResponse(
     HvacState State,
     DateTime LastUpdateTime,
     double InternalTemperature,
-    double SocThreshold);
+    double SocThreshold
+);

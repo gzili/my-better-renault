@@ -30,8 +30,7 @@ public sealed class FakeRenaultFactory : WebApplicationFactory<FakeRenault.Progr
 
     public FakeCredentials Credentials => Services.GetRequiredService<FakeCredentials>();
 
-    public string KamereonBase =>
-        $"/commerce/v1/accounts/{Credentials.AccountId}/kamereon/kca/car-adapter";
+    public string KamereonBase => $"/commerce/v1/accounts/{Credentials.AccountId}/kamereon/kca/car-adapter";
 
     public void WriteState(string json) => File.WriteAllText(StateFile, json);
 
@@ -39,18 +38,15 @@ public sealed class FakeRenaultFactory : WebApplicationFactory<FakeRenault.Progr
 
     /// <summary>Gigya's JWT fetch exactly as the contract has it; <paramref name="form"/> replaces the fields.</summary>
     public HttpRequestMessage FetchJwtRequest(IEnumerable<KeyValuePair<string, string>>? form = null) =>
-        new(HttpMethod.Post, "/accounts.getJWT")
-        {
-            Content = new FormUrlEncodedContent(form ?? JwtForm()),
-        };
+        new(HttpMethod.Post, "/accounts.getJWT") { Content = new FormUrlEncodedContent(form ?? JwtForm()) };
 
     public IEnumerable<KeyValuePair<string, string>> JwtForm() =>
-    [
-        new("ApiKey", Credentials.GigyaApiKey),
-        new("login_token", Credentials.LoginToken),
-        new("fields", "data.personId,data.gigyaDataCenter"),
-        new("expiration", "900"),
-    ];
+        [
+            new("ApiKey", Credentials.GigyaApiKey),
+            new("login_token", Credentials.LoginToken),
+            new("fields", "data.personId,data.gigyaDataCenter"),
+            new("expiration", "900"),
+        ];
 
     /// <summary>Fetches a JWT the simulator accepts.</summary>
     public async Task<string> FetchJwtAsync(HttpClient client, CancellationToken cancellationToken)

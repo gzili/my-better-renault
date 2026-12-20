@@ -25,7 +25,10 @@ internal sealed class RenaultHealthCheck(CredentialFile credentialFile, IGigyaJw
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    public async Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default
+    )
     {
         string? target = null;
         try
@@ -46,7 +49,11 @@ internal sealed class RenaultHealthCheck(CredentialFile credentialFile, IGigyaJw
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return new HealthCheckResult(
-                HealthStatus.Unhealthy, "An unexpected error occurred; see the app's log.", ex, Data(target, ApiErrorCodes.Internal));
+                HealthStatus.Unhealthy,
+                "An unexpected error occurred; see the app's log.",
+                ex,
+                Data(target, ApiErrorCodes.Internal)
+            );
         }
     }
 
@@ -69,12 +76,15 @@ internal sealed class RenaultHealthCheck(CredentialFile credentialFile, IGigyaJw
                 entry.Status.ToString(),
                 details.Target,
                 details.Code,
-                entry.Status == HealthStatus.Healthy ? null : entry.Description),
+                entry.Status == HealthStatus.Healthy ? null : entry.Description
+            ),
             ResponseJsonOptions,
-            context.RequestAborted);
+            context.RequestAborted
+        );
     }
 
-    private static Dictionary<string, object> Data(string? target, string? code) => new() { [Name] = new Details(target, code) };
+    private static Dictionary<string, object> Data(string? target, string? code) =>
+        new() { [Name] = new Details(target, code) };
 
     /// <summary>What the check hands the writer. The reason travels as the description, which the framework logs.</summary>
     private sealed record Details(string? Target, string? Code);
@@ -91,6 +101,10 @@ internal static class RenaultHealthCheckSetup
     }
 
     public static void MapRenaultHealthCheck(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = RenaultHealthCheck.WriteResponseAsync })
+        endpoints
+            .MapHealthChecks(
+                "/health",
+                new HealthCheckOptions { ResponseWriter = RenaultHealthCheck.WriteResponseAsync }
+            )
             .ExcludeFromDescription();
 }

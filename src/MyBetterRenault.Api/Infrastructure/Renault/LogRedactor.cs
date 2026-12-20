@@ -30,12 +30,14 @@ internal static partial class LogRedactor
 
     [GeneratedRegex(
         """(?<="(?:accountId|login_token|id_token|cookie|password)"\s*:\s*")(?:\\.|[^"\\])*""",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex JsonSensitiveValue();
 
     [GeneratedRegex(
         """\b(?<key>accountId|login_token|id_token|cookie|password)=[^\s&;,'"]+""",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex SensitiveKeyValue();
 
     [GeneratedRegex(@"\beyJ[A-Za-z0-9_\-]*(?:\.[A-Za-z0-9_\-]+)*")]

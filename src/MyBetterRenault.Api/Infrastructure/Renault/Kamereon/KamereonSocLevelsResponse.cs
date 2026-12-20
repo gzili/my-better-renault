@@ -8,4 +8,5 @@ namespace MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 internal sealed record KamereonSocLevelsResponse(
     DateTimeOffset LastEnergyUpdateTimestamp,
     double SocMin,
-    double SocTarget);
+    double SocTarget
+);

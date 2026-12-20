@@ -29,7 +29,8 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         JsonAssert.Equal(
             """{"reserveLevel":15,"chargeLimit":80,"lastUpdateTime":"2026-12-07T20:31:44Z"}""",
-            await response.Content.ReadAsStringAsync(Ct));
+            await response.Content.ReadAsStringAsync(Ct)
+        );
     }
 
     [Theory]
@@ -54,7 +55,8 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
               "lastUpdateTime": "2026-12-12T08:00:00Z"
             }
             """,
-            await after.Content.ReadAsStringAsync(Ct));
+            await after.Content.ReadAsStringAsync(Ct)
+        );
     }
 
     [Theory]
@@ -66,7 +68,10 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
     [InlineData("""{"reserveLevel":20,"chargeLimit":105}""", "chargeLimit")]
     [InlineData("""{"reserveLevel":20,"chargeLimit":72}""", "chargeLimit")]
     [InlineData("""{"reserveLevel":20}""", "chargeLimit")]
-    public async Task A_level_out_of_range_off_the_step_or_missing_is_validation_with_an_error_for_it(string body, string field)
+    public async Task A_level_out_of_range_off_the_step_or_missing_is_validation_with_an_error_for_it(
+        string body,
+        string field
+    )
     {
         var problem = await AssertValidationAsync(body);
 
@@ -87,14 +92,21 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
     [InlineData("GET", ApiErrorCodes.UnexpectedResponse, HttpStatusCode.BadGateway)]
     [InlineData("PUT", ApiErrorCodes.UpstreamTimeout, HttpStatusCode.GatewayTimeout)]
     [InlineData("PUT", ApiErrorCodes.Busy, HttpStatusCode.ServiceUnavailable)]
-    public async Task Renault_error_codes_become_problem_details(string method, string code, HttpStatusCode expectedStatus)
+    public async Task Renault_error_codes_become_problem_details(
+        string method,
+        string code,
+        HttpStatusCode expectedStatus
+    )
     {
-        using var factory = _factory.WithRenaultClient(new ThrowingRenaultClient(new RenaultException(code, "secret detail")));
+        using var factory = _factory.WithRenaultClient(
+            new ThrowingRenaultClient(new RenaultException(code, "secret detail"))
+        );
         using var client = factory.CreateClient();
 
-        using var response = method == "GET"
-            ? await client.GetAsync(LevelsUri, Ct)
-            : await client.PutAsync(LevelsUri, Levels(20, 80), Ct);
+        using var response =
+            method == "GET"
+                ? await client.GetAsync(LevelsUri, Ct)
+                : await client.PutAsync(LevelsUri, Levels(20, 80), Ct);
 
         Assert.Equal(expectedStatus, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(Ct);
@@ -116,7 +128,10 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
         await requestCts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
-        Assert.Equal(RequestOutcome.Cancelled, await _factory.KamereonRequests[1].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(
+            RequestOutcome.Cancelled,
+            await _factory.KamereonRequests[1].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct)
+        );
     }
 
     [Fact]
@@ -133,11 +148,12 @@ public sealed class BatteryLevelsEndpointTests : IAsyncDisposable
         {
             using var response = await request; // the outcome on the client side does not matter
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
 
-        Assert.Equal(RequestOutcome.Answered, await _factory.KamereonRequests[0].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(
+            RequestOutcome.Answered,
+            await _factory.KamereonRequests[0].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct)
+        );
         var levels = JsonSerializer.Deserialize<JsonElement>(_factory.Renault.ReadState()).GetProperty("levels");
         Assert.Equal(20, levels.GetProperty("socMin").GetInt32());
         Assert.Equal(90, levels.GetProperty("socTarget").GetInt32());

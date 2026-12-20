@@ -26,11 +26,14 @@ public sealed class GigyaJwtProviderTests : IDisposable
     public GigyaJwtProviderTests()
     {
         _provider = new GigyaJwtProvider(
-            new StubHttpClientFactory(new Dictionary<string, HttpMessageHandler> { [GigyaJwtProvider.HttpClientName] = _gigya }),
+            new StubHttpClientFactory(
+                new Dictionary<string, HttpMessageHandler> { [GigyaJwtProvider.HttpClientName] = _gigya }
+            ),
             new CredentialFile(_file.Path),
             RenaultLimits.Default,
             _time,
-            _logger);
+            _logger
+        );
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -61,7 +64,8 @@ public sealed class GigyaJwtProviderTests : IDisposable
                 ["fields"] = "data.personId,data.gigyaDataCenter",
                 ["expiration"] = "900",
             },
-            Form(request));
+            Form(request)
+        );
     }
 
     [Fact]
@@ -288,22 +292,25 @@ public sealed class GigyaJwtProviderTests : IDisposable
     [Fact]
     public async Task A_network_failure_is_upstream_error()
     {
-        _gigya.Throw(new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (gigya.example.test:443)"));
+        _gigya.Throw(
+            new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (gigya.example.test:443)")
+        );
 
         var exception = await Assert.ThrowsAsync<RenaultException>(() => _provider.GetAsync(Ct));
 
         Assert.Equal(ApiErrorCodes.UpstreamError, exception.Code);
     }
 
-    public static TheoryData<string> TokensWithoutLifetime => new()
-    {
-        "sample-jwt-token", // the upstream fixture's own placeholder
-        TestJwt.WithPayload("""{"exp":1700000900}"""),
-        TestJwt.WithPayload("""{"iat":1700000000}"""),
-        TestJwt.WithPayload("""{"iat":"1700000000","exp":1700000900}"""),
-        TestJwt.WithPayload("not json"),
-        "eyJhbGciOiJSUzI1NiJ9.!!!.fake-signature",
-    };
+    public static TheoryData<string> TokensWithoutLifetime =>
+        new()
+        {
+            "sample-jwt-token", // the upstream fixture's own placeholder
+            TestJwt.WithPayload("""{"exp":1700000900}"""),
+            TestJwt.WithPayload("""{"iat":1700000000}"""),
+            TestJwt.WithPayload("""{"iat":"1700000000","exp":1700000900}"""),
+            TestJwt.WithPayload("not json"),
+            "eyJhbGciOiJSUzI1NiJ9.!!!.fake-signature",
+        };
 
     [Theory]
     [MemberData(nameof(TokensWithoutLifetime))]
@@ -381,7 +388,11 @@ public sealed class GigyaJwtProviderTests : IDisposable
     private void RespondJwt(string jwt) => _gigya.Respond(200, TestJwt.GigyaSuccessBody(jwt));
 
     private static Dictionary<string, string> Form(RecordedRequest request) =>
-        request.Body!.Split('&').Select(pair => pair.Split('=')).ToDictionary(
-            pair => Uri.UnescapeDataString(pair[0]),
-            pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')));
+        request
+            .Body!.Split('&')
+            .Select(pair => pair.Split('='))
+            .ToDictionary(
+                pair => Uri.UnescapeDataString(pair[0]),
+                pair => Uri.UnescapeDataString(pair[1].Replace('+', ' '))
+            );
 }

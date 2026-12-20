@@ -67,7 +67,8 @@ public sealed class RenaultErrorClassifierTests
     {
         var error = RenaultErrorClassifier.Classify(
             500,
-            """{"errors": [{"errorCode": "err.tech.500"}, {"errorCode": "err.func.wired.overloaded"}]}""");
+            """{"errors": [{"errorCode": "err.tech.500"}, {"errorCode": "err.func.wired.overloaded"}]}"""
+        );
 
         Assert.Equal(ApiErrorCodes.UpstreamError, error.ApiErrorCode);
         Assert.Equal("err.tech.500", error.RenaultErrorCode);

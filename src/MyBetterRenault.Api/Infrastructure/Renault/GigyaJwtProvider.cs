@@ -31,7 +31,8 @@ internal sealed partial class GigyaJwtProvider(
     CredentialFile credentialFile,
     RenaultLimits limits,
     TimeProvider timeProvider,
-    ILogger<GigyaJwtProvider> logger) : IGigyaJwtSource
+    ILogger<GigyaJwtProvider> logger
+) : IGigyaJwtSource
 {
     public const string HttpClientName = "Gigya";
 
@@ -58,9 +59,11 @@ internal sealed partial class GigyaJwtProvider(
         Task<CachedJwt> fetch;
         lock (_lock)
         {
-            if (_cached is { } cached
+            if (
+                _cached is { } cached
                 && cached.LoginToken == credentials.LoginToken
-                && timeProvider.GetElapsedTime(cached.FetchedAt) < cached.FreshFor)
+                && timeProvider.GetElapsedTime(cached.FetchedAt) < cached.FreshFor
+            )
             {
                 return cached.Jwt;
             }
@@ -138,26 +141,33 @@ internal sealed partial class GigyaJwtProvider(
                 outcome.HttpStatus,
                 outcome.GigyaErrorCode,
                 outcome.GigyaErrorDetails,
-                outcome.ErrorCode);
+                outcome.ErrorCode
+            );
         }
     }
 
     private async Task<string> RequestJwtAsync(RenaultCredentials credentials, FetchOutcome outcome)
     {
         using var timeout = new CancellationTokenSource(limits.OperationTimeout, timeProvider);
-        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["ApiKey"] = credentials.GigyaApiKey,
-            ["login_token"] = credentials.LoginToken,
-            ["fields"] = "data.personId,data.gigyaDataCenter",
-            ["expiration"] = RequestedLifetimeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        });
+        using var content = new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["ApiKey"] = credentials.GigyaApiKey,
+                ["login_token"] = credentials.LoginToken,
+                ["fields"] = "data.personId,data.gigyaDataCenter",
+                ["expiration"] = RequestedLifetimeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            }
+        );
 
         string body;
         try
         {
             using var client = httpClientFactory.CreateClient(HttpClientName);
-            using var response = await client.PostAsync($"{credentials.GigyaRootUrl}/accounts.getJWT", content, timeout.Token);
+            using var response = await client.PostAsync(
+                $"{credentials.GigyaRootUrl}/accounts.getJWT",
+                content,
+                timeout.Token
+            );
             outcome.HttpStatus = (int)response.StatusCode;
             body = await response.Content.ReadAsStringAsync(timeout.Token);
             return ReadIdToken(body, response.IsSuccessStatusCode, outcome);
@@ -169,7 +179,10 @@ internal sealed partial class GigyaJwtProvider(
         catch (HttpRequestException ex)
         {
             // Not the exception itself: its message can name the host.
-            throw new RenaultException(ApiErrorCodes.UpstreamError, $"The Gigya JWT fetch failed to connect ({ex.HttpRequestError}).");
+            throw new RenaultException(
+                ApiErrorCodes.UpstreamError,
+                $"The Gigya JWT fetch failed to connect ({ex.HttpRequestError})."
+            );
         }
     }
 
@@ -190,10 +203,14 @@ internal sealed partial class GigyaJwtProvider(
         outcome.GigyaErrorCode = response.ErrorCode;
         if (response.ErrorCode != 0)
         {
-            outcome.GigyaErrorDetails = response.ErrorDetails is null ? null : LogRedactor.Redact(response.ErrorDetails);
+            outcome.GigyaErrorDetails = response.ErrorDetails is null
+                ? null
+                : LogRedactor.Redact(response.ErrorDetails);
             throw LoginRejectedCodes.Contains(response.ErrorCode)
                 ? new RenaultException(
-                    ApiErrorCodes.AuthRequired, $"Gigya rejected the login token ({response.ErrorCode}): run renault-api login.")
+                    ApiErrorCodes.AuthRequired,
+                    $"Gigya rejected the login token ({response.ErrorCode}): run renault-api login."
+                )
                 : Failed($"Gigya returned error code {response.ErrorCode}.");
         }
 
@@ -211,9 +228,10 @@ internal sealed partial class GigyaJwtProvider(
         var parts = jwt.Split('.');
         try
         {
-            var claims = parts.Length == 3
-                ? JsonSerializer.Deserialize<JwtClaims>(Base64Url.DecodeFromChars(parts[1]), StrictJsonOptions)
-                : null;
+            var claims =
+                parts.Length == 3
+                    ? JsonSerializer.Deserialize<JwtClaims>(Base64Url.DecodeFromChars(parts[1]), StrictJsonOptions)
+                    : null;
             if (claims is not null && claims.ExpiresAt > claims.IssuedAt)
             {
                 return TimeSpan.FromSeconds(claims.ExpiresAt - claims.IssuedAt);
@@ -230,7 +248,8 @@ internal sealed partial class GigyaJwtProvider(
     private static RenaultException Failed(string message) => new(ApiErrorCodes.UpstreamError, message);
 
     [LoggerMessage(
-        Message = "Gigya JWT fetch {Outcome} in {DurationMs} ms: lifetime {LifetimeSeconds} s, HTTP status {HttpStatus}, Gigya error code {GigyaErrorCode} ({GigyaErrorDetails}), error code {ErrorCode}")]
+        Message = "Gigya JWT fetch {Outcome} in {DurationMs} ms: lifetime {LifetimeSeconds} s, HTTP status {HttpStatus}, Gigya error code {GigyaErrorCode} ({GigyaErrorDetails}), error code {ErrorCode}"
+    )]
     private static partial void LogFetch(
         ILogger logger,
         LogLevel level,
@@ -240,18 +259,21 @@ internal sealed partial class GigyaJwtProvider(
         int? httpStatus,
         int? gigyaErrorCode,
         string? gigyaErrorDetails,
-        string? errorCode);
+        string? errorCode
+    );
 
     /// <summary>The <c>accounts.getJWT</c> response fields the app reads. Error bodies have no token, success bodies no details.</summary>
     private sealed record GigyaJwtResponse(
         int ErrorCode,
         string? ErrorDetails = null,
-        [property: JsonPropertyName("id_token")] string? IdToken = null);
+        [property: JsonPropertyName("id_token")] string? IdToken = null
+    );
 
     /// <summary>The JWT payload claims the app reads; the rest is Kamereon's business.</summary>
     private sealed record JwtClaims(
         [property: JsonPropertyName("iat")] long IssuedAt,
-        [property: JsonPropertyName("exp")] long ExpiresAt);
+        [property: JsonPropertyName("exp")] long ExpiresAt
+    );
 
     private sealed record CachedJwt(string Jwt, string LoginToken, long FetchedAt, TimeSpan FreshFor);
 

@@ -34,7 +34,8 @@ internal static class LogAssert
                 {
                     Assert.False(
                         text.Contains(secret, StringComparison.Ordinal),
-                        $"[{record.Category}] logged '{secret}': {text}");
+                        $"[{record.Category}] logged '{secret}': {text}"
+                    );
                 }
             }
         }

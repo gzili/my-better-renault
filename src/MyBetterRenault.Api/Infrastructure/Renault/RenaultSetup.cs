@@ -9,17 +9,24 @@ internal static class RenaultSetup
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(RenaultLimits.Default);
-        services.AddSingleton(provider => new CredentialFile(Path.GetFullPath(Path.Combine(
-            provider.GetRequiredService<IHostEnvironment>().ContentRootPath,
-            provider.GetRequiredService<IOptions<RenaultOptions>>().Value.CredentialFile))));
+        services.AddSingleton(provider => new CredentialFile(
+            Path.GetFullPath(
+                Path.Combine(
+                    provider.GetRequiredService<IHostEnvironment>().ContentRootPath,
+                    provider.GetRequiredService<IOptions<RenaultOptions>>().Value.CredentialFile
+                )
+            )
+        ));
         services.AddSingleton<IGigyaJwtSource, GigyaJwtProvider>();
         services.AddSingleton<IRenaultClient, HttpRenaultClient>();
 
         // No request loggers: Renault URLs hold the account ID and VIN, headers the API key and JWT.
         // No HttpClient timeout: RenaultLimits.OperationTimeout is the only one.
-        services.AddHttpClient(GigyaJwtProvider.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+        services
+            .AddHttpClient(GigyaJwtProvider.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .RemoveAllLoggers();
-        services.AddHttpClient(HttpRenaultClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+        services
+            .AddHttpClient(HttpRenaultClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .RemoveAllLoggers();
         return services;
     }

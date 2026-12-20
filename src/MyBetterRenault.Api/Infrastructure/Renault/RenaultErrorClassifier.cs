@@ -23,7 +23,11 @@ internal static class RenaultErrorClassifier
     {
         if (httpStatus is >= 200 and < 300)
         {
-            throw new ArgumentOutOfRangeException(nameof(httpStatus), httpStatus, "Only failed responses are classified.");
+            throw new ArgumentOutOfRangeException(
+                nameof(httpStatus),
+                httpStatus,
+                "Only failed responses are classified."
+            );
         }
 
         var renaultErrorCode = ReadErrorCode(body);
@@ -41,7 +45,10 @@ internal static class RenaultErrorClassifier
     {
         try
         {
-            return JsonSerializer.Deserialize<KamereonErrorResponse>(body, KamereonJson.Options)?.Errors?.FirstOrDefault()?.ErrorCode;
+            return JsonSerializer
+                .Deserialize<KamereonErrorResponse>(body, KamereonJson.Options)
+                ?.Errors?.FirstOrDefault()
+                ?.ErrorCode;
         }
         catch (JsonException)
         {

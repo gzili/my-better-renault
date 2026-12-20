@@ -32,7 +32,8 @@ internal sealed partial class BatteryStatusMapping(ILogger<BatteryStatusMapping>
             RangeKm: attributes.BatteryAutonomy,
             LastUpdateTime: attributes.Timestamp.UtcDateTime,
             ChargeState: chargeState,
-            ChargeTimeRemaining: chargeTimeRemaining);
+            ChargeTimeRemaining: chargeTimeRemaining
+        );
     }
 
     private static ChargeState ChargeStateOf(double? plugStatus, double? chargingStatus) =>
@@ -55,22 +56,27 @@ internal sealed partial class BatteryStatusMapping(ILogger<BatteryStatusMapping>
 
     // Only while charging: the remaining time outlives the charge it belongs to. The timestamp stands
     // in for its own update time when the car doesn't send one.
-    private static BatteryStatusResponse.ChargeTimeRemainingObject? ChargeTimeRemainingOf(BatteryStatusAttributes attributes) =>
+    private static BatteryStatusResponse.ChargeTimeRemainingObject? ChargeTimeRemainingOf(
+        BatteryStatusAttributes attributes
+    ) =>
         attributes.ChargingRemainingTime is { } minutes
             ? new BatteryStatusResponse.ChargeTimeRemainingObject(
                 minutes,
-                (attributes.ChargingRemainingTimeLastUpdateDateTime ?? attributes.Timestamp).UtcDateTime)
+                (attributes.ChargingRemainingTimeLastUpdateDateTime ?? attributes.Timestamp).UtcDateTime
+            )
             : null;
 
     private static string Logged(double? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "missing";
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Battery status has a charge state the app doesn't map (plugStatus {PlugStatus}, chargingStatus {ChargingStatus}); showing it as unknown.")]
+        Message = "Battery status has a charge state the app doesn't map (plugStatus {PlugStatus}, chargingStatus {ChargingStatus}); showing it as unknown."
+    )]
     private partial void LogUnmappedChargeState(string plugStatus, string chargingStatus);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Battery status reports charging without a chargingRemainingTime; no remaining time.")]
+        Message = "Battery status reports charging without a chargingRemainingTime; no remaining time."
+    )]
     private partial void LogMissingRemainingTime();
 }

@@ -13,4 +13,5 @@ namespace MyBetterRenault.Api.Features.Battery;
 /// </remarks>
 public sealed record SetBatteryLevelsRequest(
     [property: Range(15, 45), MultipleOf(5)] int ReserveLevel,
-    [property: Range(55, 100), MultipleOf(5)] int ChargeLimit);
+    [property: Range(55, 100), MultipleOf(5)] int ChargeLimit
+);

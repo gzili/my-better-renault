@@ -57,7 +57,8 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
     [Fact]
     public async Task Command_recovers_invisibly_when_kamereon_rejects_the_jwt()
     {
-        _factory.WriteRenaultState("""
+        _factory.WriteRenaultState(
+            """
             {
               "latencyMs": 0,
               "confirmAfterSeconds": 0,
@@ -69,7 +70,8 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
         using var client = _factory.CreateClient();
 
         using var response = await client.PostAsync(StartUri, Json("""{"temperature":21}"""), Ct);
@@ -82,7 +84,8 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
     [Fact]
     public async Task Command_is_auth_required_when_gigya_rejects_the_login_token()
     {
-        _factory.WriteRenaultState("""
+        _factory.WriteRenaultState(
+            """
             {
               "latencyMs": 0,
               "failNext": [
@@ -93,9 +96,15 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
-        await AssertCommandProblemAsync(_factory, "start", HttpStatusCode.ServiceUnavailable, ApiErrorCodes.AuthRequired);
+        await AssertCommandProblemAsync(
+            _factory,
+            "start",
+            HttpStatusCode.ServiceUnavailable,
+            ApiErrorCodes.AuthRequired
+        );
 
         Assert.Empty(_factory.KamereonRequests);
     }
@@ -135,7 +144,10 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
         using var client = _factory.CreateClient();
 
         using var response = await client.PostAsync(
-            StartUri, new StringContent("""{"temperature":21}""", Encoding.UTF8, "text/plain"), Ct);
+            StartUri,
+            new StringContent("""{"temperature":21}""", Encoding.UTF8, "text/plain"),
+            Ct
+        );
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
         Assert.Empty(_factory.KamereonRequests);
@@ -159,9 +171,14 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
     [InlineData("stop", ApiErrorCodes.AuthRequired, HttpStatusCode.ServiceUnavailable)]
     [InlineData("stop", ApiErrorCodes.RateLimited, HttpStatusCode.TooManyRequests)]
     public async Task Command_maps_renault_error_code_to_problem_details(
-        string command, string code, HttpStatusCode expectedStatus)
+        string command,
+        string code,
+        HttpStatusCode expectedStatus
+    )
     {
-        using var factory = _factory.WithRenaultClient(new ThrowingRenaultClient(new RenaultException(code, "secret detail")));
+        using var factory = _factory.WithRenaultClient(
+            new ThrowingRenaultClient(new RenaultException(code, "secret detail"))
+        );
 
         var body = await AssertCommandProblemAsync(factory, command, expectedStatus, code);
 
@@ -185,12 +202,13 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
         {
             using var response = await request; // the outcome on the client side does not matter
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
 
         // The command's Kamereon request ran to completion, and Renault took it.
-        Assert.Equal(RequestOutcome.Answered, await _factory.KamereonRequests[0].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(
+            RequestOutcome.Answered,
+            await _factory.KamereonRequests[0].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct)
+        );
         await WaitUntilAsync(() => ClientLogs().Any(record => record.Level == LogLevel.Information));
         var entry = Assert.Single(ClientLogs(), record => record.Level == LogLevel.Information);
         Assert.Null(entry.GetStructuredStateValue("ErrorCode"));
@@ -212,7 +230,10 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
     {
         using var response = await client.GetAsync(StatusUri, Ct);
         response.EnsureSuccessStatusCode();
-        return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(Ct)).GetProperty("state").GetString();
+        return JsonSerializer
+            .Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(Ct))
+            .GetProperty("state")
+            .GetString();
     }
 
     private async Task<JsonElement> AssertStartProblemAsync(HttpContent? content, HttpStatusCode expectedStatus)
@@ -235,7 +256,8 @@ public sealed class HvacCommandEndpointTests : IAsyncDisposable
         Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory,
         string command,
         HttpStatusCode expectedStatus,
-        string expectedCode)
+        string expectedCode
+    )
     {
         using var client = factory.CreateClient();
 

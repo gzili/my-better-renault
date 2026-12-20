@@ -96,7 +96,11 @@ internal static class JsonLiteralFormatter
         var position = 0;
         foreach (var node in FindRawStrings(source))
         {
-            if (node.SpanStart < position || IsSwitchedOff(source, node.SpanStart) || JsonLiteral.TryParse(node) is not { } literal)
+            if (
+                node.SpanStart < position
+                || IsSwitchedOff(source, node.SpanStart)
+                || JsonLiteral.TryParse(node) is not { } literal
+            )
             {
                 continue;
             }
@@ -140,21 +144,34 @@ internal static class JsonLiteralFormatter
     }
 
     private static IEnumerable<ExpressionSyntax> FindRawStrings(string source) =>
-        CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes().OfType<ExpressionSyntax>().Where(node => node switch
-        {
-            LiteralExpressionSyntax literal => literal.Token.Kind()
-                is SyntaxKind.SingleLineRawStringLiteralToken or SyntaxKind.MultiLineRawStringLiteralToken
-                or SyntaxKind.Utf8SingleLineRawStringLiteralToken or SyntaxKind.Utf8MultiLineRawStringLiteralToken,
-            InterpolatedStringExpressionSyntax interpolated => interpolated.StringStartToken.Kind()
-                is SyntaxKind.InterpolatedSingleLineRawStringStartToken or SyntaxKind.InterpolatedMultiLineRawStringStartToken,
-            _ => false,
-        });
+        CSharpSyntaxTree
+            .ParseText(source)
+            .GetRoot()
+            .DescendantNodes()
+            .OfType<ExpressionSyntax>()
+            .Where(node =>
+                node switch
+                {
+                    LiteralExpressionSyntax literal => literal.Token.Kind()
+                        is SyntaxKind.SingleLineRawStringLiteralToken
+                            or SyntaxKind.MultiLineRawStringLiteralToken
+                            or SyntaxKind.Utf8SingleLineRawStringLiteralToken
+                            or SyntaxKind.Utf8MultiLineRawStringLiteralToken,
+                    InterpolatedStringExpressionSyntax interpolated => interpolated.StringStartToken.Kind()
+                        is SyntaxKind.InterpolatedSingleLineRawStringStartToken
+                            or SyntaxKind.InterpolatedMultiLineRawStringStartToken,
+                    _ => false,
+                }
+            );
 
     private static bool IsSwitchedOff(string source, int position)
     {
         var lineStart = LineStart(source, position);
         return lineStart > 0
-            && source.AsSpan(LineStart(source, lineStart - 1), lineStart - LineStart(source, lineStart - 1)).Trim().SequenceEqual(OffComment);
+            && source
+                .AsSpan(LineStart(source, lineStart - 1), lineStart - LineStart(source, lineStart - 1))
+                .Trim()
+                .SequenceEqual(OffComment);
     }
 
     /// <summary>
@@ -176,8 +193,9 @@ internal static class JsonLiteralFormatter
         while (FindTooLongPart() is var (before, end, candidates))
         {
             var longest = candidates.MaxBy(literal => literal.ContentLength)!;
-            var toMove = candidates.Find(literal => before + literal.Start <= MaxLineLength && FitsOnNextLine(literal, end))
-                ?? (FitsOnNextLine(longest, end) ? longest : null);
+            var toMove = candidates.Find(literal =>
+                before + literal.Start <= MaxLineLength && FitsOnNextLine(literal, end)
+            ) ?? (FitsOnNextLine(longest, end) ? longest : null);
             if (toMove is not null)
             {
                 toMove.IsMoved = true;
@@ -222,7 +240,8 @@ internal static class JsonLiteralFormatter
         }
     }
 
-    private static int LineStart(string text, int position) => position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
+    private static int LineStart(string text, int position) =>
+        position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
 }
 
 /// <summary>A raw string literal that holds a JSON object or array.</summary>
@@ -285,7 +304,10 @@ internal sealed class JsonLiteral
             foreach (var part in interpolated.Contents.OfType<InterpolationSyntax>())
             {
                 var start = part.SpanStart - node.SpanStart;
-                withPlaceholders.Append(text, position, start - position).Append(Interpolation).Append((char)(Interpolation + 1 + interpolations.Count));
+                withPlaceholders
+                    .Append(text, position, start - position)
+                    .Append(Interpolation)
+                    .Append((char)(Interpolation + 1 + interpolations.Count));
                 interpolations.Add(part.ToString());
                 position = part.Span.End - node.SpanStart;
             }
@@ -293,7 +315,10 @@ internal sealed class JsonLiteral
             content = withPlaceholders.Append(text, position, closingStart - position).ToString();
         }
 
-        if (interpolations.Exists(code => code.Contains('\n', StringComparison.Ordinal)) || Tokenize(content) is not { } tokens)
+        if (
+            interpolations.Exists(code => code.Contains('\n', StringComparison.Ordinal))
+            || Tokenize(content) is not { } tokens
+        )
         {
             return null;
         }
@@ -301,10 +326,17 @@ internal sealed class JsonLiteral
         for (var index = 0; index < interpolations.Count; index++)
         {
             var placeholder = $"{Interpolation}{(char)(Interpolation + 1 + index)}";
-            tokens = tokens.ConvertAll(token => token.Replace(placeholder, interpolations[index], StringComparison.Ordinal));
+            tokens = tokens.ConvertAll(token =>
+                token.Replace(placeholder, interpolations[index], StringComparison.Ordinal)
+            );
         }
 
-        return new(text[..openingLength], text[closingStart..], text.Contains('\n', StringComparison.Ordinal) ? null : text, tokens);
+        return new(
+            text[..openingLength],
+            text[closingStart..],
+            text.Contains('\n', StringComparison.Ordinal) ? null : text,
+            tokens
+        );
     }
 
     public string Expand(string newLine)
@@ -372,7 +404,7 @@ internal sealed class JsonLiteral
     {
         var tokens = new List<string>();
         var sample = new StringBuilder();
-        for (var position = 0; position < content.Length;)
+        for (var position = 0; position < content.Length; )
         {
             var start = position;
             var current = content[position++];
@@ -393,7 +425,12 @@ internal sealed class JsonLiteral
             }
             else if (!IsPunctuation(current))
             {
-                while (position < content.Length && !IsPunctuation(content[position]) && content[position] != '"' && !char.IsWhiteSpace(content[position]))
+                while (
+                    position < content.Length
+                    && !IsPunctuation(content[position])
+                    && content[position] != '"'
+                    && !char.IsWhiteSpace(content[position])
+                )
                 {
                     position++;
                 }

@@ -25,10 +25,14 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     [Theory]
-    [InlineData("on",
-        """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","internalTemperature":-5,"socThreshold":15}""")]
-    [InlineData("off",
-        """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","internalTemperature":-4,"socThreshold":15}""")]
+    [InlineData(
+        "on",
+        """{"state":"on","lastUpdateTime":"2026-12-01T06:24:22Z","internalTemperature":-5,"socThreshold":15}"""
+    )]
+    [InlineData(
+        "off",
+        """{"state":"off","lastUpdateTime":"2026-11-30T14:06:31Z","internalTemperature":-4,"socThreshold":15}"""
+    )]
     public async Task Status_returns_the_mapped_capture_of_the_car_state(string hvac, string expectedJson)
     {
         _factory.WriteRenaultState($$"""{ "hvac": "{{hvac}}", "latencyMs": 0 }""");
@@ -44,7 +48,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     [Fact]
     public async Task Status_recovers_invisibly_when_kamereon_rejects_the_jwt()
     {
-        _factory.WriteRenaultState("""
+        _factory.WriteRenaultState(
+            """
             {
               "latencyMs": 0,
               "failNext": [
@@ -55,7 +60,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(StatusUri, Ct);
@@ -71,7 +77,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public async Task Status_is_auth_required_when_gigya_rejects_the_login_token(string fixture)
     {
         _factory.WriteRenaultState(
-            $$"""{ "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }""");
+            $$"""{ "latencyMs": 0, "failNext": [{ "service": "gigya", "status": 200, "fixture": "{{fixture}}" }] }"""
+        );
 
         await AssertProblemAsync(_factory, HttpStatusCode.ServiceUnavailable, ApiErrorCodes.AuthRequired);
 
@@ -82,7 +89,9 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public async Task Status_is_renault_not_configured_without_the_credential_file()
     {
         var missing = Path.Combine(Path.GetTempPath(), $"mbr-missing-{Guid.NewGuid():N}", "renault-api.json");
-        using var factory = _factory.WithWebHostBuilder(builder => builder.UseSetting("Renault:CredentialFile", missing));
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Renault:CredentialFile", missing)
+        );
 
         await AssertProblemAsync(factory, HttpStatusCode.ServiceUnavailable, ApiErrorCodes.RenaultNotConfigured);
 
@@ -93,7 +102,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public async Task Status_is_rate_limited_when_kamereon_reports_its_quota()
     {
         // The status is our pick: renault-api's fixture records none, and the code decides.
-        _factory.WriteRenaultState("""
+        _factory.WriteRenaultState(
+            """
             {
               "latencyMs": 0,
               "failNext": [
@@ -104,7 +114,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
                 }
               ]
             }
-            """);
+            """
+        );
 
         await AssertProblemAsync(_factory, HttpStatusCode.TooManyRequests, ApiErrorCodes.RateLimited);
     }
@@ -120,7 +131,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     public async Task Status_maps_renault_error_code_to_problem_details(string code, HttpStatusCode expectedStatus)
     {
         using var factory = _factory.WithRenaultClient(
-            new ThrowingRenaultClient(new RenaultException(code, "secret detail VF1AAAAA000000000")));
+            new ThrowingRenaultClient(new RenaultException(code, "secret detail VF1AAAAA000000000"))
+        );
 
         var body = await AssertProblemAsync(factory, expectedStatus, code);
 
@@ -130,7 +142,9 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     [Fact]
     public async Task Unexpected_exception_is_internal_without_details()
     {
-        using var factory = _factory.WithRenaultClient(new ThrowingRenaultClient(new InvalidOperationException("secret detail")));
+        using var factory = _factory.WithRenaultClient(
+            new ThrowingRenaultClient(new InvalidOperationException("secret detail"))
+        );
 
         var body = await AssertProblemAsync(factory, HttpStatusCode.InternalServerError, ApiErrorCodes.Internal);
 
@@ -142,7 +156,8 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
     {
         var recorder = new FinalStatusRecorder();
         using var factory = _factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(recorder)));
+            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(recorder))
+        );
         using var client = factory.CreateClient();
         // A first call caches the JWT, so the slow request below is Kamereon's, not the shared JWT
         // fetch (which no caller cancels).
@@ -157,13 +172,24 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
         await requestCts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
-        Assert.Equal(RequestOutcome.Cancelled, await _factory.KamereonRequests[1].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct));
-        Assert.Equal(StatusCodes.Status499ClientClosedRequest, await recorder.FinalStatus.WaitAsync(TimeSpan.FromSeconds(10), Ct));
-        Assert.DoesNotContain(factory.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level >= LogLevel.Error);
+        Assert.Equal(
+            RequestOutcome.Cancelled,
+            await _factory.KamereonRequests[1].Outcome.WaitAsync(TimeSpan.FromSeconds(10), Ct)
+        );
+        Assert.Equal(
+            StatusCodes.Status499ClientClosedRequest,
+            await recorder.FinalStatus.WaitAsync(TimeSpan.FromSeconds(10), Ct)
+        );
+        Assert.DoesNotContain(factory.Services.GetFakeLogCollector().GetSnapshot(), record =>
+            record.Level >= LogLevel.Error
+        );
     }
 
     private static async Task<string> AssertProblemAsync(
-        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory, HttpStatusCode expectedStatus, string expectedCode)
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory,
+        HttpStatusCode expectedStatus,
+        string expectedCode
+    )
     {
         using var client = factory.CreateClient();
 
@@ -196,20 +222,23 @@ public sealed class HvacStatusEndpointTests : IAsyncDisposable
 
         public void Reset() => _finalStatus = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.Use(async (context, nextMiddleware) =>
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
+            app =>
             {
-                try
-                {
-                    await nextMiddleware(context);
-                }
-                finally
-                {
-                    _finalStatus.TrySetResult(context.Response.StatusCode);
-                }
-            });
-            next(app);
-        };
+                app.Use(
+                    async (context, nextMiddleware) =>
+                    {
+                        try
+                        {
+                            await nextMiddleware(context);
+                        }
+                        finally
+                        {
+                            _finalStatus.TrySetResult(context.Response.StatusCode);
+                        }
+                    }
+                );
+                next(app);
+            };
     }
 }

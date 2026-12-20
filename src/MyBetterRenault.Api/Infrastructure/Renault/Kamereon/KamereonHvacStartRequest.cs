@@ -12,5 +12,8 @@ internal static class KamereonHvacStartRequest
     public static string Stop() => Body(new JsonObject { ["action"] = "stop" });
 
     private static string Body(JsonObject attributes) =>
-        new JsonObject { ["data"] = new JsonObject { ["type"] = "HvacStart", ["attributes"] = attributes } }.ToJsonString();
+        new JsonObject
+        {
+            ["data"] = new JsonObject { ["type"] = "HvacStart", ["attributes"] = attributes },
+        }.ToJsonString();
 }
