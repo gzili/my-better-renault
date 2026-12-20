@@ -3,13 +3,14 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using MyBetterRenault.Api.Infrastructure.Errors;
 using MyBetterRenault.Api.Infrastructure.Renault;
+using MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 using MyBetterRenault.Api.Tests.TestSupport;
 
 namespace MyBetterRenault.Api.Tests.Renault;
 
 /// <summary>
-/// The native Kamereon client (ADR 0009): requests on the wire, the 401 retry, the command queue,
-/// the operation timeout, cancellation and the log lines. The JWT is faked; GigyaJwtProviderTests
+/// The native Kamereon client (ADR 0009): requests on the wire, strict reading, the 401 retry, the
+/// command queue, the operation timeout, cancellation and the log lines. The JWT is faked; GigyaJwtProviderTests
 /// cover it.
 /// </summary>
 public sealed class HttpRenaultClientTests : IDisposable
@@ -109,7 +110,7 @@ public sealed class HttpRenaultClientTests : IDisposable
 
         var levels = await _client.GetBatteryLevelsAsync(Ct);
 
-        Assert.Equal(80, levels.SocTarget);
+        Assert.Equal(new KamereonSocLevelsResponse(new(2026, 12, 7, 20, 31, 44, TimeSpan.Zero), SocMin: 15, SocTarget: 80), levels);
         var request = Assert.Single(_kamereon.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(LevelsUrl, request.Uri.ToString());
@@ -150,14 +151,86 @@ public sealed class HttpRenaultClientTests : IDisposable
         Assert.Equal(85, attributes.BatteryLevel);
     }
 
-    [Theory]
-    [InlineData("hvac-status")]
-    [InlineData("battery-status")]
-    [InlineData("soc-levels")]
-    public async Task A_status_body_that_breaks_the_contract_is_unexpected_response(string operation)
+    // Strict reading
+
+    [Fact]
+    public async Task Status_accepts_fields_the_app_does_not_read()
     {
-        // What breaks the contract is specified by KamereonAttributesReaderTests.
-        _kamereon.Respond(200, "not json");
+        _kamereon.Respond(200, Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z", "newField": [1, 2]}"""));
+
+        var attributes = await _client.GetHvacStatusAsync(Ct);
+
+        Assert.Equal(-5.0, attributes.InternalTemperature);
+    }
+
+    [Theory]
+    [InlineData(""", "plugStatus": null, "chargingStatus": null, "chargingRemainingTime": null, "chargingRemainingTimeLastUpdateDateTime": null""")]
+    [InlineData("")]
+    public async Task Battery_status_reads_missing_or_null_charge_fields(string chargeMembers)
+    {
+        // The mapping turns them into an unknown charge state; the battery values must survive.
+        _kamereon.Respond(200, Envelope($$"""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241{{chargeMembers}}}"""));
+
+        var attributes = await _client.GetBatteryStatusAsync(Ct);
+
+        Assert.Equal(85, attributes.BatteryLevel);
+    }
+
+    public static TheoryData<string, string> BodiesThatBreakTheContract => new()
+    {
+        // The envelope
+        { "hvac-status", "" },
+        { "hvac-status", "not json" },
+        { "hvac-status", "null" },
+        { "hvac-status", "{}" },
+        { "hvac-status", """{"data": null}""" },
+        { "hvac-status", """{"data": {}}""" },
+        { "hvac-status", """{"data": {"attributes": null}}""" },
+        { "battery-status", "not json" },
+        { "battery-status", """{"data": {"attributes": null}}""" },
+
+        // A field the app reads is missing, null or of the wrong type
+        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""{"internalTemperature": null, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0}""") },
+        { "hvac-status", Envelope("""{"internalTemperature": "cold", "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryAutonomy": 241}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": null}""") },
+        { "battery-status", Envelope("""{"timestamp": 1, "batteryLevel": 85, "batteryAutonomy": 241}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": "full", "batteryAutonomy": 241}""") },
+
+        // A charge field may be missing or null, but not of another type
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "plugStatus": "plugged"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingStatus": "1.0"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTime": "85"}""") },
+        { "battery-status", Envelope("""{"timestamp": "2026-11-30T14:42:22Z", "batteryLevel": 85, "batteryAutonomy": 241, "chargingRemainingTimeLastUpdateDateTime": 5}""") },
+
+        // The levels: a flat object, every field required
+        { "soc-levels", "" },
+        { "soc-levels", "not json" },
+        { "soc-levels", "null" },
+        { "soc-levels", "[]" },
+        { "soc-levels", "15" },
+        { "soc-levels", "{}" },
+        { "soc-levels", Envelope("""{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": 80}""") },
+        { "soc-levels", """{"socMin": 15, "socTarget": 80}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socTarget": 80}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": 15, "socTarget": null}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socMin": "15", "socTarget": 80}""" },
+        { "soc-levels", """{"lastEnergyUpdateTimestamp": 1, "socMin": 15, "socTarget": 80}""" },
+
+        // hvacStatus is "on" or "off", nothing else
+        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "pending", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": 1, "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+        { "hvac-status", Envelope("""{"internalTemperature": -5.0, "hvacStatus": "1", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22Z"}""") },
+    };
+
+    [Theory]
+    [MemberData(nameof(BodiesThatBreakTheContract))]
+    public async Task A_status_body_that_breaks_the_contract_is_unexpected_response(string operation, string body)
+    {
+        _kamereon.Respond(200, body);
 
         var exception = await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
 
@@ -474,7 +547,7 @@ public sealed class HttpRenaultClientTests : IDisposable
     // Logging
 
     [Fact]
-    public async Task A_status_read_logs_one_line_with_its_attributes_and_no_request_body()
+    public async Task A_status_read_logs_one_line_with_the_redacted_response_body_and_no_request_body()
     {
         _kamereon.RespondFixture("kamereon/hvac-status.on.json");
 
@@ -489,11 +562,62 @@ public sealed class HttpRenaultClientTests : IDisposable
         Assert.Null(entry.GetStructuredStateValue("ErrorCode"));
         Assert.Null(entry.GetStructuredStateValue("RequestBody"));
         Assert.Equal(
-            """{"internalTemperature":-5.0,"hvacStatus":"on","socThreshold":15.0,"lastUpdateTime":"2026-12-01T06:24:22Z"}""",
+            Fixtures.Response("kamereon/hvac-status.on.json").Body.Replace("VF1AAAAA000000000", "[VIN]", StringComparison.Ordinal),
             entry.GetStructuredStateValue("Response"));
         Assert.NotNull(entry.GetStructuredStateValue("ElapsedMs"));
         Assert.NotNull(entry.GetStructuredStateValue("JwtMs"));
         Assert.NotNull(entry.GetStructuredStateValue("KamereonMs"));
+    }
+
+    [Fact]
+    public async Task A_status_read_logs_fields_the_app_does_not_read_exactly_as_received()
+    {
+        const string Attributes = """{"internalTemperature": -5.0, "hvacStatus": "on", "socThreshold": 15.0, "lastUpdateTime": "2026-12-01T06:24:22+00:00", "newField": [1, 2]}""";
+        _kamereon.Respond(200, Envelope(Attributes));
+
+        await _client.GetHvacStatusAsync(Ct);
+
+        Assert.Contains(Attributes, Assert.Single(Logs()).GetStructuredStateValue("Response"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(
+        "hvac-status",
+        """{"data": {"id": "VF1AAAAA000000000", "attributes": {"internalTemperature": -5.0, "hvacStatus": "on", "lastUpdateTime": "2026-12-01T06:24:22Z"}}}""",
+        "socThreshold")]
+    [InlineData(
+        "soc-levels",
+        """{"lastEnergyUpdateTimestamp": "2026-12-07T20:31:44Z", "socTarget": 80, "vin": "VF1AAAAA000000000"}""",
+        "socMin")]
+    public async Task A_body_that_breaks_the_contract_logs_one_warning_with_the_reason_and_the_redacted_body(
+        string operation, string body, string missingField)
+    {
+        _kamereon.Respond(200, body);
+
+        await Assert.ThrowsAsync<RenaultException>(() => RunAsync(operation));
+
+        var entry = Assert.Single(Logs());
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(operation, entry.GetStructuredStateValue("Operation"));
+        Assert.Equal(ApiErrorCodes.UnexpectedResponse, entry.GetStructuredStateValue("ErrorCode"));
+        Assert.Equal(
+            body.Replace("VF1AAAAA000000000", "[VIN]", StringComparison.Ordinal), entry.GetStructuredStateValue("Response"));
+        Assert.Contains(missingField, entry.GetStructuredStateValue("Reason"), StringComparison.Ordinal);
+        LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task A_long_body_that_is_not_json_is_logged_redacted_and_truncated()
+    {
+        _kamereon.Respond(200, "VF1AAAAA000000000 " + new string('x', 3000));
+
+        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
+
+        var entry = Assert.Single(Logs());
+        var response = entry.GetStructuredStateValue("Response")!;
+        Assert.Equal(2049, response.Length); // 2 KB + "…"
+        Assert.StartsWith("[VIN] xxx", response, StringComparison.Ordinal);
+        LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1));
     }
 
     [Fact]
@@ -538,7 +662,7 @@ public sealed class HttpRenaultClientTests : IDisposable
     }
 
     [Fact]
-    public async Task A_retried_operation_logs_two_attempts_and_a_warning_for_the_rejection()
+    public async Task A_retried_operation_logs_two_attempts_and_a_separate_warning_for_the_rejection()
     {
         _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
         _kamereon.RespondFixture("kamereon/hvac-status.on.json");
@@ -551,24 +675,52 @@ public sealed class HttpRenaultClientTests : IDisposable
         var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
         Assert.Equal("401", warning.GetStructuredStateValue("HttpStatus"));
         Assert.Equal("err.func.wired.unauthorized", warning.GetStructuredStateValue("RenaultErrorCode"));
+        Assert.Contains("err.func.wired.unauthorized", warning.GetStructuredStateValue("Body"), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task A_failure_logs_the_codes_and_a_warning_with_the_redacted_truncated_body()
+    public async Task A_retry_that_is_rejected_again_logs_the_second_rejection_on_the_operation_line_only()
+    {
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+        _kamereon.RespondFixture("upstream/kamereon/unauthorized.json", 401);
+
+        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
+
+        Assert.Equal(2, Logs().Count);
+        var entry = Assert.Single(Logs(), record => record.GetStructuredStateValue("Attempts") == "2");
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Contains("err.func.wired.unauthorized", entry.GetStructuredStateValue("Response"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_failure_logs_one_warning_with_the_codes_and_the_redacted_truncated_body()
     {
         _kamereon.Respond(500, $$"""{"errors":[{"errorCode":"err.tech.500","errorMessage":"car VF1AAAAA000000000 {{new string('x', 3000)}}"}]}""");
 
         await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
 
-        var entry = Assert.Single(Logs(), record => record.Level == LogLevel.Information);
+        var entry = Assert.Single(Logs());
+        Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.Equal("500", entry.GetStructuredStateValue("HttpStatus"));
         Assert.Equal("err.tech.500", entry.GetStructuredStateValue("RenaultErrorCode"));
         Assert.Equal(ApiErrorCodes.UpstreamError, entry.GetStructuredStateValue("ErrorCode"));
-        Assert.Null(entry.GetStructuredStateValue("Response"));
-        var warning = Assert.Single(Logs(), record => record.Level == LogLevel.Warning);
-        var body = warning.GetStructuredStateValue("Body")!;
+        var body = entry.GetStructuredStateValue("Response")!;
         Assert.Equal(2049, body.Length); // 2 KB + "…"
         Assert.Contains("car [VIN] xxx", body, StringComparison.Ordinal);
+        LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1));
+    }
+
+    [Fact]
+    public async Task A_connection_failure_logs_one_warning_with_the_cause()
+    {
+        _kamereon.Throw(new HttpRequestException(HttpRequestError.NameResolutionError, "No such host (kamereon.example.test:443)"));
+
+        await Assert.ThrowsAsync<RenaultException>(() => _client.GetHvacStatusAsync(Ct));
+
+        var entry = Assert.Single(Logs());
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(ApiErrorCodes.UpstreamError, entry.GetStructuredStateValue("ErrorCode"));
+        Assert.Contains("NameResolutionError", entry.GetStructuredStateValue("Reason"), StringComparison.Ordinal);
         LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1));
     }
 
@@ -588,6 +740,7 @@ public sealed class HttpRenaultClientTests : IDisposable
         await first;
 
         var stop = Assert.Single(Logs(), record => record.GetStructuredStateValue("Operation") == "hvac-stop");
+        Assert.Equal(LogLevel.Warning, stop.Level);
         Assert.Equal(ApiErrorCodes.Busy, stop.GetStructuredStateValue("ErrorCode"));
         Assert.Equal("0", stop.GetStructuredStateValue("Attempts"));
     }
@@ -604,6 +757,10 @@ public sealed class HttpRenaultClientTests : IDisposable
 
         LogAssert.ContainsNoSecrets(Logs(), FakeJwtSource.Jwt(1), FakeJwtSource.Jwt(2));
     }
+
+    /// <summary>The Kamereon envelope around the given attributes, shaped like the real captures.</summary>
+    private static string Envelope(string attributes) =>
+        """{"data": {"id": "VF1AAAAA000000000", "attributes": """ + attributes + "}}";
 
     private HttpRenaultClient CreateClient(RenaultLimits limits) => new(
         new StubHttpClientFactory(new Dictionary<string, HttpMessageHandler> { [HttpRenaultClient.HttpClientName] = _kamereon }),

@@ -98,7 +98,7 @@ Why: Renault's contract is stable in practice (car and app updates are rare). Th
 seen during the project was `chargingRemainingTimeLastUpdateDateTime`, absent from renault-api's
 2025 Renault 5 fixture and present in its 2026 one and in our captures. Handling `null` for fields
 never seen missing cost UI states, stories and tests for nothing. A real break should fail loudly
-on its card, not be retried, and leave its evidence in the log (the redacted attributes and the
+on its card, not be retried, and leave its evidence in the log (the redacted body and the
 reason).
 
 A field becomes optional only with evidence: a real capture where it is absent, added to the

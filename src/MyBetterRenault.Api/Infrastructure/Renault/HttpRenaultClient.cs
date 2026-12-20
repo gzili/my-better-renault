@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using MyBetterRenault.Api.Infrastructure.Errors;
 using MyBetterRenault.Api.Infrastructure.Renault.Kamereon;
 
@@ -28,18 +29,18 @@ internal sealed partial class HttpRenaultClient(
     public const string HttpClientName = "Kamereon";
 
     // One constant per endpoint: Renault's API versions differ per endpoint.
-    internal const string HvacStatusPath =
+    private const string HvacStatusPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/hvac-status";
 
-    internal const string BatteryStatusPath =
+    private const string BatteryStatusPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v2/cars/{vin}/battery-status";
 
     // Stop is the "stop" action on this endpoint: what renault-api 0.6.3 sends for model R5E1VE
     // (kca-stop mode), hard-coded because there is one car.
-    internal const string HvacStartPath =
+    private const string HvacStartPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kca/car-adapter/v1/cars/{vin}/actions/hvac-start";
 
-    internal const string SocLevelsPath =
+    private const string SocLevelsPath =
         "/commerce/v1/accounts/{account_id}/kamereon/kcm/v1/vehicles/{vin}/ev/soc-levels";
 
     private const string JsonApiMediaType = "application/vnd.api+json";
@@ -47,14 +48,14 @@ internal sealed partial class HttpRenaultClient(
 
     private readonly SemaphoreSlim _commandQueue = new(1, 1);
 
-    public Task<HvacStatusAttributes> GetHvacStatusAsync(CancellationToken cancellationToken) =>
-        ReadAsync("hvac-status", HvacStatusPath, KamereonAttributesReader.Read<HvacStatusAttributes>, cancellationToken);
+    public async Task<HvacStatusAttributes> GetHvacStatusAsync(CancellationToken cancellationToken) =>
+        (await ReadAsync<KamereonResponse<HvacStatusAttributes>>("hvac-status", HvacStatusPath, cancellationToken)).Data.Attributes;
 
-    public Task<BatteryStatusAttributes> GetBatteryStatusAsync(CancellationToken cancellationToken) =>
-        ReadAsync("battery-status", BatteryStatusPath, KamereonAttributesReader.Read<BatteryStatusAttributes>, cancellationToken);
+    public async Task<BatteryStatusAttributes> GetBatteryStatusAsync(CancellationToken cancellationToken) =>
+        (await ReadAsync<KamereonResponse<BatteryStatusAttributes>>("battery-status", BatteryStatusPath, cancellationToken)).Data.Attributes;
 
     public Task<KamereonSocLevelsResponse> GetBatteryLevelsAsync(CancellationToken cancellationToken) =>
-        ReadAsync("soc-levels", SocLevelsPath, KamereonAttributesReader.ReadWithoutEnvelope<KamereonSocLevelsResponse>, cancellationToken);
+        ReadAsync<KamereonSocLevelsResponse>("soc-levels", SocLevelsPath, cancellationToken);
 
     public Task StartHvacAsync(int temperature) =>
         CommandAsync("hvac-start", HvacStartPath, KamereonHvacStartRequest.Start(temperature));
@@ -67,31 +68,40 @@ internal sealed partial class HttpRenaultClient(
 
     public void Dispose() => _commandQueue.Dispose();
 
-    private Task<T> ReadAsync<T>(
-        string operation,
-        string path,
-        Func<string, string, ILogger, (T Value, string LoggedResponse)> read,
-        CancellationToken cancellationToken)
+    private Task<T> ReadAsync<T>(string operation, string path, CancellationToken cancellationToken)
         where T : class =>
         ExecuteAsync(
             operation, HttpMethod.Get, path, requestBody: null,
-            body => read(body, operation, logger),
+            body => Deserialize<T>(operation, body),
             cancellationToken);
 
     // A command's 2xx is success; its body is logged, not parsed: an odd body must never turn an
     // accepted command into an error the user retries.
     private Task<bool> CommandAsync(string operation, string path, string requestBody) =>
-        ExecuteAsync(
-            operation, HttpMethod.Post, path, requestBody,
-            body => (true, LogRedactor.RedactAndTruncate(body, MaxLoggedBodyLength)),
-            CancellationToken.None);
+        ExecuteAsync(operation, HttpMethod.Post, path, requestBody, _ => true, CancellationToken.None);
+
+    private static T Deserialize<T>(string operation, string body)
+        where T : class
+    {
+        try
+        {
+            // Strict options don't cover the root: a body of JSON null deserializes to null.
+            return JsonSerializer.Deserialize<T>(body, KamereonJson.Options)
+                ?? throw new JsonException("The body is JSON null.");
+        }
+        catch (JsonException ex)
+        {
+            throw new RenaultException(
+                ApiErrorCodes.UnexpectedResponse, $"Renault {operation} returned a body that breaks the contract: {ex.Message}", ex);
+        }
+    }
 
     private async Task<T> ExecuteAsync<T>(
         string operation,
         HttpMethod method,
         string path,
         string? requestBody,
-        Func<string, (T Value, string LoggedResponse)> readSuccess,
+        Func<string, T> readSuccess,
         CancellationToken cancellationToken)
     {
         var startedAt = timeProvider.GetTimestamp();
@@ -123,6 +133,7 @@ internal sealed partial class HttpRenaultClient(
         catch (RenaultException ex)
         {
             log.ErrorCode = ex.Code;
+            log.Reason = LogRedactor.Redact(ex.Message);
             throw;
         }
         finally
@@ -135,8 +146,8 @@ internal sealed partial class HttpRenaultClient(
             var elapsedMs = (long)timeProvider.GetElapsedTime(startedAt).TotalMilliseconds;
             var loggedRequestBody = requestBody is null ? null : LogRedactor.Redact(requestBody);
             LogOperation(
-                logger, operation, elapsedMs, log.JwtMs, log.KamereonMs, log.Attempts, log.HttpStatus,
-                log.RenaultErrorCode, log.ErrorCode, loggedRequestBody, log.Response);
+                logger, log.ErrorCode is null ? LogLevel.Information : LogLevel.Warning, operation, elapsedMs, log.JwtMs, log.KamereonMs, log.Attempts, log.HttpStatus,
+                log.RenaultErrorCode, log.ErrorCode, log.Reason, loggedRequestBody, log.Response);
         }
     }
 
@@ -145,7 +156,7 @@ internal sealed partial class HttpRenaultClient(
         HttpMethod method,
         string path,
         string? requestBody,
-        Func<string, (T Value, string LoggedResponse)> readSuccess,
+        Func<string, T> readSuccess,
         OperationLog log,
         CancellationToken cancellationToken)
     {
@@ -163,24 +174,25 @@ internal sealed partial class HttpRenaultClient(
             log.KamereonMs += (long)timeProvider.GetElapsedTime(requestStartedAt).TotalMilliseconds;
             log.HttpStatus = status;
 
+            var loggedBody = LogRedactor.RedactAndTruncate(body, MaxLoggedBodyLength);
             if (status is >= 200 and < 300)
             {
-                var (value, loggedResponse) = readSuccess(body);
-                log.Response = loggedResponse;
-                return value;
+                // Before reading: a body that breaks the contract must be in the log.
+                log.Response = loggedBody;
+                return readSuccess(body);
             }
 
             var error = RenaultErrorClassifier.Classify(status, body);
             log.RenaultErrorCode = error.RenaultErrorCode;
-            LogFailedResponse(
-                logger, operation, status, error.RenaultErrorCode, LogRedactor.RedactAndTruncate(body, MaxLoggedBodyLength));
-
             if (error.RetryWithFreshJwt && log.Attempts == 1)
             {
+                // Its own line: the operation line only has room for the last response.
+                LogRejectedJwt(logger, operation, status, error.RenaultErrorCode, loggedBody);
                 jwtSource.Invalidate(jwt);
                 continue;
             }
 
+            log.Response = loggedBody;
             throw new RenaultException(
                 error.ApiErrorCode, $"Renault {operation} failed with HTTP {status} ({error.RenaultErrorCode ?? "no Kamereon error code"}).");
         }
@@ -225,10 +237,10 @@ internal sealed partial class HttpRenaultClient(
     }
 
     [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "Renault {Operation}: {ElapsedMs} ms total, {JwtMs} ms for the JWT, {KamereonMs} ms in Kamereon, {Attempts} attempts, HTTP status {HttpStatus}, Renault error code {RenaultErrorCode}, error code {ErrorCode}, request {RequestBody}, response {Response}")]
+        Message = "Renault {Operation}: {ElapsedMs} ms total, {JwtMs} ms for the JWT, {KamereonMs} ms in Kamereon, {Attempts} attempts, HTTP status {HttpStatus}, Renault error code {RenaultErrorCode}, error code {ErrorCode}, reason {Reason}, request {RequestBody}, response {Response}")]
     private static partial void LogOperation(
         ILogger logger,
+        LogLevel level,
         string operation,
         long elapsedMs,
         long jwtMs,
@@ -237,13 +249,14 @@ internal sealed partial class HttpRenaultClient(
         int? httpStatus,
         string? renaultErrorCode,
         string? errorCode,
+        string? reason,
         string? requestBody,
         string? response);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Renault {Operation} got HTTP status {HttpStatus} (Renault error code {RenaultErrorCode}). Redacted body: {Body}")]
-    private static partial void LogFailedResponse(
+        Message = "Renault {Operation} retries with a fresh JWT after HTTP status {HttpStatus} (Renault error code {RenaultErrorCode}). Redacted body: {Body}")]
+    private static partial void LogRejectedJwt(
         ILogger logger, string operation, int httpStatus, string? renaultErrorCode, string body);
 
     private sealed class OperationLog
@@ -254,6 +267,7 @@ internal sealed partial class HttpRenaultClient(
         public int? HttpStatus { get; set; }
         public string? RenaultErrorCode { get; set; }
         public string? ErrorCode { get; set; }
+        public string? Reason { get; set; }
         public string? Response { get; set; }
     }
 }

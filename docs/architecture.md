@@ -36,11 +36,10 @@ Key properties:
 |---|---|
 | `Features/Hvac`, `Features/Battery` | Endpoints, request validation, response records, Kamereon → response mapping |
 | `IRenaultClient` | The seam to Renault. Queries return the Kamereon attributes as-is, without their envelope; commands return nothing. Throws `RenaultException(code)` |
-| `HttpRenaultClient` | Kamereon requests per operation, the command queue, the operation timeout, the retry after a rejected JWT, the operation log line |
+| `HttpRenaultClient` | Kamereon requests per operation, strict reading of status responses, the command queue, the operation timeout, the retry after a rejected JWT, the operation log line |
 | `GigyaJwtProvider` | Fetches the Gigya JWT, caches it in memory until shortly before it expires, one fetch at a time |
 | `CredentialFile` | Reads the CLI's credential file, re-reading it whenever it changes |
 | `RenaultErrorClassifier` | Kamereon HTTP status and `errorCode` → error code |
-| `KamereonAttributesReader` | Strict reading of a read's attributes, with or without the `data.attributes` envelope |
 | `RenaultHealthCheck` | `/health`: the credential file, a Gigya JWT and the target, never Kamereon ([below](#health)) |
 | `LogRedactor` | Masks VIN, account/car path segments and tokens before anything is logged |
 | `ProblemDetailsSetup`, `RenaultExceptionHandler` | Map exceptions and binding failures to `ProblemDetails` with `code` |
@@ -214,10 +213,10 @@ climate UI — the warning is simply not shown.
 
 ## Logging
 
-journald via `UseSystemd()`. Every Renault operation is logged once at `Information` (durations,
-attempts, Kamereon's status and `errorCode`, our error code, the redacted request body and the
-redacted attributes or command response), and every Gigya JWT fetch once. Failures add a redacted,
-truncated Kamereon body. URLs, headers, Gigya bodies and credential-file values are never logged.
+journald via `UseSystemd()`. Every Renault operation is logged once, at `Information`, or `Warning` if
+it failed (durations, attempts, Kamereon's status and `errorCode`, our error code and the reason,
+the redacted request and response bodies), and every Gigya JWT fetch once. A JWT rejection that is
+retried adds its own `Warning`. URLs, headers, Gigya bodies and credential-file values are never logged.
 Details in the [backend AGENTS.md](../src/MyBetterRenault.Api/AGENTS.md#logging).
 
 ## Security model

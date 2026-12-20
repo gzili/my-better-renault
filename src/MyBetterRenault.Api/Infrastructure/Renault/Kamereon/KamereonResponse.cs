@@ -6,7 +6,7 @@ internal sealed record KamereonResponse<TAttributes>(KamereonResponse<TAttribute
 {
     /// <remarks>
     /// <c>data.id</c> (the VIN) is deliberately not mapped: nothing needs it, and what is never
-    /// deserialized can never be logged or returned.
+    /// deserialized can never be returned.
     /// </remarks>
     internal sealed record DataObject(TAttributes Attributes);
 }

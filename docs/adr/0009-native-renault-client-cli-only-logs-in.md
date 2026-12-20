@@ -133,19 +133,20 @@ no source records the statuses that come with these codes.
 
 - `IHttpClientFactory`'s request loggers are removed from both clients: Renault URLs contain the
   account ID and VIN, and headers carry the API key and JWT.
-- **One `Information` line per operation:**
+- **One line per operation, `Information` or, if it failed, `Warning`:**
   - the operation;
   - total, JWT and Kamereon durations;
   - the number of attempts;
   - Kamereon's HTTP status and `errorCode`;
-  - our error code;
+  - our error code and the redacted reason;
   - the request body if there is one, redacted;
-  - the response attributes (reads) or the response body (commands), both redacted.
+  - the last response body, success or error, redacted and truncated.
 
   The request body replaces the old `temperature` field, so each operation logs exactly its own
   arguments.
 - **One line per Gigya JWT fetch:** duration, outcome, and the granted lifetime.
-- **A `Warning` on failure:** the redacted, truncated Kamereon error body. Gigya bodies are never
+- **A separate `Warning` for a JWT rejection that is retried:** the redacted, truncated Kamereon
+  error body, which the operation line has no room for. Gigya bodies are never
   logged, because success bodies are the token; Gigya's `errorCode` and `errorDetails` are logged
   as fields instead.
 - **Never logged:** URLs, headers, the credential file's values, the login token, the JWT. A test
