@@ -19,14 +19,13 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M0–M11 done, M12 (battery levels) built against the simulator, its real-car check still open: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
+M0–M11 done, M12 (battery levels) works on the real car, except that a [routing timeout](docs/renault-contract.md#routing-timeout) reports a save that went through as failed (fix not planned yet): the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
 battery overview and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, shows and saves the battery levels in a card behind the bolt button, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 
 M10 (native Renault client) is deployed (2026-12-13): the app runs on the native client
 everywhere, Development on the HTTP simulator, and `/health` backs the deploy smoke check. Status
-reads work against the real car; the user's real start/stop cycle on the Pi is still an
-[open probe](docs/renault-contract.md#open-probes).
+reads, HVAC start and stop and the battery-levels write work against the real car (2026-12-21).
 
 ## Map
 
@@ -184,7 +183,6 @@ Code, tests and tooling hold how things are built.
 - UI text is English and hard-coded (no i18n library).
 - Our HTTP API speaks product language (`stop`), not Renault's (`cancel`); translation happens in the backend.
 - Renault's field names never leak into our public API (`openapi.json` diffs make leaks visible).
-  One deliberate exception: `internalTemperature`, passed through under Renault's name because what
-  it measures is unsettled ([contract](docs/renault-contract.md#internaltemperature-meaning-unsettled)).
-  Rename it only when the probe settles its meaning.
+  One deliberate exception: `internalTemperature`; renaming it waits for a
+  [product decision](docs/product.md#open-questions).
 - Names say what a thing is or does in plain words, not jargon or abbreviations: `OperationTimeout`, not `Budget`; a JWT `fetch`, not `mint`; `IssuedAt`, not `Iat`. A name also says what kind of thing it is (`StrictJsonOptions`, not `StrictJson`). Wire DTOs keep the service's field names, except for opaque abbreviations, which get a readable name plus `[JsonPropertyName]`.

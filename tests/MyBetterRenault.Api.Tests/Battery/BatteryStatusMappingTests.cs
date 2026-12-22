@@ -9,8 +9,8 @@ namespace MyBetterRenault.Api.Tests.Battery;
 
 /// <summary>
 /// The charge codes come from renault-api's <c>ChargeState</c> and <c>PlugState</c> enums
-/// (v0.6.4-7-ga143645, <c>kamereon/enums.py</c>); only unplugged and charge ended are captured
-/// from our car (docs/renault-contract.md#charge-state).
+/// (v0.6.4-7-ga143645, <c>kamereon/enums.py</c>); which are captured from our car is in
+/// docs/renault-contract.md#charge-state.
 /// </summary>
 public sealed class BatteryStatusMappingTests
 {
@@ -71,6 +71,41 @@ public sealed class BatteryStatusMappingTests
                 RangeKm: 275,
                 LastUpdateTime: new DateTime(2026, 11, 30, 9, 3, 14, DateTimeKind.Utc),
                 ChargeState: ChargeState.Complete,
+                ChargeTimeRemaining: null
+            ),
+            response
+        );
+    }
+
+    [Fact]
+    public void Status_maps_scheduled_fixture_without_the_stale_remaining_time()
+    {
+        var response = MapFixture("kamereon/battery-status.scheduled.json");
+
+        Assert.Equal(
+            new BatteryStatusResponse(
+                BatteryLevel: 28,
+                RangeKm: 76,
+                LastUpdateTime: new DateTime(2026, 12, 21, 17, 51, 14, DateTimeKind.Utc),
+                ChargeState: ChargeState.Scheduled,
+                ChargeTimeRemaining: null
+            ),
+            response
+        );
+    }
+
+    [Fact]
+    public void Status_maps_flap_open_fixture_as_unplugged()
+    {
+        // Unplugged with the charge flap open: chargingStatus 0.4, and plugStatus 0 decides.
+        var response = MapFixture("kamereon/battery-status.flap-open.json");
+
+        Assert.Equal(
+            new BatteryStatusResponse(
+                BatteryLevel: 27,
+                RangeKm: 72,
+                LastUpdateTime: new DateTime(2026, 12, 21, 21, 32, 19, DateTimeKind.Utc),
+                ChargeState: ChargeState.Unplugged,
                 ChargeTimeRemaining: null
             ),
             response

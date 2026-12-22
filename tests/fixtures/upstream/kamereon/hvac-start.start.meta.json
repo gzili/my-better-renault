@@ -1,1 +1,0 @@
-{ "source": "upstream", "status": null, "upstream": { "version": "0.6.3", "path": "tests/fixtures/kamereon/vehicle_action/hvac-start.start.json" } }

@@ -72,7 +72,8 @@ Notes:
 
 - **API versions differ per endpoint** (`v1` for HVAC, `v2` for battery): one path constant per endpoint.
 - `targetTemperature` is an integer, like the CLI sends it. The app always sends one (18–25).
-  **The car most likely ignores it:** flag 806 is absent ([capabilities](#vehicle-capabilities)).
+  **The car most likely ignores it:** flag 806 is absent ([capabilities](#vehicle-capabilities)),
+  and a session at 18 warmed the cabin to 23 °C ([open probe](#open-probes)).
 - The renault-api CLI's `hvac start --at` sends `startDateTime` (a "ready by" time). Never sent
   by the app: flag 723 is off, so it would be ignored or rejected, and nothing suggests it changes
   heating power.
@@ -81,8 +82,7 @@ Notes:
   `CHARGE_AND_PRECONDITIONING`). Shape known only from renault-api's fixtures
   (`vehicle_kcm_data/ev-settings.*.json`); not used by the app.
 - Stop is the `stop` action on the `hvac-start` endpoint: what renault-api 0.6.3 sends for this car's model (`R5E1VE`, `kca-stop` mode), verified with the CLI in M9. Hard-coded: there is one car.
-- A 2xx on a command means Renault **accepted** it, not that the car executed it. Commands are **idempotent** in practice: stopping twice succeeded both times.
-- No capture of our own command responses yet; the simulator serves renault-api's (`upstream/kamereon/hvac-start.*.json`, `soc-levels.set.json`).
+- A 2xx on a command means Renault **accepted** it, not that the car executed it, and a 504 doesn't mean it failed ([routing timeout](#routing-timeout)). Commands are **idempotent** in practice: stopping twice succeeded both times.
 - **Never used:** `renault-api status` or any location endpoint (GPS).
 - The simulated Renault (`tests/FakeRenault`, [ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md)) accepts exactly these requests and rejects everything else. Change it together with this section.
 
@@ -94,9 +94,9 @@ and `hvacStatus` is `on` or `off`. A status read's 2xx that breaks this (not JSO
 `hvacStatus` value) is `unexpected_response`. Attributes the app doesn't read are ignored, and
 logged like the rest.
 
-Why: Renault's contract is stable in practice (car and app updates are rare). The only change
-seen during the project was `chargingRemainingTimeLastUpdateDateTime`, absent from renault-api's
-2025 Renault 5 fixture and present in its 2026 one and in our captures. Handling `null` for fields
+Why: Renault's contract is stable in practice (car and app updates are rare). The only changes
+seen during the project were two added fields, `chargingRemainingTimeLastUpdateDateTime` and
+`chargingStatusLastUpdateDateTime`. Handling `null` for fields
 never seen missing cost UI states, stories and tests for nothing. A real break should fail loudly
 on its card, not be retried, and leave its evidence in the log (the redacted body and the
 reason).
@@ -114,6 +114,47 @@ risk; a missing field or a new code is). Why: the charge state is
 secondary to the level and range, and the full set of values is not known for this car (several
 are known only from other models, some are deliberately unmapped), so an unexpected one must not
 take the battery level down with it. The warning is the prompt to capture and map it.
+
+## Where status data comes from
+
+**Likely model, not proven:** the car sends a report when something happens, stamped with its own
+clock, and Renault stores the latest value of each field. A status read returns that copy and never
+asks the car. So refreshing more often gets nothing newer than the car's last report, and doesn't
+wake the car. The evidence:
+
+- Reads lag behind an awake car: `chargingRemainingTime` was two weeks old while the car's screen
+  showed the right one.
+- Reads are as fast after ~14 hours of quiet as with the car awake.
+- renault-api knows separate refresh commands (`actions/refresh-battery-status` and others, never
+  sent by the app).
+
+The copy could still be in the car's telematics unit, and [battery levels](#battery-levels) may work
+differently; an [open probe](#open-probes) would settle both.
+
+**Rule:** never compare timestamps across endpoints, and never compare Renault timestamps with the
+Pi's clock for logic. hvac-status's and battery-status's ran 8–9 s fast on 2026-12-21 and 12-22, so a
+read can return a time still in the future; soc-levels' didn't. The Pi's own clock can drift too
+([deployment](deployment.md#8-time-sync)).
+
+### When the car reports
+
+Seen on 2026-12-21 and 12-22 (– = didn't move):
+
+| Event | hvac-status `lastUpdateTime` | battery-status `timestamp` |
+|---|---|---|
+| Unlock | moves | moves, the same second |
+| Driving | – | moves |
+| Sitting in the parked car | – | – |
+| Switching off or getting out (not told apart) | moves | not seen |
+| Charge flap, plugging in or out, a new charging status | – | moves |
+| Battery level changes by 1 % (charging, remote HVAC) | – | moves |
+| HVAC start or stop taking effect | moves; a stop can report twice, 5 s apart | only a start while plugged in |
+| Battery-levels write | – | only while plugged in, ~8 s later |
+| Lock | moves | moves, 6 s later; then silence |
+
+- An old timestamp does **not** mean stale data, only that nothing happened. The UI says "last reported X ago" without a staleness warning.
+- An HVAC command moves `lastUpdateTime`. This is why confirmation requires *timestamp advanced AND state matches* ([architecture](architecture.md#command-confirmation)).
+- **No timestamp tells whether the car is asleep.** A fresh battery `timestamp` means awake, but an old one means nothing: it was minutes old with HVAC running. Nor does a missing battery report mean that a command didn't reach the car.
 
 ## HVAC status
 
@@ -137,57 +178,23 @@ Response (the Kamereon envelope, as captured through the CLI's `http get`):
 |---|---|---|
 | `data.id` | VIN | not exposed |
 | `hvacStatus` | `"on"` / `"off"`. No intermediate values observed (no "pending") | `state`; any other value is `unexpected_response` |
-| `internalTemperature` | **Unsettled:** cabin or outside, and not re-measured on every report (see below) | `internalTemperature`, verbatim |
+| `internalTemperature` | Cabin temperature, sampled only on HVAC commands ([below](#internaltemperature-the-cabin-sampled-on-hvac-commands)) | `internalTemperature`, verbatim |
 | `socThreshold` | Battery % threshold, sent as a float (`15.0`) | `socThreshold` |
-| `lastUpdateTime` | UTC, whole seconds. When the car last reported a change (see below) | `lastUpdateTime` |
+| `lastUpdateTime` | UTC, whole seconds. [When the car last reported](#when-the-car-reports) | `lastUpdateTime` |
 
-### `internalTemperature`: meaning unsettled
+### `internalTemperature`: the cabin, sampled on HVAC commands
 
-The early evidence pointed to the outside temperature; later observations contradict it, and
-show that the value is not re-measured on every report. So the app passes it through under
-Renault's name and labels it "Internal", claiming no meaning it doesn't know. Once
-[the probe](#open-probes) settles it, rename the field and its label together
-([product question](product.md#open-questions)).
+Measured around an HVAC start or stop command and, as far as seen, at no other time. The app still
+passes it through under Renault's name; renaming it is a [product question](product.md#open-questions).
 
-Points to the outside temperature:
-
-- After a drive, the value last reported at the moment of parking (when the cabin was warm) was -5.0 °C, matching the outside temperature.
-- During a 7+ minute HVAC session the value did not change by even one degree, which cabin air would.
-- On a cold morning, the report sent when a ~26 min HVAC session ended said -4.0.
-
-Points to the cabin, or to a sensor warmed by the car:
-
-- About an hour after a drive, a high value while it was near 0 °C outside.
-- 12.0 in every report from 2026-12-06 to 12-18: an evening parked at home, the street next to a repair shop from the 7th, then several moves into and inside the shop, and seemingly back on the street on the 18th, at 5 °C or less outside. The car's moves and wake-ups advanced `lastUpdateTime`; the value never changed.
-- The name. Older ZOEs send a separate `externalTemperature` (renault-api fixtures), and a Scenic E-Tech reported `internalTemperature: 41` at rest through the MyRenault app gateway (renault-api `docs/myr-gateway.rst`).
-
-Not re-measured on every report:
-
-- The report for an HVAC start repeated 4.0 from two days earlier.
-- The 2026-12-06 → 12-18 reports above.
-- It does change sometimes ([`lastUpdateTime`](#lastupdatetime-is-change-driven) table), so some events refresh it, but drives apparently don't. A fresh `lastUpdateTime` therefore does not mean a fresh temperature.
-
-**Leading theory:** the timestamp advances whenever the car wakes, but the temperature is only
-measured while manually started HVAC runs. Not settled; it doesn't explain the `1.0 → 0.0` change while off
-([table](#lastupdatetime-is-change-driven)), or the HVAC start that repeated a two-day-old 4.0.
-
-### `lastUpdateTime` is change-driven
-
-The car reports when something changes, not periodically:
-
-| Observation | Values | `lastUpdateTime` |
-|---|---|---|
-| Temperature changed | `1.0 → 0.0`, off | advanced |
-| Temperature changed | `-4.0 → -5.0`, on | advanced |
-| Nothing changed for 7+ min while HVAC was on | `-5.0`, on | unchanged |
-| Car asleep for ~2 days | unchanged | unchanged (2 days old) |
-| One exception | nothing visible changed | advanced by 5 s |
-
-Consequences:
-
-- An old timestamp does **not** mean stale data — only that nothing changed. The UI says "last reported X ago" without a staleness warning.
-- A successful command is a change, so it advances the timestamp. This is why confirmation requires *timestamp advanced AND state matches* ([architecture](architecture.md#command-confirmation)).
-- Guessing whether the car is asleep from the timestamp age is unreliable.
+- **It is the cabin, not the outside:** 7.0 at a start and 23.0 at the stop 8 minutes later
+  (2026-12-21); 3.0 and 21.0 the next day, 4 minutes apart. Older readings that matched the outside
+  temperature came from cold-morning starts, when the cabin is as cold.
+- **It goes stale:** it didn't move while HVAC ran, and one value stood for two weeks of drives,
+  locks and remote wakes. A fresh `lastUpdateTime` does not mean a fresh temperature.
+- **After a stop, the new value can come in a second report:** on 12-22 `off` first came with the
+  start's 3.0, then 21.0 in a report stamped 5 s later. Confirmation polling ends at the first `off`,
+  so the app can show the old temperature until the next refresh.
 
 ## Battery status
 
@@ -215,17 +222,15 @@ The unplugged capture, pretty-printed:
 |---|---|---|
 | `batteryLevel` | Battery % | `batteryLevel` |
 | `batteryAutonomy` | Estimated range, km | `rangeKm` |
-| `timestamp` | UTC, whole seconds. When the car last reported a battery or charging change (plugging, charge end); change-driven like HVAC's `lastUpdateTime` | `lastUpdateTime` |
+| `timestamp` | UTC, whole seconds. [When the car last reported](#when-the-car-reports) | `lastUpdateTime` |
 | `plugStatus`, `chargingStatus` | Enum-like codes, `chargingStatus` as floats | `chargeState` ([below](#charge-state)) |
-| `chargingRemainingTime` | Minutes left, as of `chargingRemainingTimeLastUpdateDateTime`. **Outlives the charge:** the unplugged capture, hours later, still says 2 (from the morning's charge) | `chargeTimeRemaining.minutes`, only while charging |
+| `chargingRemainingTime` | Minutes left, as of `chargingRemainingTimeLastUpdateDateTime`. **Outlives the charge**, up to the first minutes of the next one ([below](#a-charge-in-progress)) | `chargeTimeRemaining.minutes`, only while charging |
 | `chargingRemainingTimeLastUpdateDateTime` | UTC, when the remaining time was reported. Missing from renault-api's 2025 Renault 5 fixture | `chargeTimeRemaining.reportedAt`; `timestamp` when missing |
+| `chargingStatusLastUpdateDateTime` | UTC. When the charging status was last reported, not last changed: remote wakes while plugged in re-report it. First seen on 2026-12-21; unknown to renault-api | not used |
 | `V2L_SystemStatusDisplay` | Only ever `0`; meaning unknown (maybe this car's V2L reporting) | not used |
 
 `chargingInstantaneousPower`, `batteryTemperature`, `batteryAvailableEnergy` and
 `batteryCapacity` appear in renault-api's fixtures of older models, never in a Renault 5 body.
-
-**Rule:** never compare timestamps across endpoints, and never compare Renault timestamps with
-the Pi's clock for logic.
 
 ### Charge state
 
@@ -238,25 +243,39 @@ V2L/V2G values its maintainer checked against the official app's APK. Spec:
 |---|---|---|
 | `plugStatus` 0, whatever `chargingStatus` says | `unplugged` | captured |
 | `plugStatus` −1 (plug error) | `problem` | none |
-| plugged, `chargingStatus` 1.0 | `charging` | none (another model's body only) |
+| plugged, `chargingStatus` 1.0 | `charging` | captured |
 | plugged, 0.2 | `complete` | captured |
-| plugged, 0.1 (waiting for a planned charge) | `scheduled` | none |
+| plugged, 0.1 (waiting for a planned charge) | `scheduled` | captured |
 | plugged, 0.0 | `notCharging` | none |
 | plugged, −1.0 (renault-api: "error" on the ZE50, "not charging" on older cars) | `problem` | none |
 | anything else, or missing | `unknown` | — |
 
-Deliberately `unknown` until captured:
+Deliberately `unknown`:
 
-- **0.3 (waiting for current)** might be how a tripped home charger or a pending programme
-  reports; neither "problem" nor "fine" can be claimed without seeing it.
-- **0.4 (charge flap open)** is not a fault; unplugged with the flap open is already `unplugged`.
+- **0.3 (waiting for current):** a normal charge reports it for ~8 s after plugging in, while the car
+  shows "Checking in progress". A tripped home charger might report it too, so neither "problem" nor
+  "fine" can be claimed.
+- **0.4 (charge flap open)** is not a fault. Seen only unplugged, which is already `unplugged`.
 - **−1.4 (V2L connected)**, seen on a Dacia Spring; this car might report V2L through
   `V2L_SystemStatusDisplay` instead.
 - −1.1 (unavailable), the V2G codes (this car has no V2G), `plugStatus` −2147483648 (unknown).
 
-**Unknown on this car:** whether a charge in progress reports 1.0 and a remaining time that moves,
-and whether a charge programme (flags 954/955) reports 0.1. Captures to take are in the
-[open probes](#open-probes).
+Remote HVAC while plugged in runs from the wall without counting as a charge: `chargingStatus` stayed
+0.1 while the level rose.
+
+#### A charge in progress
+
+One home charge, 26 → 60 % with a limit of 60 (2026-12-22):
+
+- **The remaining time is stale at first.** For ~2 minutes after `chargingStatus` became 1.0 the body
+  still held the previous charge's (`battery-status.charging-just-started.json`), and the app shows it
+  as current (not fixed). Its update time being older than `chargingStatusLastUpdateDateTime` gives
+  it away; both are in one body, so they can be compared. The right one came with the first 1 % level
+  change, and moved with each one after that.
+- **It was too long throughout:** 137 minutes when 87 were left (the car's screen said the
+  same), 106 when 60 were, 9 when 2.5 were. The level itself rose steadily, 1 % every ~2.6 minutes.
+- **The charge stops at the end of the limit's 1 % step,** here 2.5 minutes after the level first read
+  60. The remaining time isn't reset: it stayed at 9.
 
 ## Battery levels
 
@@ -270,14 +289,14 @@ capture, with no envelope around it:
 | Field | Meaning | Mapped to |
 |---|---|---|
 | `socMin` | The reserve: below it, scheduled preconditioning no longer starts. Whether it also stops a manual HVAC start is untested | `reserveLevel` |
-| `socTarget` | Charging stops at this battery % | `chargeLimit` |
-| `lastEnergyUpdateTimestamp` | UTC, whole seconds. When the levels were last changed (see below) | `lastUpdateTime` |
+| `socTarget` | Charging stops at this battery % ([at the end of that step](#a-charge-in-progress)) | `chargeLimit` |
+| `lastEnergyUpdateTimestamp` | UTC, whole seconds. When the levels last changed; whether Renault or the car sets it is unknown (see below) | `lastUpdateTime` |
 
 - **Accepted values:** `socMin` 15–45, `socTarget` 55–100, both in steps of 5. renault-api's `const.py` (v0.6.4-7-ga143645) has them as the mobile apps' constraints, adding that Renault's API checks poorly; the official app offers the same for our car. So the app validates writes itself, and passes reads through unchecked.
-- **The write is not verified on our car yet.** The request is renault-api's `set_battery_soc`, which maps `soc-levels` for `R5E1VE`; another Renault 5 owner reports changing the levels with plain `curl` ([renault-api#1443](https://github.com/hacf-fr/renault-api/issues/1443)).
-- **How long a change takes is unknown.** renault-api's CLI says "up to a few minutes", without a source; the official app reports success within seconds, which may only mean accepted.
-- **The timestamp moves when a level changes:** the capture's is the moment the user changed only the charge limit in the official app, and twelve days of moves and wake-ups at the repair shop, which did advance `hvac-status`'s `lastUpdateTime`, left it alone. Whether charging or saving unchanged levels moves it is an [open probe](#open-probes).
-- **`socThreshold` ([HVAC status](#hvac-status)) is probably not `socMin`.** Both are 15 on our car, but a Dacia Spring reported 30 with a `socMin` of 20 (renault-api#2419), and one Renault 5 had a `socMin` of 20 (renault-api#1613) and a `socThreshold` of 15 six days later (renault-api#1625). So the app doesn't derive one from the other.
+- **The write works on our car:** a save made from the driver's seat appeared live on the car's screen. The first confirmation poll already reads the new levels, even after ~14 hours of quiet.
+- **What a confirmed save proves is open.** After a 2xx the timestamp is the same second as the reply, asleep or awake. Either Renault stamps the change when it stores it, before the car has it (the reply's `CREATED` suggests a queued command), or the car's telematics unit stays reachable and applies it without waking the rest. An [open probe](#open-probes) would tell.
+- **The timestamp moves when a level changes,** not with drives, wake-ups or HVAC sessions. Whether a charge or saving unchanged levels moves it is an [open probe](#open-probes).
+- **`socThreshold` ([HVAC status](#hvac-status)) is not `socMin`.** Raising our `socMin` from 15 to 20 left `socThreshold` at 15. A Dacia Spring also reported 30 with a `socMin` of 20 (renault-api#2419). So the app doesn't derive one from the other.
 
 ## Vehicle capabilities
 
@@ -295,7 +314,7 @@ feature, not that a Kamereon endpoint works: the endpoints per model are renault
 `kamereon/models.py`.
 
 - **`remoteSecurityProtocol: JWT`.** On `SRP` cars Renault refuses direct Kamereon commands; on
-  ours they work (start and stop are verified). Any future command relies on this.
+  ours they work (start, stop and the battery-levels write are verified). Any future command relies on this.
 - **Activated** (`services`, 34 ids): 4, 12, 21, 97, 107, 200, 202, 315, 323, 344, 345, 362,
   366, 419, 724, 729, 730, 740, 748, 815, 818, 830, 847, 920, 927, 954, 955, 956, 957, 2852,
   3001, 3002, 3204, 3302. Every other id in `applicableFeatures` is deactivated.
@@ -348,13 +367,14 @@ write. Not used by the app; not verified on our car.
 
 | Scenario | Observation |
 |---|---|
-| Start on a car asleep overnight | status flipped to `on` after ~10–30 s |
-| Stop | status flipped to `off` in < 10 s |
+| HVAC start | takes effect in ~10–30 s, also after a night's sleep; confirmed by the 5th poll at the latest |
+| HVAC stop | takes effect in ~8–12 s |
 | HVAC left running | switched itself off within ~26 min (exact duration unknown) |
 | Official app used in parallel | state changes appear in our status; the app must not assume it is the only controller |
 | Remote HVAC running, driver enters car | cockpit shows climate as inactive; expected for remote preconditioning |
 | Status read from the Pi (2026-12-13) | ~0.2 s on a reused connection; ~0.5–0.9 s when a new one is needed. .NET drops idle pooled connections after 1 minute, so opening the app after a pause is slow and confirmation polling (every ~5 s) is fast. The app adds ~1 ms, or ~0.15–0.35 s on the first requests after a restart (first-use setup; ~0.4–0.5 s before ReadyToRun, [ADR 0011](adr/0011-single-process-hosting-readytorun-deploy.md)) |
-| Gigya JWT fetch from the Pi (2026-12-13) | ~0.4 s on a new connection, ~1.6–1.7 s as the process's first HTTPS request after a restart, with or without ReadyToRun (probably one-time TLS setup). A deploy pays it in the smoke check's `/health`; a plain restart or reboot leaves it to the first page load |
+| Gigya JWT fetch from the Pi (2026-12-13 to 12-22) | ~0.4–0.9 s on a new connection; ~1.2–2.1 s as the process's first HTTPS request after a restart (with or without ReadyToRun), and also after hours idle in the same process. A deploy pays the first in the smoke check's `/health`; a plain restart or reboot leaves it to the first page load |
+| Battery-levels write | confirmed by the first poll, or a [routing timeout](#routing-timeout) after ~5 s |
 
 ## Errors
 
@@ -370,25 +390,38 @@ renault-api's fixtures). The tests are the spec: `RenaultErrorClassifierTests`,
 | Any other Gigya `errorCode` ≠ 0, a non-JSON Gigya response, a JWT without usable `iat`/`exp` | `upstream_error` |
 | Kamereon `err.func.wired.unauthorized` on a non-2xx | fetch a new JWT and retry once; rejected again → `upstream_error` |
 | Kamereon `err.func.wired.overloaded` on a non-2xx | `rate_limited` |
-| Any other non-2xx (HTML 502s included), network failures | `upstream_error` |
+| Any other non-2xx (HTML 502s included, and the [routing timeout](#routing-timeout)), network failures | `upstream_error` |
 | The operation timeout exceeded | `upstream_timeout` |
 | A status read's 2xx that breaks [the parsing rule](#parsing) | `unexpected_response` |
 
-**Not yet captured from our car** (see [open probes](#open-probes)): the HTTP statuses of these
-errors, a wrong VIN, a missing `apikey`.
+**Not yet captured from our car** (see [open probes](#open-probes)): the HTTP statuses of
+`unauthorized` and `overloaded`, a wrong VIN, a missing `apikey`.
+
+### Routing timeout
+
+HTTP 504 with `err.tech.wired.routing` / `timeout` after ~5 s in Kamereon
+(`kamereon/routing-timeout.json`). **The change can still go through:** on 2026-12-21 two
+battery-levels writes, 2.5 minutes apart, both got it, and the levels changed ~15 s after the second
+was sent. The cause is unknown. A long sleep alone isn't it: the car had been quiet for ~2 h 20 min,
+but a write after ~14 h got a 2xx.
+
+Today it is `upstream_error`, so the app reports a save that worked as failed: a command's routing
+timeout should be treated as sent and unconfirmed instead (not built).
 
 ## Open probes
 
 Unanswered questions about Renault or the car. Add one when a feature raises it. Once it is
 answered, move the answer to the section it concerns and delete the probe.
 
-1. **Target temperature:** whether Renault rejects 17 and 26; 18 vs 25 sessions compared on outside conditions and feel, to see whether the car honours the target. The flags predict it doesn't. The API can't settle it ([`internalTemperature` is unsettled](#internaltemperature-meaning-unsettled)), so judge the cabin by feel or a thermometer.
+1. **Target temperature:** whether Renault rejects 17 and 26, and whether the car honours the target. The flags predict it doesn't, and a session at 18 left the cabin at 23. Compare two sessions of the same length in similar weather, at 18 and 25: [`internalTemperature`](#internaltemperature-the-cabin-sampled-on-hvac-commands) a few seconds after the stop is the cabin reading, though a sensor near the vents may read high, so check by feel or a thermometer too.
    If it is ignored: set an extreme `preconditioningTemperature` in the official app's programme screen and do an instant start, to see whether instant HVAC uses that value instead.
-2. **First real start and stop through the native client** (car back from the shop): a start → confirmed → stop → confirmed cycle on the Pi; so far only the CLI's commands are verified on the car. Keep both response bodies from the app's log for fixtures.
-3. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
-4. **Charge states** (car back from the shop): `battery-status` during a charge (twice, minutes apart: does `chargingRemainingTime` move?), with a charge programme pending, after the home charger tripped mid-charge, and with a V2L adapter if one is used.
-5. **What `internalTemperature` measures and when it refreshes:** at each report (`lastUpdateTime` advanced), note the value, the dashboard's outside temperature, a cabin thermometer and what just happened (drive ended, HVAC started or ended, charging, nothing). The moments that tell cabin from outside: right after parking from a long drive in the cold, the end of a cold-morning HVAC session, a cold car in the sun. Also check whether the official app shows the value anywhere, and under what name.
-6. **Battery levels** (car back from the shop): `PUT` a reserve of 20 and a limit of 80 through the app, then re-read until both values and the timestamp change, noting how long it takes. Compare with the official app and the car's screen, and see whether `socThreshold` moved too. Then save the same levels again: does the timestamp move? Keep Renault's reply from the app's log for a fixture. Also note whether a charge moves the timestamp.
+2. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
+3. **Charge states:** `battery-status` after the home charger tripped mid-charge (0.3?), and with a V2L adapter if one is used.
+4. **Scheduled preconditioning:** whether it refreshes `internalTemperature`.
+5. **Battery levels:** save the current levels again: does the timestamp move? Also note whether a charge moves it.
+6. **What works without the car:** while it has no mobile signal (an underground garage), start HVAC to check that the car really is unreachable, read all three statuses, then save new levels. Reads that still work are served from Renault's [stored copy](#where-status-data-comes-from). If the levels' timestamp moves anyway, Renault sets it without the car, and a confirmed save doesn't prove delivery. If the save times out, or the timestamp waits for the signal, it depends on the car.
+7. **When a command gets a routing timeout:** if one shows up again, don't retry: read `soc-levels` (or `hvac-status`) every few seconds for 3 minutes, and note when the change appears and how long the car had been quiet. Whether HVAC start/stop gets it too.
+8. **The car's remaining time:** whether it arrives without opening the official app (on 2026-12-22 it was opened at about that moment, and may have sent a refresh command), and whether it is as far off at other charging speeds and limits.
 
 ## Fixtures
 
@@ -396,11 +429,11 @@ Fixtures are HTTP responses: a body plus a mandatory sibling `.meta.json` record
 from ([ADR 0009](adr/0009-native-renault-client-cli-only-logs-in.md#fixtures)).
 `FixtureMetaTests` enforces the meta format and the layout; its failure messages say what to fix.
 
-- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm) or `soc-levels` to the new levels and that moment, and its `charge` knob patches the charge fields over the unplugged capture (only two charge states are captured).
-- **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. The current ones came through `renault-api http get --json`, which re-serializes Renault's body (one line, Python's float formatting), so they are not Renault's raw bytes.
+- **Location:** `tests/fixtures/`, shared by backend and frontend tests; the simulated Renault serves them verbatim, with the meta's status, except that after a command takes effect it patches `hvac-status`'s `lastUpdateTime` to that moment (the captures' own timestamps never move, so a stop could not confirm) or `soc-levels` to the new levels and that moment, and its `charge` knob patches the charge fields over the unplugged capture (few charge states are captured).
+- **Our captures:** `<service>/<operation>.<scenario>.json`, e.g. `kamereon/hvac-status.on.json`; errors by their meaning, e.g. `kamereon/routing-timeout.json`. Meta: `{ "source": "car", "status": 200, "capturedAt": "yyyy-MM-dd", "capturedWith": "…" }`. Those taken through `renault-api http get --json` are re-serialized (one line, Python's float formatting), so they are not Renault's raw bytes. Those from the app's log are Renault's body as received, with only the VIN masked; the log truncates bodies at 2 KB.
 - **renault-api's fixtures:** only under `upstream/<service>/`, copied byte-for-byte with `git show v<version>:<path>` from the pinned version. Meta: `{ "source": "upstream", "status": null, "upstream": { "version": "…", "path": "…" } }`. They record no HTTP status, so whoever serves one passes it (`Fixtures.Response(name, status)`). Our own capture of the same case replaces the upstream one.
 - Never invent fields or values. No synthetic variants: tests that need broken output build it inline, where it is visibly made up.
-- Present so far: `hvac-status` on/off and `battery-status` unplugged and charge ended from our car (the samples above, pretty-printed; charge ended's attributes came from the CLI's `status --json`, inside the unplugged capture's envelope) and `soc-levels`; upstream `battery-status` charging (another model's, VIN replaced); upstream Kamereon `unauthorized`, `quota-limit` and the `hvac-start` start/stop and `soc-levels` write responses (the HTTP simulator serves them as command successes), Gigya `get-jwt` success and 403005 and 403013 (renault-api 0.6.3). No error captures of our own yet.
+- renault-api's `battery-status.charging.json` stays next to our own: it has no `chargingRemainingTimeLastUpdateDateTime`, which ours all have.
 
 ### Capture and sanitization procedure
 

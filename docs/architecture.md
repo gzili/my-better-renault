@@ -54,8 +54,8 @@ All routes under `/api` (except [`/health`](#health)). JSON is camelCase; enum v
 Schema in `openapi.json`; behaviour pinned by `HvacStatusMappingTests` and
 `HvacStatusEndpointTests`. What neither says:
 
-- `lastUpdateTime` is Renault's change-driven timestamp, passed through: only compare it with other values of this same field ([why](renault-contract.md#lastupdatetime-is-change-driven)).
-- `internalTemperature` is Renault's field, passed through under its name on purpose: its meaning is [unsettled](renault-contract.md#internaltemperature-meaning-unsettled).
+- `lastUpdateTime` is Renault's event-driven timestamp, passed through: only compare it with other values of this same field ([why](renault-contract.md#when-the-car-reports)).
+- `internalTemperature` is Renault's field, passed through under its name for now: [the cabin temperature at the last HVAC command](renault-contract.md#internaltemperature-the-cabin-sampled-on-hvac-commands). Renaming it is an [open product question](product.md#open-questions).
 - `socThreshold`: battery % at or below which the car likely refuses HVAC.
 
 ### `POST /api/hvac/start`, `POST /api/hvac/stop` → 202 (no body)
@@ -71,7 +71,7 @@ Schema in `openapi.json`; behaviour pinned by `HvacCommandEndpointTests`. What n
 Schema in `openapi.json`; behaviour pinned by `BatteryStatusMappingTests` and
 `BatteryStatusEndpointTests`. What neither says:
 
-- `lastUpdateTime` is Renault's change-driven battery timestamp, passed through: only compare it with other values of this same field, never with HVAC's.
+- `lastUpdateTime` is Renault's battery timestamp ([when it moves](renault-contract.md#when-the-car-reports)), passed through: only compare it with other values of this same field, never with HVAC's.
 - Values are passed through unrounded; the view formats them.
 - `chargeState` and `chargeTimeRemaining` never fail the read: Renault's charge fields degrade to `unknown` or a null remaining time ([why](renault-contract.md#parsing)).
 - `chargeTimeRemaining` is the car's figure with the time it was reported, not an end time, so the frontend can later count it down or show an end time without an API change.
@@ -184,12 +184,12 @@ Why it works this way:
 - **Any successful status fetch counts**, including the refresh FAB's, both as a confirmation sample and for clearing a resting phase (fresh data makes its message obsolete).
 - **Blocking errors drop the command's outcome** (the blocked screen does not say a command was accepted): that needs the login or the credential file to break within 60 s of a successful call, and Reload then shows the real status.
 - **Commands of different kinds are independent:** climate can start while a levels save waits for the car, each with its own polling. Making one wait for the other would block the main use case for up to a minute. Untested on the real car; a lost command would show as unconfirmed.
-- **The levels share climate's 60 s window until measured:** how long the car takes is an [open probe](renault-contract.md#open-probes). Too short only costs a warning that a refresh clears.
+- **The levels share climate's 60 s window:** the first poll already confirms them ([contract](renault-contract.md#observed-behaviour)). Too short only costs a warning that a refresh clears.
 - Polling stops when the app is closed; reopening simply loads the real status.
 
 ## Frontend data fetching
 
-Every fetch is a Renault request (and Renault reaches the car), so TanStack Query's automatic
+Every fetch is a Renault request, and one never gets anything newer than the [car's last report](renault-contract.md#where-status-data-comes-from), so TanStack Query's automatic
 refetching is switched off globally (`app/query-client.ts`) and data only moves on explicit
 triggers.
 

@@ -159,8 +159,7 @@ public sealed partial class Simulator(
                             };
                 }
 
-                // renault-api's, like the HVAC commands' responses below.
-                reply = Reply.Json(fixtures.Response("upstream/kamereon/soc-levels.set.json", StatusCodes.Status200OK));
+                reply = Reply.Json(fixtures.Response("kamereon/soc-levels.set.json", StatusCodes.Status200OK));
                 break;
             default:
                 var start = valid == Operation.HvacStart;
@@ -181,11 +180,9 @@ public sealed partial class Simulator(
                             };
                 }
 
-                // No capture of our car's command responses yet; renault-api's are served with 200, as
-                // its own tests do. The backend ignores a command's success body.
                 reply = Reply.Json(
                     fixtures.Response(
-                        start ? "upstream/kamereon/hvac-start.start.json" : "upstream/kamereon/hvac-start.stop.json",
+                        start ? "kamereon/hvac-start.start.json" : "kamereon/hvac-start.stop.json",
                         StatusCodes.Status200OK
                     )
                 );

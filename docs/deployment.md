@@ -240,6 +240,18 @@ tailscale serve --bg 5080
 This proxies `https://<machine>.<tailnet>.ts.net` to `http://127.0.0.1:5080` and persists across
 reboots. HTTPS is also what makes the PWA installable.
 
+### 8. Time sync
+
+`dietpi-config` → Advanced Options → Time sync mode → **Daemon + Drift** (`CONFIG_NTP_MODE=4` in
+`/boot/dietpi.txt`). DietPi's default syncs once a day and stops `systemd-timesyncd` in between;
+this Pi has no hardware clock and drifted 36 s in a day, which made Renault's timestamps look half a
+minute in the future in the logs. `timedatectl` doesn't work (no D-Bus); check against an HTTPS
+server's clock instead:
+
+```sh
+date -u +%T; curl -sI https://www.cloudflare.com | grep -i '^date:'
+```
+
 ## Deploying (`scripts/deploy.ps1`)
 
 Runs on the Windows dev machine, **only when the user asks**. Reads the SSH host alias from the

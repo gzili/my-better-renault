@@ -96,8 +96,8 @@ simulator ([ADR 0010](adr/0010-development-runs-against-a-simulated-renault.md))
 **Result:** opening the app went from 7–8 s (two CLI calls in a row) to 0.2–0.9 s (both cards at
 once), measured on the Pi on 2026-12-13 ([figures](renault-contract.md#observed-behaviour)).
 
-Deployed and reading the real car since 2026-12-13. The first real start and stop through the native
-client is an [open probe](renault-contract.md#open-probes).
+Deployed and reading the real car since 2026-12-13; the first real start and stop through the
+native client worked on 2026-12-21.
 
 ## M11 — Charge state ✅
 
@@ -116,16 +116,19 @@ Show and change the reserve level (below it, scheduled preconditioning no longer
 charge limit, as the official app does ([contract](renault-contract.md#battery-levels)).
 
 - [x] Backend and simulated car: `GET` and `PUT /api/battery/levels`.
-- [ ] Real-car check: the battery-levels [open probe](renault-contract.md#open-probes), once the car is back.
+- [x] Real-car check: the write works (2026-12-21); what is left of the battery-levels [open probe](renault-contract.md#open-probes) doesn't block.
+- [ ] A command's [routing timeout](renault-contract.md#routing-timeout) treated as sent and unconfirmed, not failed (HVAC too): needs a plan.
 - [x] Frontend: the bolt action and the levels card ([product](product.md#battery-levels)).
 
-**Done when:** a level changed in the app is confirmed on the simulated car, and the real-car check is done.
+**Done when:** a level changed in the app is confirmed on the simulated car and on the real one, and a routing timeout no longer reports a save that worked as failed.
 
 ## Later (not scheduled)
 
 | Idea | Trigger / notes |
 |---|---|
-| Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: timestamp age does not reliably indicate a sleeping car (change-driven reporting) |
+| Hide a stale remaining time | Bug: for the first ~2 minutes of a charge the app shows the previous charge's remaining time as current. Hide it while it is older than the charging status ([contract](renault-contract.md#a-charge-in-progress)) |
+| Show "waiting for current" | `chargingStatus` 0.3 shows as unknown for a few seconds after plugging in. Idea: a neutral "Waiting for power", true whether the car is still checking or the charger tripped ([contract](renault-contract.md#charge-state)) |
+| Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: no timestamp reliably tells whether the car is asleep ([contract](renault-contract.md#when-the-car-reports)) |
 | Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |
 | E2E tests (Playwright) | When there is more than one screen |

@@ -132,7 +132,7 @@ public sealed class HttpRenaultClientTests : IDisposable
     [Fact]
     public async Task Setting_battery_levels_posts_both_to_the_same_endpoint_without_an_envelope()
     {
-        _kamereon.RespondFixture("upstream/kamereon/soc-levels.set.json", 200);
+        _kamereon.RespondFixture("kamereon/soc-levels.set.json", 200);
 
         await _client.SetBatteryLevelsAsync(reserveLevel: 20, chargeLimit: 85);
 

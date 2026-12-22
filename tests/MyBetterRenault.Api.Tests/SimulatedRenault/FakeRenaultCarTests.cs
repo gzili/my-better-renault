@@ -148,7 +148,7 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         _renault.Time.Advance(TimeSpan.FromSeconds(1));
         using var after = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
 
-        await AssertFixtureAsync(start, HttpStatusCode.OK, "upstream/kamereon/hvac-start.start.json");
+        await AssertFixtureAsync(start, HttpStatusCode.OK, "kamereon/hvac-start.start.json");
         await AssertFixtureAsync(before, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
         await AssertFixtureAsync(stillBefore, HttpStatusCode.OK, "kamereon/hvac-status.off.json");
         await AssertStatusAsync(after, "kamereon/hvac-status.on.json", changedAt: _renault.Time.GetUtcNow());
@@ -177,7 +177,7 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         using var stop = await _client.SendAsync(_renault.HvacStopRequest(jwt), Ct);
         using var status = await _client.SendAsync(_renault.HvacStatusRequest(jwt), Ct);
 
-        await AssertFixtureAsync(stop, HttpStatusCode.OK, "upstream/kamereon/hvac-start.stop.json");
+        await AssertFixtureAsync(stop, HttpStatusCode.OK, "kamereon/hvac-start.stop.json");
         await AssertStatusAsync(status, "kamereon/hvac-status.off.json", changedAt: _renault.Time.GetUtcNow());
     }
 
@@ -264,7 +264,7 @@ public sealed class FakeRenaultCarTests : IAsyncDisposable
         _renault.Time.Advance(TimeSpan.FromSeconds(6));
         using var after = await _client.SendAsync(_renault.LevelsRequest(jwt), Ct);
 
-        await AssertFixtureAsync(accepted, HttpStatusCode.OK, "upstream/kamereon/soc-levels.set.json");
+        await AssertFixtureAsync(accepted, HttpStatusCode.OK, "kamereon/soc-levels.set.json");
         await AssertFixtureAsync(before, HttpStatusCode.OK, "kamereon/soc-levels.json");
         await AssertLevelsAsync(after, "2026-12-12T08:00:15Z", socMin: 20, socTarget: 90);
     }

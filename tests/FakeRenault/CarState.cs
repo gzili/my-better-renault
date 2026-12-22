@@ -27,8 +27,8 @@ namespace FakeRenault;
 /// }
 /// </code>
 /// <c>charge</c> patches its values over the unplugged capture's; any code, so codes the app doesn't
-/// map can be served too, and a null remaining time. Only unplugged and charge ended are captured
-/// from our car; the codes are in docs/renault-contract.md#charge-state.
+/// map can be served too, and a null remaining time. The codes, and which are captured from our car,
+/// are in docs/renault-contract.md#charge-state.
 /// <code>
 /// { "plugStatus": 1, "chargingStatus": 1.0, "chargingRemainingTime": 85, "reportedAt": null }
 /// </code>

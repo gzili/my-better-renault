@@ -123,4 +123,4 @@ spec for content and copy. Intent behind them:
 
 ## Open questions
 
-- **The climate card's "Internal" temperature.** Renault's value may be the cabin or the outside temperature, and it can be days older than the "last reported" time next to it ([evidence](renault-contract.md#internaltemperature-meaning-unsettled)). Until the [probe](renault-contract.md#open-probes) settles it, the card shows it under Renault's name. Then: name it for what it is, mark it as possibly old, or drop it from the card.
+- **The climate card's "Internal" temperature.** It is the cabin temperature at the last HVAC start or stop, so it can be days older than the "last reported" time next to it, and even right after a stop the card can show the old value until the next refresh ([evidence](renault-contract.md#internaltemperature-the-cabin-sampled-on-hvac-commands)). Decide: name it for what it is, mark it as possibly old, or drop it from the card.
