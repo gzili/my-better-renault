@@ -246,14 +246,14 @@ V2L/V2G values its maintainer checked against the official app's APK. Spec:
 | plugged, `chargingStatus` 1.0 | `charging` | captured |
 | plugged, 0.2 | `complete` | captured |
 | plugged, 0.1 (waiting for a planned charge) | `scheduled` | captured |
-| plugged, 0.3 (waiting for current) | `waitingForPower` | captured, at the start of a normal charge |
+| plugged, 0.3 (waiting for current) | `waitingForPower` | captured |
 | plugged, 0.0 | `notCharging` | none |
 | plugged, −1.0 (renault-api: "error" on the ZE50, "not charging" on older cars) | `problem` | none |
 | anything else, or missing | `unknown` | — |
 
 **0.3 is deliberately neutral.** A normal charge reports it for ~8 s after plugging in, while the car
-shows "Checking in progress". A tripped home charger might report it too ([open probe](#open-probes)),
-so the app claims neither "problem" nor "fine", only that no power is flowing.
+shows "Checking in progress". A home charger that trips mid-charge reports it too, at once, and it
+stays (`battery-status.charger-tripped.json`). Only how long it lasts tells the two apart.
 
 Deliberately `unknown`:
 
@@ -267,16 +267,19 @@ Remote HVAC while plugged in runs from the wall without counting as a charge: `c
 
 #### A charge in progress
 
-One home charge, 26 → 60 % with a limit of 60 (2026-12-22):
+Two home charges: 26 → 60 % with a limit of 60 (2026-12-22), and 36 → 57 % with a limit of 80, cut
+short by a charger trip (12-23):
 
-- **The remaining time is stale at first.** For ~2 minutes after `chargingStatus` became 1.0 the body
+- **The remaining time is stale at first.** For 1–2 minutes after `chargingStatus` became 1.0 the body
   still held the previous charge's (`battery-status.charging-just-started.json`). Its update time being
   older than `chargingStatusLastUpdateDateTime` gives it away, so the app then shows no remaining time;
   without either update time it can't tell, and shows the figure. The right one came with the first 1 %
   level change, and moved with each one after that. A remote wake mid-charge might re-report the status
   alone (not seen); the time would then disappear until the next level change.
-- **It was too long throughout:** 137 minutes when 87 were left (the car's screen said the
-  same), 106 when 60 were, 9 when 2.5 were. The level itself rose steadily, 1 % every ~2.6 minutes.
+- **It was too long throughout:** on 12-22 137 minutes when 87 were left (the car's screen said the
+  same), 106 when 60 were, 9 when 2.5 were. It follows the charging power without matching it: on 12-23
+  it stood at ~145 for 24 minutes, when the charger dropped from 11 to ~7 kW, then fell by 50 in the 14
+  in which full power came back.
 - **The charge stops at the end of the limit's 1 % step,** here 2.5 minutes after the level first read
   60. The remaining time isn't reset: it stayed at 9.
 
@@ -347,7 +350,7 @@ Decoded flags relevant to possible features:
 ### Charge now
 
 The official app's "Charge now" on this car is most likely not a charge command but a settings
-write. Not used by the app; not verified on our car.
+write. Not used by the app.
 
 - **Mechanism**, captured from the official app on a Scenic E-Tech (same generation)
   ([renault-api#1348](https://github.com/hacf-fr/renault-api/issues/1348)): `GET
@@ -358,9 +361,12 @@ write. Not used by the app; not verified on our car.
 - renault-api 0.6.3's `charge start` does the same for `R5E1VE` (`charge-start-via-settings`).
   The dedicated `charge/pause-resume` endpoint is mapped only for the older Dacia Spring, which
   fits flag 833 being off.
-- **Side effect:** it switches off every weekly programme, `PRECONDITIONING` ones included. Cheap
-  check without a probe: after a "Charge now" in the official app, see whether the schedules are
-  off.
+- **Side effect:** it switches off every weekly programme; the official app warns about it.
+- **It didn't rescue a charge after a charger error** (2026-12-23, once). Load balancing had paused the
+  charge, and the charger ended in "abnormal communication signals". The official app said the charge
+  would start shortly, but it didn't. Rebooting the charger with the car locked failed too; unlocking
+  the car and rebooting the charger again worked, without replugging. So the charger probably fails
+  against a sleeping car. Whether a remote wake does the same is an [open probe](#open-probes).
 - **Unknown:** with no programme active, the POST equals the stored document; whether Renault
   still pushes it to the car (and wakes it) or drops it as unchanged.
 - The official app's timeout on a sleeping car proves nothing, as with HVAC: check
@@ -419,12 +425,12 @@ answered, move the answer to the section it concerns and delete the probe.
 1. **Target temperature:** whether Renault rejects 17 and 26, and whether the car honours the target. The flags predict it doesn't, and a session at 18 left the cabin at 23. Compare two sessions of the same length in similar weather, at 18 and 25: [`internalTemperature`](#internaltemperature-the-cabin-sampled-on-hvac-commands) a few seconds after the stop is the cabin reading, though a sensor near the vents may read high, so check by feel or a thermometer too.
    If it is ignored: set an extreme `preconditioningTemperature` in the official app's programme screen and do an instant start, to see whether instant HVAC uses that value instead.
 2. **Error captures:** a garbage JWT against `hvac-status`, a bogus `login_token` against `accounts.getJWT`, a wrong VIN, a missing `apikey` (statuses and bodies).
-3. **Charge states:** `battery-status` after the home charger tripped mid-charge (0.3?), and with a V2L adapter if one is used.
+3. **Charge states:** `battery-status` with a V2L adapter, if one is used.
 4. **Scheduled preconditioning:** whether it refreshes `internalTemperature`.
 5. **Battery levels:** save the current levels again: does the timestamp move? Also note whether a charge moves it.
 6. **What works without the car:** while it has no mobile signal (an underground garage), start HVAC to check that the car really is unreachable, read all three statuses, then save new levels. Reads that still work are served from Renault's [stored copy](#where-status-data-comes-from). If the levels' timestamp moves anyway, Renault sets it without the car, and a confirmed save doesn't prove delivery. If the save times out, or the timestamp waits for the signal, it depends on the car.
 7. **When a command gets a routing timeout:** if one shows up again, don't retry: read `soc-levels` (or `hvac-status`) every few seconds for 3 minutes, and note when the change appears and how long the car had been quiet. Whether HVAC start/stop gets it too.
-8. **The car's remaining time:** whether it arrives without opening the official app (on 2026-12-22 it was opened at about that moment, and may have sent a refresh command), and whether it is as far off at other charging speeds and limits.
+8. **Recovering a charge remotely:** with the charger in the error above and the car locked, start HVAC, wait for it to be confirmed, then reboot the charger while it runs. Does the charge start?
 
 ## Fixtures
 
