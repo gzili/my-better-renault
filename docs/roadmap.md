@@ -126,7 +126,7 @@ charge limit, as the official app does ([contract](renault-contract.md#battery-l
 Stop showing old or half-known values as current. All three came from the first days of real-car data.
 
 - [x] Hide the previous charge's remaining time in the first ~2 minutes of a charge ([contract](renault-contract.md#a-charge-in-progress)).
-- [ ] Show `chargingStatus` 0.3 as a neutral "Plugged in, waiting for power" instead of an unknown state: true whether the car is still checking or the home charger tripped ([contract](renault-contract.md#charge-state)).
+- [x] Show `chargingStatus` 0.3 as a neutral "Plugged in, waiting for power" instead of an unknown state ([contract](renault-contract.md#charge-state)).
 - [ ] Settle the climate card's "Internal" temperature. How is still open ([product question](product.md#open-questions)); decide it before building.
 
 **Done when:** a new charge never shows the previous one's time, plugging in never shows an unknown state, and the temperature question is closed.

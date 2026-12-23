@@ -32,6 +32,7 @@ export const batteryOverviewExamples = {
   }),
   chargingNoTimeLeft: loadedWith({ chargeState: "charging", chargeTimeRemaining: null }),
   scheduled: loadedWith({ chargeState: "scheduled", chargeTimeRemaining: null }),
+  waitingForPower: loadedWith({ chargeState: "waitingForPower", chargeTimeRemaining: null }),
   notCharging: loadedWith({ chargeState: "notCharging", chargeTimeRemaining: null }),
   complete: loadedWith({ chargeState: "complete", chargeTimeRemaining: null }),
   problem: loadedWith({ chargeState: "problem", chargeTimeRemaining: null }),

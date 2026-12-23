@@ -246,15 +246,17 @@ V2L/V2G values its maintainer checked against the official app's APK. Spec:
 | plugged, `chargingStatus` 1.0 | `charging` | captured |
 | plugged, 0.2 | `complete` | captured |
 | plugged, 0.1 (waiting for a planned charge) | `scheduled` | captured |
+| plugged, 0.3 (waiting for current) | `waitingForPower` | captured, at the start of a normal charge |
 | plugged, 0.0 | `notCharging` | none |
 | plugged, −1.0 (renault-api: "error" on the ZE50, "not charging" on older cars) | `problem` | none |
 | anything else, or missing | `unknown` | — |
 
+**0.3 is deliberately neutral.** A normal charge reports it for ~8 s after plugging in, while the car
+shows "Checking in progress". A tripped home charger might report it too ([open probe](#open-probes)),
+so the app claims neither "problem" nor "fine", only that no power is flowing.
+
 Deliberately `unknown`:
 
-- **0.3 (waiting for current):** a normal charge reports it for ~8 s after plugging in, while the car
-  shows "Checking in progress". A tripped home charger might report it too, so neither "problem" nor
-  "fine" can be claimed.
 - **0.4 (charge flap open)** is not a fault. Seen only unplugged, which is already `unplugged`.
 - **−1.4 (V2L connected)**, seen on a Dacia Spring; this car might report V2L through
   `V2L_SystemStatusDisplay` instead.

@@ -5,6 +5,7 @@ internal enum ChargeState
     Unplugged,
     NotCharging,
     Scheduled,
+    WaitingForPower,
     Charging,
     Complete,
     Problem,

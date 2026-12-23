@@ -47,6 +47,7 @@ internal sealed partial class BatteryStatusMapping(ILogger<BatteryStatusMapping>
                 1.0 => ChargeState.Charging,
                 0.2 => ChargeState.Complete,
                 0.1 => ChargeState.Scheduled,
+                0.3 => ChargeState.WaitingForPower,
                 0.0 => ChargeState.NotCharging,
                 -1.0 => ChargeState.Problem,
                 _ => ChargeState.Unknown,

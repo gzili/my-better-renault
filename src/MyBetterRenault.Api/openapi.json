@@ -509,6 +509,7 @@
           "unplugged",
           "notCharging",
           "scheduled",
+          "waitingForPower",
           "charging",
           "complete",
           "problem",

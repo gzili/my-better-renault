@@ -95,6 +95,23 @@ public sealed class BatteryStatusMappingTests
     }
 
     [Fact]
+    public void Status_maps_waiting_for_current_fixture_without_the_previous_charges_remaining_time()
+    {
+        var response = MapFixture("kamereon/battery-status.waiting-for-current.json");
+
+        Assert.Equal(
+            new BatteryStatusResponse(
+                BatteryLevel: 26,
+                RangeKm: 69,
+                LastUpdateTime: new DateTime(2026, 12, 22, 12, 11, 48, DateTimeKind.Utc),
+                ChargeState: ChargeState.WaitingForPower,
+                ChargeTimeRemaining: null
+            ),
+            response
+        );
+    }
+
+    [Fact]
     public void Status_maps_flap_open_fixture_as_unplugged()
     {
         // Unplugged with the charge flap open: chargingStatus 0.4, and plugStatus 0 decides.
@@ -210,6 +227,7 @@ public sealed class BatteryStatusMappingTests
             { "1.0", nameof(ChargeState.Charging) },
             { "0.2", nameof(ChargeState.Complete) },
             { "0.1", nameof(ChargeState.Scheduled) },
+            { "0.3", nameof(ChargeState.WaitingForPower) },
             { "0.0", nameof(ChargeState.NotCharging) },
             { "-1.0", nameof(ChargeState.Problem) },
         };
@@ -258,8 +276,7 @@ public sealed class BatteryStatusMappingTests
     public static TheoryData<string> UnmappedChargeFields =>
         new()
         {
-            // Known codes, not observed on our car: waiting for current, flap open, V2L, unavailable
-            """, "plugStatus": 1, "chargingStatus": 0.3""",
+            // Known codes, not observed on our car while plugged in: flap open, V2L, unavailable
             """, "plugStatus": 1, "chargingStatus": 0.4""",
             """, "plugStatus": 1, "chargingStatus": -1.4""",
             """, "plugStatus": 1, "chargingStatus": -1.1""",
@@ -380,6 +397,7 @@ public sealed class BatteryStatusMappingTests
     [Theory]
     [InlineData("0.2")]
     [InlineData("0.1")]
+    [InlineData("0.3")]
     [InlineData("0.0")]
     public void Only_charging_has_a_remaining_time(string chargingStatus)
     {

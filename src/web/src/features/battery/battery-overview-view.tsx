@@ -117,6 +117,7 @@ function ChargeIcon({ chargeState }: { chargeState: ChargeState }) {
       return <Zap aria-hidden className={cn(className, "fill-current text-success")} />;
     case "complete":
       return <CircleCheck aria-hidden className={cn(className, "text-success")} />;
+    case "waitingForPower":
     case "notCharging":
       return <Plug aria-hidden className={cn(className, "text-muted-foreground")} />;
     case "scheduled":
@@ -139,6 +140,8 @@ function chargeLine(chargeState: ChargeState, chargeTimeRemaining: BatteryStatus
     }
     case "complete":
       return "Charge complete";
+    case "waitingForPower":
+      return "Plugged in, waiting for power";
     case "notCharging":
       return "Plugged in, not charging";
     case "scheduled":

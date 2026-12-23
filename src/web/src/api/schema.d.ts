@@ -107,7 +107,7 @@ export interface components {
             chargeTimeRemaining: null | components["schemas"]["ChargeTimeRemainingObject"];
         };
         /** @enum {unknown} */
-        ChargeState: "unplugged" | "notCharging" | "scheduled" | "charging" | "complete" | "problem" | "unknown";
+        ChargeState: "unplugged" | "notCharging" | "scheduled" | "waitingForPower" | "charging" | "complete" | "problem" | "unknown";
         ChargeTimeRemainingObject: {
             /** Format: double */
             minutes: number;

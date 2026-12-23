@@ -54,6 +54,7 @@ describe("BatteryOverviewView", () => {
     ["charging", "Charging · 1 h 25 min left"],
     ["chargingNoTimeLeft", "Charging"],
     ["scheduled", "Waiting for scheduled charge"],
+    ["waitingForPower", "Plugged in, waiting for power"],
     ["notCharging", "Plugged in, not charging"],
     ["complete", "Charge complete"],
     ["problem", "Charging problem"],
