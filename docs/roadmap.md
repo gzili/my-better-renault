@@ -137,7 +137,6 @@ Stop showing old or half-known values as current. All three came from the first 
 |---|---|
 | Treat a command's routing timeout as sent, not failed | The app reports a save that went through as failed. Seen in one episode only, never for HVAC. Trigger: it happens again, and the [open probe](renault-contract.md#open-probes) shows when it occurs and how long the change takes, which decides how long to keep polling ([contract](renault-contract.md#routing-timeout)) |
 | Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: no timestamp reliably tells whether the car is asleep ([contract](renault-contract.md#when-the-car-reports)) |
-| Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |
 | E2E tests (Playwright) | When there is more than one screen |
 | More features (schedules) | New slices under `Features/` |
