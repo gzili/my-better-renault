@@ -105,9 +105,9 @@ A field becomes optional only with evidence: a real capture where it is absent, 
 fixtures.
 
 **The exception: battery-status's charge fields degrade instead.** `plugStatus`, `chargingStatus`,
-`chargingRemainingTime` and `chargingRemainingTimeLastUpdateDateTime` may be missing or null, and
-any code may be unknown: the read still succeeds, with the charge state `unknown`
-or no remaining time ([charge state](#charge-state)), and a `Warning` with the raw values. The battery's
+`chargingRemainingTime` and the update times of the last two may be missing or null, and
+any code may be unknown: the read still succeeds. An unknown charge state or a missing remaining time
+([charge state](#charge-state)) is logged as a `Warning`. The battery's
 own fields (`timestamp`, `batteryLevel`, `batteryAutonomy`) stay strict, and so does every field's
 type: a charge field of another type is `unexpected_response` (a changed type is not a realistic
 risk; a missing field or a new code is). Why: the charge state is
@@ -224,9 +224,9 @@ The unplugged capture, pretty-printed:
 | `batteryAutonomy` | Estimated range, km | `rangeKm` |
 | `timestamp` | UTC, whole seconds. [When the car last reported](#when-the-car-reports) | `lastUpdateTime` |
 | `plugStatus`, `chargingStatus` | Enum-like codes, `chargingStatus` as floats | `chargeState` ([below](#charge-state)) |
-| `chargingRemainingTime` | Minutes left, as of `chargingRemainingTimeLastUpdateDateTime`. **Outlives the charge**, up to the first minutes of the next one ([below](#a-charge-in-progress)) | `chargeTimeRemaining.minutes`, only while charging |
+| `chargingRemainingTime` | Minutes left, as of `chargingRemainingTimeLastUpdateDateTime`. **Outlives the charge**, up to the first minutes of the next one ([below](#a-charge-in-progress)) | `chargeTimeRemaining.minutes`, only while charging and not older than the charging status |
 | `chargingRemainingTimeLastUpdateDateTime` | UTC, when the remaining time was reported. Missing from renault-api's 2025 Renault 5 fixture | `chargeTimeRemaining.reportedAt`; `timestamp` when missing |
-| `chargingStatusLastUpdateDateTime` | UTC. When the charging status was last reported, not last changed: remote wakes while plugged in re-report it. First seen on 2026-12-21; unknown to renault-api | not used |
+| `chargingStatusLastUpdateDateTime` | UTC. When the charging status was last reported, not last changed: remote wakes while plugged in re-report it. First seen on 2026-12-21; unknown to renault-api | not exposed; tells a [stale remaining time](#a-charge-in-progress) |
 | `V2L_SystemStatusDisplay` | Only ever `0`; meaning unknown (maybe this car's V2L reporting) | not used |
 
 `chargingInstantaneousPower`, `batteryTemperature`, `batteryAvailableEnergy` and
@@ -268,10 +268,11 @@ Remote HVAC while plugged in runs from the wall without counting as a charge: `c
 One home charge, 26 → 60 % with a limit of 60 (2026-12-22):
 
 - **The remaining time is stale at first.** For ~2 minutes after `chargingStatus` became 1.0 the body
-  still held the previous charge's (`battery-status.charging-just-started.json`), and the app shows it
-  as current (not fixed). Its update time being older than `chargingStatusLastUpdateDateTime` gives
-  it away; both are in one body, so they can be compared. The right one came with the first 1 % level
-  change, and moved with each one after that.
+  still held the previous charge's (`battery-status.charging-just-started.json`). Its update time being
+  older than `chargingStatusLastUpdateDateTime` gives it away, so the app then shows no remaining time;
+  without either update time it can't tell, and shows the figure. The right one came with the first 1 %
+  level change, and moved with each one after that. A remote wake mid-charge might re-report the status
+  alone (not seen); the time would then disappear until the next level change.
 - **It was too long throughout:** 137 minutes when 87 were left (the car's screen said the
   same), 106 when 60 were, 9 when 2.5 were. The level itself rose steadily, 1 % every ~2.6 minutes.
 - **The charge stops at the end of the limit's 1 % step,** here 2.5 minutes after the level first read

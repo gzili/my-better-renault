@@ -14,6 +14,7 @@ internal sealed record BatteryStatusAttributes(
     double BatteryAutonomy,
     double? PlugStatus = null,
     double? ChargingStatus = null,
+    DateTimeOffset? ChargingStatusLastUpdateDateTime = null,
     double? ChargingRemainingTime = null,
     DateTimeOffset? ChargingRemainingTimeLastUpdateDateTime = null
 );

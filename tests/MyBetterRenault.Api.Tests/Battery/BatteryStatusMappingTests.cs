@@ -129,6 +129,45 @@ public sealed class BatteryStatusMappingTests
     }
 
     [Fact]
+    public void Status_maps_charging_just_started_fixture_without_the_previous_charges_remaining_time()
+    {
+        var response = MapFixture("kamereon/battery-status.charging-just-started.json");
+
+        Assert.Equal(
+            new BatteryStatusResponse(
+                BatteryLevel: 26,
+                RangeKm: 69,
+                LastUpdateTime: new DateTime(2026, 12, 22, 12, 11, 56, DateTimeKind.Utc),
+                ChargeState: ChargeState.Charging,
+                ChargeTimeRemaining: null
+            ),
+            response
+        );
+        // Every charge starts like this, so it is not worth a warning.
+        Assert.Empty(_logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public void Status_maps_charging_fixture_with_its_remaining_time()
+    {
+        var response = MapFixture("kamereon/battery-status.charging.json");
+
+        Assert.Equal(
+            new BatteryStatusResponse(
+                BatteryLevel: 27,
+                RangeKm: 71,
+                LastUpdateTime: new DateTime(2026, 12, 22, 12, 13, 55, DateTimeKind.Utc),
+                ChargeState: ChargeState.Charging,
+                ChargeTimeRemaining: new BatteryStatusResponse.ChargeTimeRemainingObject(
+                    Minutes: 137,
+                    ReportedAt: new DateTime(2026, 12, 22, 12, 13, 55, DateTimeKind.Utc)
+                )
+            ),
+            response
+        );
+    }
+
+    [Fact]
     public void Status_maps_battery_autonomy_to_range_km()
     {
         var response = _mapping.ToResponse(new BatteryStatusAttributes(Timestamp, 85, 199));
@@ -313,6 +352,16 @@ public sealed class BatteryStatusMappingTests
             response.ChargeTimeRemaining?.ReportedAt
         );
         Assert.Empty(_logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public void Charging_keeps_a_remaining_time_reported_together_with_the_charging_status()
+    {
+        var response = MapCharge(
+            """, "plugStatus": 1, "chargingStatus": 1.0, "chargingStatusLastUpdateDateTime": "2026-11-30T13:00:00Z", "chargingRemainingTime": 85, "chargingRemainingTimeLastUpdateDateTime": "2026-11-30T13:00:00Z" """
+        );
+
+        Assert.Equal(85, response.ChargeTimeRemaining?.Minutes);
     }
 
     [Theory]

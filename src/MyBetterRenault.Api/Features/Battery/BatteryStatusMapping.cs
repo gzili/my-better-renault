@@ -21,7 +21,7 @@ internal sealed partial class BatteryStatusMapping(ILogger<BatteryStatusMapping>
         if (chargeState == ChargeState.Charging)
         {
             chargeTimeRemaining = ChargeTimeRemainingOf(attributes);
-            if (chargeTimeRemaining is null)
+            if (attributes.ChargingRemainingTime is null)
             {
                 LogMissingRemainingTime();
             }
@@ -54,17 +54,24 @@ internal sealed partial class BatteryStatusMapping(ILogger<BatteryStatusMapping>
             _ => ChargeState.Unknown,
         };
 
-    // Only while charging: the remaining time outlives the charge it belongs to. The timestamp stands
-    // in for its own update time when the car doesn't send one.
+    // Only while charging, and only if reported since the charging status: the remaining time outlives
+    // the charge it belongs to, into the next one's first minutes
+    // (docs/renault-contract.md#a-charge-in-progress). The timestamp stands in for its own update time
+    // when the car doesn't send one.
     private static BatteryStatusResponse.ChargeTimeRemainingObject? ChargeTimeRemainingOf(
         BatteryStatusAttributes attributes
-    ) =>
-        attributes.ChargingRemainingTime is { } minutes
+    )
+    {
+        // False when either time is missing: then we can't tell, and show the figure.
+        var isStale = attributes.ChargingRemainingTimeLastUpdateDateTime < attributes.ChargingStatusLastUpdateDateTime;
+
+        return attributes.ChargingRemainingTime is { } minutes && !isStale
             ? new BatteryStatusResponse.ChargeTimeRemainingObject(
                 minutes,
                 (attributes.ChargingRemainingTimeLastUpdateDateTime ?? attributes.Timestamp).UtcDateTime
             )
             : null;
+    }
 
     private static string Logged(double? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "missing";
 

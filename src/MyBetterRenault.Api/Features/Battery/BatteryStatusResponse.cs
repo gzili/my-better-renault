@@ -21,7 +21,7 @@ internal enum ChargeState
 /// </param>
 /// <param name="ChargeTimeRemaining">
 /// The car's estimate of the charge's remaining time. Only while <c>charging</c>, and null then too
-/// when the car reports none.
+/// when the car reports none or hasn't updated it for this charge yet.
 /// </param>
 internal sealed record BatteryStatusResponse(
     double BatteryLevel,
