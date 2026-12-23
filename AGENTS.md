@@ -19,7 +19,7 @@ remote commands time out with "no vehicle response" even when the car obeys.
 
 ## Status
 
-M0–M11 done, M12 (battery levels) works on the real car, except that a [routing timeout](docs/renault-contract.md#routing-timeout) reports a save that went through as failed (fix not planned yet): the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
+M0–M12 done, M13 (honest readings) next: the app runs on the Pi and is installed on the phone; the backend serves HVAC status, start and stop and battery status with the charge state, and reads and changes the reserve level and charge limit; the home page shows the
 battery overview and the live HVAC status with the refresh FAB, starts and stops HVAC through the drawers and confirms the
 outcome by polling, shows and saves the battery levels in a card behind the bolt button, and blocking errors replace it with the blocked screen. Implementation follows [docs/roadmap.md](docs/roadmap.md) milestone by milestone.
 

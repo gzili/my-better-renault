@@ -110,24 +110,32 @@ repair shop, so only unplugged and charge ended are captured from our car
 The states not yet seen on our car are an [open probe](renault-contract.md#open-probes); map what
 the captures show.
 
-## M12 — Battery levels
+## M12 — Battery levels ✅
 
 Show and change the reserve level (below it, scheduled preconditioning no longer starts) and the
 charge limit, as the official app does ([contract](renault-contract.md#battery-levels)).
 
 - [x] Backend and simulated car: `GET` and `PUT /api/battery/levels`.
 - [x] Real-car check: the write works (2026-12-21); what is left of the battery-levels [open probe](renault-contract.md#open-probes) doesn't block.
-- [ ] A command's [routing timeout](renault-contract.md#routing-timeout) treated as sent and unconfirmed, not failed (HVAC too): needs a plan.
 - [x] Frontend: the bolt action and the levels card ([product](product.md#battery-levels)).
 
-**Done when:** a level changed in the app is confirmed on the simulated car and on the real one, and a routing timeout no longer reports a save that worked as failed.
+**Done when:** a level changed in the app is confirmed on the simulated car and on the real one.
+
+## M13 — Honest readings
+
+Stop showing old or half-known values as current. All three came from the first days of real-car data.
+
+- [ ] Hide the previous charge's remaining time: for the first ~2 minutes of a charge it shows as current ([contract](renault-contract.md#a-charge-in-progress)).
+- [ ] Show `chargingStatus` 0.3 as a neutral "Plugged in, waiting for power" instead of an unknown state: true whether the car is still checking or the home charger tripped ([contract](renault-contract.md#charge-state)).
+- [ ] Settle the climate card's "Internal" temperature. How is still open ([product question](product.md#open-questions)); decide it before building.
+
+**Done when:** a new charge never shows the previous one's time, plugging in never shows an unknown state, and the temperature question is closed.
 
 ## Later (not scheduled)
 
 | Idea | Trigger / notes |
 |---|---|
-| Hide a stale remaining time | Bug: for the first ~2 minutes of a charge the app shows the previous charge's remaining time as current. Hide it while it is older than the charging status ([contract](renault-contract.md#a-charge-in-progress)) |
-| Show "waiting for current" | `chargingStatus` 0.3 shows as unknown for a few seconds after plugging in. Idea: a neutral "Waiting for power", true whether the car is still checking or the charger tripped ([contract](renault-contract.md#charge-state)) |
+| Treat a command's routing timeout as sent, not failed | The app reports a save that went through as failed. Seen in one episode only, never for HVAC. Trigger: it happens again, and the [open probe](renault-contract.md#open-probes) shows when it occurs and how long the change takes, which decides how long to keep polling ([contract](renault-contract.md#routing-timeout)) |
 | Adaptive confirmation polling | Poll faster/slower by command type or car state. Caveat: no timestamp reliably tells whether the car is asleep ([contract](renault-contract.md#when-the-car-reports)) |
 | Shorter manifest `short_name` | The launcher truncates "Better Renault" to "Better Ren…". "MBR" was rejected (reads as Master Boot Record); pick when a good name comes up |
 | Light mode | Fill light token values + toggle; semantic-tokens rule keeps it cheap |

@@ -405,8 +405,8 @@ battery-levels writes, 2.5 minutes apart, both got it, and the levels changed ~1
 was sent. The cause is unknown. A long sleep alone isn't it: the car had been quiet for ~2 h 20 min,
 but a write after ~14 h got a 2xx.
 
-Today it is `upstream_error`, so the app reports a save that worked as failed: a command's routing
-timeout should be treated as sent and unconfirmed instead (not built).
+Today it is `upstream_error`, so the app reports a save that worked as failed. Left that way until it is
+better understood ([roadmap](roadmap.md#later-not-scheduled)).
 
 ## Open probes
 
