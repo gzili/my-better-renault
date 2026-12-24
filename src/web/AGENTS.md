@@ -97,7 +97,8 @@ The only user is sighted and uses the app indoors, so the baseline is ordinary p
 ## Tooling
 
 - pnpm only; Node version from `.nvmrc`.
-- Version pins: TypeScript `~6.0` (`typescript-eslint` does not support TypeScript 7 yet) and ESLint 9 (`eslint-plugin-jsx-a11y` does not support ESLint 10 yet). Lift them when those packages catch up.
+- Version pin: TypeScript `~6.0` (`typescript-eslint` and `openapi-typescript` do not work on TypeScript 7 yet). Lift it when both catch up.
+- `eslint-plugin-jsx-a11y` does not declare ESLint 10 support yet, but its rules work on it. Ignore its peer warning on install; do not downgrade ESLint or add a peer exception for it.
 - shadcn: `radix-nova` style; `cn()` comes from shadcn's `cn` package (re-exported by `lib/utils.ts`). System font stack, no web fonts.
 - `vitest-axe` 0.1 only types the legacy `Vi` namespace; `src/test/vitest-axe.d.ts` registers its matcher with Vitest.
 - Prettier formats everything (a Claude Code hook runs it on edited files), including import order (`@ianvs/prettier-plugin-sort-imports`) and Tailwind class order, also inside `cn()`/`cva()` (`prettier-plugin-tailwindcss`); don't order either by hand. The import plugin only sorts: `prettier-plugin-organize-imports` was rejected because it deletes not-yet-used imports between edits, and `noUnusedLocals` already reports unused ones. ESLint is for correctness only; no stylistic rules.
